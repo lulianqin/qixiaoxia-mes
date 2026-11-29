@@ -75,9 +75,13 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ (e: 'select', t: GanttTask): void; (e: 'barMove', t: GanttTask, newStart: string, newEnd: string): void }>()
 
 // ---- 配置 ----
+const HOUR = 3600000
+const DAY = 86400000
 const leftW = 180
 const rowH = 30
-const mode = ref<'day'|'week'>('week')
+// mode='day' 走小时格（工具栏按钮「时」），mode='week' 走天格（按钮「日」）
+// 排产页工序默认 1 小时，默认小时格才能看清任务条
+const mode = ref<'day'|'week'>('day')
 const unitW = ref(80) // 每小时/每天 px
 const colW = computed(() => mode.value === 'day' ? unitW.value : unitW.value * 2)
 
@@ -184,13 +188,39 @@ async function render() {
   buildCols()
 }
 
-/** 机台泳道视图：按 lanes 内全部任务的时间范围自动定位视窗（默认窗口只覆盖本周，8 月任务会落到视口外） */
-function fitRangeToLanes() {
+/** 收集当前视图全部任务时间（工单视图取 children，机台视角取 lanes 行内任务） */
+function collectTimeValues(): Array<string | null | undefined> {
   const values: Array<string | null | undefined> = []
-  for (const lane of props.lanes || []) for (const t of lane.tasks || []) {
-    values.push(t.start, t.end, t.actualStartTime, t.actualEndTime)
+  if (props.lanes && props.lanes.length) {
+    for (const lane of props.lanes) for (const t of lane.tasks || []) {
+      values.push(t.start, t.end, t.actualStartTime, t.actualEndTime)
+    }
+  } else {
+    for (const p of props.tasks) for (const c of p.children || []) {
+      values.push(c.start, c.end, c.actualStartTime, c.actualEndTime)
+    }
   }
-  applyFitRange(values)
+  return values
+}
+
+/** 程序化居中触发的 scroll 不应被当成用户滚动而扩展时间窗 */
+let autoFitLock = false
+function centerViewport(min: number, max: number) {
+  const el = rightRef.value
+  if (!el) return
+  const target = posX(new Date((min + max) / 2)) - (el.clientWidth || 900) / 2
+  autoFitLock = true
+  el.scrollLeft = Math.max(0, target)
+  setTimeout(() => { autoFitLock = false }, 100)
+}
+
+/** 机台泳道视图：按 lanes 内全部任务的时间范围自动定位视窗（默认窗口只覆盖本周，8 月任务会落到视口外） */
+async function fitRangeToLanes() {
+  const bounds = applyFitRange(collectTimeValues(), { keepMode: true, center: true })
+  if (!bounds) return
+  await render()
+  await nextTick()
+  centerViewport(bounds.min, bounds.max)
 }
 
 // ---- init ----
@@ -198,7 +228,7 @@ onMounted(render)
 watch(() => [props.tasks, props.lanes], () => nextTick(render), { deep: true })
 // 机台泳道数据切换（切视角/刷新）时自动定位时间窗；引用变化才触发，用户手动翻页/缩放不受影响
 watch(() => props.lanes, (lanes: WorkstationLane[] | null) => {
-  if (lanes && lanes.length) { fitRangeToLanes(); nextTick(render) }
+  if (lanes && lanes.length) fitRangeToLanes()
 })
 
 // 机台泳道任务条点击：直接派工/查看（不走拖拽逻辑）
@@ -225,7 +255,7 @@ function shiftRange(dir: number) {
 function zoom(d: number) { unitW.value = Math.max(20, Math.min(200, unitW.value + d)); render() }
 let extendLock = false
 function onScroll(e: Event) {
-  if (extendLock) return
+  if (extendLock || autoFitLock) return
   const el = e.target as HTMLElement
   if (!el) return
   const span = range.e.getTime() - range.s.getTime()
@@ -246,37 +276,55 @@ function onScroll(e: Event) {
   }
 }
 
+interface FitOptions {
+  /** 保留当前时间粒度（排产页固定「时」），仅只读看板沿用按跨度自动切粒度 */
+  keepMode?: boolean
+  /** 按可视区宽度补足留白并滚动，让任务条落在看板中间 */
+  center?: boolean
+}
+
 /**
- * 按任务时间字段整体范围定位视窗：留 1 小时边距、跨度上限 60 天、≤2 天切小时格。
- * 无有效时间返回 false（默认窗口只覆盖本周，范围外任务会落到视口外）
+ * 按任务时间字段整体范围定位视窗：默认留 1 小时边距、跨度上限 60 天、≤2 天切小时格。
+ * keepMode 时不改用户选择的时间粒度；center 时按可视宽度留白，任务条小也不会贴左边。
  */
-function applyFitRange(values: Array<string | null | undefined>): boolean {
+function applyFitRange(values: Array<string | null | undefined>, opts: FitOptions = {}): { min: number; max: number } | null {
   let min = Infinity, max = -Infinity
   for (const v of values) {
     if (!v) continue
     const tm = parseDate(v).getTime()
     if (!Number.isNaN(tm)) { if (tm < min) min = tm; if (tm > max) max = tm }
   }
-  if (!Number.isFinite(min)) return false
-  const HOUR = 3600000, DAY = 86400000
+  if (!Number.isFinite(min)) return null
   let s = min - HOUR, e = max + HOUR
+  if (opts.center) {
+    const viewportW = rightRef.value?.clientWidth || 900
+    const visibleMs = viewportW / colW.value * msPerUnit.value
+    const padMs = Math.max(HOUR, (visibleMs - (max - min)) / 2)
+    s = min - padMs
+    e = max + padMs
+  }
+  if (opts.keepMode && mode.value === 'day' && e - s > 7 * DAY) {
+    // 小时格下跨度极大时才截断（工序默认只有几小时），保留以数据中点为中心的 7 天窗口
+    const mid = (min + max) / 2
+    s = mid - 3.5 * DAY
+    e = mid + 3.5 * DAY
+  }
   if (e - s > 60 * DAY) e = s + 60 * DAY
-  mode.value = e - s <= 2 * DAY ? 'day' : 'week'
+  if (!opts.keepMode) mode.value = e - s <= 2 * DAY ? 'day' : 'week'
   const grid = mode.value === 'day' ? HOUR : DAY
   range.s = new Date(Math.floor(s / grid) * grid)
   range.e = new Date(e)
-  return true
+  return { min, max }
 }
 
-/** 按任务时间范围自动定位视窗（供只读详情/进度弹窗使用） */
-function fitToData() {
-  const values: Array<string | null | undefined> = []
-  for (const p of props.tasks) for (const c of p.children || []) {
-    values.push(c.start, c.end, c.actualStartTime, c.actualEndTime)
-  }
-  if (!applyFitRange(values)) return
-  render()
-  nextTick(() => { if (rightRef.value) rightRef.value.scrollLeft = 0 })
+/** 按任务时间范围自动定位视窗（排产页居中显示；只读看板沿用原行为） */
+async function fitToData(opts: FitOptions = {}) {
+  const bounds = applyFitRange(collectTimeValues(), opts)
+  if (!bounds) return
+  await render()
+  await nextTick()
+  if (opts.center) centerViewport(bounds.min, bounds.max)
+  else if (rightRef.value) rightRef.value.scrollLeft = 0
 }
 
 defineExpose({ render, fitToData })

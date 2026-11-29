@@ -72,9 +72,18 @@
               :label="p.processName" :value="p.processId" />
           </el-select>
         </el-form-item>
-        <el-form-item :label="isOutsourceProcess ? '外协供应商' : '工作站'" :prop="isOutsourceProcess ? 'vendorId' : 'workstationId'">
-          <!-- 外协工序：不选机台，选择外协供应商（路线供应商为默认，任务级可更换） -->
-          <template v-if="isOutsourceProcess">
+        <el-form-item label="执行方式" prop="executeMode">
+          <el-radio-group v-model="taskForm.executeMode" size="small" :disabled="taskDialogMode==='view'"
+            @change="onExecuteModeChange">
+            <el-radio value="INHOUSE">厂内</el-radio>
+            <el-radio value="OUTSOURCE">外协</el-radio>
+            <el-radio value="NO_WS">免机台</el-radio>
+          </el-radio-group>
+          <div class="form-tip">工艺路线工序的外发/免机台设置只是默认值，每个任务可单独调整</div>
+        </el-form-item>
+        <el-form-item :label="resourceLabel" :prop="resourceProp">
+          <!-- 外协任务：不选机台，选择外协供应商（路线供应商为默认，任务级可更换） -->
+          <template v-if="isOutsourceTask">
             <el-select v-model="taskForm.vendorId" style="width:100%" filterable clearable
               :loading="vendorLoading" @focus="loadVendorOptions"
               :disabled="taskDialogMode==='view'"
@@ -82,7 +91,11 @@
               <el-option v-for="v in vendorOptions" :key="v.vendorId"
                 :label="v.vendorName + ' (' + v.vendorCode + ')'" :value="v.vendorId" />
             </el-select>
-            <div class="form-tip">外协任务由供应商加工，无需指派厂内机台；默认带出工艺路线配置的供应商，可按工单更换</div>
+            <div class="form-tip">外协任务由供应商加工，无需指派厂内机台；默认带出工艺路线配置的供应商，可按任务更换</div>
+          </template>
+          <template v-else-if="isNoWorkstationTask">
+            <el-input model-value="免机台（不占厂内机台，也不属于外协）" readonly />
+            <div class="form-tip">适用于产品入库/销售出库/内部备料等非机台工序；开工不校验机台，负责人仍必填</div>
           </template>
           <template v-else>
             <el-select v-model="taskForm.workstationId" style="width:100%" filterable
@@ -113,8 +126,8 @@
             <el-option v-for="u in leaderOptions" :key="u.userId"
               :label="`${u.nickName}（${u.userName}）`" :value="u.userId" />
           </el-select>
-          <div class="form-tip" :class="{ 'tip-warn': !taskForm.leaderId && !isVendorTask }">
-            <template v-if="isVendorTask">外协任务不要求内部负责人；质检拦截等待办按实际报工人/判定人兜底</template>
+          <div class="form-tip" :class="{ 'tip-warn': !taskForm.leaderId && !isOutsourceTask }">
+            <template v-if="isOutsourceTask">外协任务不要求内部负责人；质检拦截等待办按实际报工人/判定人兜底</template>
             <template v-else>{{ taskForm.leaderId ? '已指定，任务可下发' : '未指定：任务可保存，但下发时会被拦截' }}</template>
           </div>
         </el-form-item>
@@ -200,15 +213,22 @@ const queryParams = reactive({
 const detailOpen = ref(false)
 const selectedTask = ref<any>({})
 
-// 外协占位机台编码（与后端 ProConstants.WS_CODE_VENDOR 对齐）：id=0，弹窗内锁定机台选择
+// 外协占位机台编码（与后端 ProConstants.WS_CODE_VENDOR 对齐）：id=0
 const WS_CODE_VENDOR = 'VENDOR'
-// 当前编辑的是否外协任务：机台锁定为外协占位，禁止改成厂内机台（否则 VENDOR 任务会漏进厂内报工列表）
-const isVendorTask = computed(() => taskForm.workstationCode === WS_CODE_VENDOR)
-// 当前选中工序是否外协工序：路线工序 isOutsource='1'，或任务本身已是外协占位机台
+// 免机台占位编码（与后端 ProConstants.WS_CODE_NO_WORKSTATION 对齐）：id=0，与 VENDOR 严格区分
+const WS_CODE_NO_WORKSTATION = 'NO_WS'
+// 工艺路线工序只提供默认值；任务级执行方式以弹窗选择为准，落库仍用占位码/真实机台区分
 const currentRouteProcess = computed(() =>
   routeProcesses.value.find((p: any) => p.processId === taskForm.processId))
-const isOutsourceProcess = computed(() =>
-  currentRouteProcess.value?.isOutsource === '1' || isVendorTask.value)
+const isOutsourceTask = computed(() =>
+  taskForm.executeMode === 'OUTSOURCE' || taskForm.workstationCode === WS_CODE_VENDOR)
+const isNoWorkstationTask = computed(() =>
+  taskForm.executeMode === 'NO_WS' || taskForm.needWorkstation === '0'
+    || taskForm.workstationCode === WS_CODE_NO_WORKSTATION)
+const resourceLabel = computed(() =>
+  isOutsourceTask.value ? '外协供应商' : (isNoWorkstationTask.value ? '执行资源' : '工作站'))
+const resourceProp = computed(() =>
+  isOutsourceTask.value ? 'vendorId' : (isNoWorkstationTask.value ? undefined : 'workstationId'))
 
 // 外协供应商下拉（懒加载，仅取外协/整单外发类型，与工艺路线工序编辑口径一致）
 const vendorOptions = ref<any[]>([])
@@ -232,6 +252,8 @@ const taskForm = reactive({
   taskId: null as number | null,
   processId: null as number | null,
   processName: '',
+  executeMode: 'INHOUSE' as 'INHOUSE'|'OUTSOURCE'|'NO_WS',
+  needWorkstation: '1' as string,
   workstationId: null as number | null,
   workstationCode: '',
   workstationName: '',
@@ -281,11 +303,25 @@ function echoUserOption(row: any, idKey: string, nameKey: string, nickKey: strin
   if (!id) return null
   return { userId: id, userName: row?.[nameKey] || '', nickName: row?.[nickKey] || '', __echo: true }
 }
-// 排产弹窗表单 ref + 校验规则：厂内任务机台必选；外协供应商选填（路线可未指定，默认带出可改）
+// 排产弹窗表单 ref + 校验规则：厂内必选机台，外协必选供应商（工艺路线仅提供默认值）
 const taskFormRef = ref()
+type RuleCallback = (error?: Error) => void
 const taskRules = {
   processId: [{ required: true, message: '请选择工序', trigger: 'change' }],
-  workstationId: [{ required: true, message: '请选择机台', trigger: 'change' }]
+  workstationId: [{
+    validator: (_rule: unknown, value: unknown, callback: RuleCallback) => {
+      if (!isOutsourceTask.value && !isNoWorkstationTask.value && !value) callback(new Error('请选择机台'))
+      else callback()
+    },
+    trigger: 'change'
+  }],
+  vendorId: [{
+    validator: (_rule: unknown, value: unknown, callback: RuleCallback) => {
+      if (isOutsourceTask.value && !value) callback(new Error('请选择外协供应商'))
+      else callback()
+    },
+    trigger: 'change'
+  }]
 }
 const taskDialogTitle = computed(() => {
   const prefix = taskDialogMode.value === 'view' ? '任务详情 — ' : '编辑任务 — '
@@ -350,7 +386,35 @@ function loadAvailableWorkstations() {
   }, 300)
 }
 
-// 工序变更时更新 taskForm
+// 应用执行方式：外协打 VENDOR 占位并选供应商；免机台打 NO_WS 占位；厂内清空供应商并加载可用机台
+function applyExecuteMode(mode: 'INHOUSE'|'OUTSOURCE'|'NO_WS', defaultVendorId?: number | null) {
+  taskForm.executeMode = mode
+  taskForm.needWorkstation = mode === 'NO_WS' ? '0' : '1'
+  taskForm.workstationId = null
+  taskForm.workstationCode = ''
+  taskForm.workstationName = ''
+  taskForm.vendorId = null
+  if (mode === 'OUTSOURCE') {
+    taskForm.workstationId = 0
+    taskForm.workstationCode = WS_CODE_VENDOR
+    taskForm.workstationName = '外协'
+    if (defaultVendorId) taskForm.vendorId = defaultVendorId
+    loadVendorOptions()
+  } else if (mode === 'NO_WS') {
+    taskForm.workstationId = 0
+    taskForm.workstationCode = WS_CODE_NO_WORKSTATION
+    taskForm.workstationName = '免机台'
+  } else {
+    loadAvailableWorkstations()
+  }
+}
+
+// 任务级切换厂内/外协/免机台：保留已选供应商，否则取工艺路线默认值
+function onExecuteModeChange(mode: 'INHOUSE'|'OUTSOURCE'|'NO_WS') {
+  applyExecuteMode(mode, taskForm.vendorId || currentRouteProcess.value?.vendorId || null)
+}
+
+// 工序变更时更新 taskForm；路线外发只作为默认执行方式，之后仍可手动切换
 function onProcessChange(processId: number | null) {
   if (!processId) return
   const proc = processOptions.value.find((p: any) => p.processId === processId)
@@ -358,23 +422,9 @@ function onProcessChange(processId: number | null) {
     taskForm.processId = proc.processId
     taskForm.processName = proc.processName || ''
   }
-  // 切换工序后重置工作站选择，按新工序加载可用工作站
-  taskForm.workstationId = null
-  taskForm.workstationCode = ''
-  taskForm.workstationName = ''
-  taskForm.vendorId = null
   const rp = routeProcesses.value.find((p: any) => p.processId === processId)
-  if (rp?.isOutsource === '1') {
-    // 外协工序：锁定外协占位机台，默认带出路线配置的供应商（任务级可更换）
-    taskForm.workstationId = 0
-    taskForm.workstationCode = WS_CODE_VENDOR
-    taskForm.workstationName = '外协'
-    loadVendorOptions().then(() => {
-      if (rp.vendorId && !taskForm.vendorId) taskForm.vendorId = rp.vendorId
-    })
-  } else {
-    loadAvailableWorkstations()
-  }
+  const defaultMode = rp?.needWorkstation === '0' ? 'NO_WS' : (rp?.isOutsource === '1' ? 'OUTSOURCE' : 'INHOUSE')
+  applyExecuteMode(defaultMode as 'INHOUSE'|'OUTSOURCE'|'NO_WS', rp?.vendorId)
 }
 
 // 对话框关闭时重置状态
@@ -388,6 +438,8 @@ function resetTaskForm() {
   taskForm.taskId = null
   taskForm.processId = null
   taskForm.processName = ''
+  taskForm.executeMode = 'INHOUSE'
+  taskForm.needWorkstation = '1'
   taskForm.workstationId = null
   taskForm.workstationCode = ''
   taskForm.workstationName = ''
@@ -568,7 +620,9 @@ async function loadGanttData() {
       const res: any = await getWorkstationView()
       laneRows.value = res?.data?.rows || []
       ganttTasks.value = []
-      ganttRef.value?.render()
+      // 等 props 更新后再定位，否则组件读到的还是上一次的工单/机台数据
+      await nextTick()
+      ganttRef.value?.fitToData({ keepMode: true, center: true })
       return
     }
     laneRows.value = []
@@ -590,7 +644,9 @@ async function loadGanttData() {
     } else {
       ganttTasks.value = []
     }
-    ganttRef.value?.render()
+    // 自动把工序时间窗移到可视区中间：默认本周窗口会把排产任务甩到视口外
+    await nextTick()
+    ganttRef.value?.fitToData({ keepMode: true, center: true })
   } finally {
     loading.value = false
   }
@@ -611,12 +667,17 @@ async function onTaskSelect(task: GanttTask) {
   taskForm.taskId = Number(task.id) || null
   taskForm.processId = (task as any).processId || null         // #5 填充工序
   taskForm.processName = task.processName || (task as any).processName || ''
+  // 执行方式取任务自身快照（NO_WS/VENDOR 占位），工艺路线只影响新建任务的默认值
+  const noWs = (task as any).needWorkstation === '0' || (task as any).workstationCode === WS_CODE_NO_WORKSTATION
+  taskForm.needWorkstation = noWs ? '0' : '1'
+  taskForm.executeMode = noWs ? 'NO_WS'
+    : ((task as any).isOutsource === '1' || (task as any).workstationCode === WS_CODE_VENDOR ? 'OUTSOURCE' : 'INHOUSE')
   taskForm.workstationId = (task as any).workstationId ?? null
   taskForm.workstationCode = (task as any).workstationCode || ''
   taskForm.workstationName = (task as any).workstationName || ''
   // 外协供应商回显：优先用甘特数据里的 vendorName；缺失时由供应商列表按 id 补名
   taskForm.vendorId = (task as any).vendorId ?? null
-  if (isOutsourceProcess.value) {
+  if (isOutsourceTask.value) {
     loadVendorOptions().then(() => {
       if (taskForm.vendorId && !vendorOptions.value.some(v => v.vendorId === taskForm.vendorId)) {
         const vc = (task as any).vendorCode
@@ -643,8 +704,8 @@ async function onTaskSelect(task: GanttTask) {
     await loadWorkstations()
   }
   detailOpen.value = true
-  // 外协任务机台锁定，不需要加载厂内可用机台
-  if (!isVendorTask.value) loadAvailableWorkstations()
+  // 外协/免机台任务机台锁定，不需要加载厂内可用机台
+  if (!isOutsourceTask.value && !isNoWorkstationTask.value) loadAvailableWorkstations()
 }
 
 // 工作站下拉框聚焦时加载列表
@@ -716,14 +777,18 @@ async function handleDeleteTask() {
 
 // 提交任务编辑
 async function submitTaskEdit() {
-  // 表单校验：工序、机台必选（未选机台禁止保存，提示"请选择机台"）
+  // 表单校验：工序必选，厂内必选机台，外协必选供应商
   const valid = taskFormRef.value?.validate
     ? await taskFormRef.value.validate().catch(() => false)
     : true
   if (!valid) return
-  // 兜底：表单规则未生效（如测试桩/程序化调用）时也绝不放行无机器台任务（外协占位 id=0 合法）
-  if (!isOutsourceProcess.value && !taskForm.workstationId) {
+  // 兜底：表单规则未生效（如测试桩/程序化调用）时同样拦截缺机台/缺供应商的任务（免机台除外）
+  if (!isOutsourceTask.value && !isNoWorkstationTask.value && !taskForm.workstationId) {
     ElMessage.warning('请选择机台')
+    return
+  }
+  if (isOutsourceTask.value && !taskForm.vendorId) {
+    ElMessage.warning('请选择外协供应商')
     return
   }
   taskSaving.value = true
@@ -744,16 +809,20 @@ async function submitTaskEdit() {
       // 人员只提交 id，后端查 sys_user 回填账号/姓名快照；null 表示取消派人（后端清空快照）
       workerId: taskForm.workerId,
       leaderId: taskForm.leaderId,
-      workstationId: taskForm.workstationId,
-      // 外协任务保留 VENDOR 占位快照（机台锁定不可改）；厂内任务 code/name 优先用所选机台
-      // （availableWorkstations 也可能含），避免全量列表未覆盖时丢名
-      workstationCode: isVendorTask.value ? WS_CODE_VENDOR
-        : (ws?.workstationCode || (filteredWorkstationList.value.find((x: any) => x.workstationId === taskForm.workstationId)?.workstationCode) || ''),
-      workstationName: isVendorTask.value ? (taskForm.workstationName || '外协')
-        : (ws?.workstationName || (filteredWorkstationList.value.find((x: any) => x.workstationId === taskForm.workstationId)?.workstationName) || ''),
-      // 外协任务提交供应商；厂内任务置 null（后端 <if> 不覆盖，历史脏值由外协流程自清理）
-      vendorId: isOutsourceProcess.value ? taskForm.vendorId : null,
-      vendorCode: isOutsourceProcess.value ? (vendor?.vendorCode || null) : null
+      // 执行方式落任务快照：VENDOR=外协 / NO_WS=免机台 / 真实机台=厂内；后端以此判定，不再被路线覆盖
+      needWorkstation: isNoWorkstationTask.value ? '0' : '1',
+      workstationId: isOutsourceTask.value || isNoWorkstationTask.value ? 0 : taskForm.workstationId,
+      workstationCode: isOutsourceTask.value ? WS_CODE_VENDOR
+        : (isNoWorkstationTask.value ? WS_CODE_NO_WORKSTATION
+          : (ws?.workstationCode || (filteredWorkstationList.value.find((x: any) => x.workstationId === taskForm.workstationId)?.workstationCode) || '')),
+      workstationName: isOutsourceTask.value ? (taskForm.workstationName || vendor?.vendorName || '外协')
+        : (isNoWorkstationTask.value ? '免机台'
+          : (ws?.workstationName || (filteredWorkstationList.value.find((x: any) => x.workstationId === taskForm.workstationId)?.workstationName) || '')),
+      // 外协供应商 id/code 落库；厂内任务置 null，避免历史脏值被当成外协
+      vendorId: isOutsourceTask.value ? taskForm.vendorId : null,
+      vendorCode: isOutsourceTask.value
+        ? (vendor?.vendorCode || (selectedTask.value as any)?.vendorCode || currentRouteProcess.value?.vendorCode || null)
+        : null
     }
     if (taskForm.taskId) {
       payload.taskId = taskForm.taskId

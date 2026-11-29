@@ -152,6 +152,11 @@
                 <span :style="{color:scope.row.isCheck==='Y'?'#67C23A':'#909399'}">{{ scope.row.isCheck==='Y'?'是':'否' }}</span>
               </template>
             </el-table-column>
+            <el-table-column label="机台要求" align="center" width="90">
+              <template #default="scope">
+                <span :style="{color:scope.row.needWorkstation==='0'?'#E6A23C':'#909399'}">{{ scope.row.needWorkstation==='0'?'免机台':'需机台' }}</span>
+              </template>
+            </el-table-column>
             <el-table-column label="外协供应商" align="center" min-width="120">
               <template #default="scope">
                 <el-tag v-if="scope.row.isOutsource==='1'" type="warning" size="small">{{ scope.row.vendorName || '未指定' }}</el-tag>
@@ -253,6 +258,9 @@
         <el-row>
           <el-col :span="12">
             <el-form-item label="外发工序"><el-radio-group v-model="rpForm.isOutsource" @change="onRpOutsourceChange"><el-radio label="1">是</el-radio><el-radio label="0">否</el-radio></el-radio-group></el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="机台要求"><el-radio-group v-model="rpForm.needWorkstation" @change="onRpNeedWorkstationChange"><el-radio label="1">需机台</el-radio><el-radio label="0">免机台</el-radio></el-radio-group></el-form-item>
           </el-col>
         </el-row>
         <el-form-item v-if="rpForm.isOutsource === '1'" label="外协供应商">
@@ -640,13 +648,13 @@ export default {
     // 工序组成
     loadProcessList(routeId) { this.processLoading = true; listRouteProcessByRouteId(routeId).then(r => { this.processList = r.data || []; this.processLoading = false }).catch(() => { this.processLoading = false }) },
     handleAddRouteProcess() {
-      this.rpForm = { routeId: this.form.routeId, processId: null, processCode: null, processName: null, orderNum: this.processList.length + 1, linkType: 'SS', defaultPreTime: 0, defaultSufTime: 0, colorCode: '#00AEF3', keyFlag: 'N', isCheck: 'N', isOutsource: '0', vendorId: null, vendorCode: null, vendorName: null, remark: null }
+      this.rpForm = { routeId: this.form.routeId, processId: null, processCode: null, processName: null, orderNum: this.processList.length + 1, linkType: 'SS', defaultPreTime: 0, defaultSufTime: 0, colorCode: '#00AEF3', keyFlag: 'N', isCheck: 'N', isOutsource: '0', needWorkstation: '1', vendorId: null, vendorCode: null, vendorName: null, remark: null }
       this.loadVendorOptions()
       this.rpTitle = '添加工序'; this.rpOpen = true
     },
     handleUpdateRouteProcess(row) { this.rpForm = { ...row }; this.loadVendorOptions(); this.rpTitle = '修改工序'; this.rpOpen = true },
     handleDeleteRouteProcess(row) { this.$modal.confirm('确认删除该工序？').then(() => delRouteProcess(row.recordId)).then(() => { this.loadProcessList(this.form.routeId); this.$modal.msgSuccess('删除成功') }).catch(() => {}) },
-    onProcessSelected(val) { const p = this.allProcessOptions.find(i => i.processId === val); if (p) { this.rpForm.processCode = p.processCode; this.rpForm.processName = p.processName } },
+    onProcessSelected(val) { const p = this.allProcessOptions.find(i => i.processId === val); if (p) { this.rpForm.processCode = p.processCode; this.rpForm.processName = p.processName; this.rpForm.needWorkstation = p.needWorkstation || '1' } },
     // 外协供应商：懒加载一次，仅取外协/整单外发类型
     loadVendorOptions() {
       if (this.vendorOptions.length) return Promise.resolve()
@@ -660,8 +668,19 @@ export default {
       else { this.rpForm.vendorCode = null; this.rpForm.vendorName = null }
     },
     onRpOutsourceChange(val) {
+      // 外发与免机台互斥：打开外发时恢复"需机台"口径
+      if (val === '1') { this.rpForm.needWorkstation = '1'; return }
       // 切回厂内工序时清空外协供应商
       if (val === '0') { this.rpForm.vendorId = null; this.rpForm.vendorCode = null; this.rpForm.vendorName = null }
+    },
+    onRpNeedWorkstationChange(val) {
+      // 免机台不占厂内机台也不属于外协，清掉外发供应商避免走外协收货链路
+      if (val === '0') {
+        this.rpForm.isOutsource = '0'
+        this.rpForm.vendorId = null
+        this.rpForm.vendorCode = null
+        this.rpForm.vendorName = null
+      }
     },
     submitRpForm() {
       this.$refs.rpForm.validate(valid => {

@@ -196,6 +196,56 @@ class ProTaskDispatchUnitTest {
                 eq(900L), anyList(), eq(ProConstants.TASK_STATUS_DISPATCHED));
     }
 
+    private ProTask noWsTask(long taskId, String processName, Long leaderId) {
+        ProTask t = workorderTask(taskId, processName, ProConstants.WS_CODE_NO_WORKSTATION, leaderId);
+        t.setNeedWorkstation(ProConstants.NEED_WORKSTATION_NO);
+        t.setWorkstationId(0L);
+        return t;
+    }
+
+    @Test
+    @DisplayName("免机台工序无负责人：开工仍被拦（只豁免机台，不豁免负责人）")
+    void rejectsNoWorkstationTaskWithoutLeader() {
+        mockWorkorderTasks(java.util.List.of(noWsTask(1L, "产品入库", null)));
+
+        ServiceException ex = catchThrowableOfType(
+                () -> taskService.dispatchByWorkorder(900L), ServiceException.class);
+
+        assertThat(ex.getMessage()).contains("产品入库").contains("负责人");
+        verify(proTaskMapper, never()).updateStatusByWorkorder(anyLong(), anyList(), anyString());
+        verifyNoInteractions(mdWorkstationMapper);
+    }
+
+    @Test
+    @DisplayName("免机台工序有负责人：不查厂内机台即可下发")
+    void dispatchesNoWorkstationTaskWithLeader() {
+        mockWorkorderTasks(java.util.List.of(noWsTask(1L, "销售出库", 1L)));
+
+        taskService.dispatchByWorkorder(900L);
+
+        verify(proTaskMapper).updateStatusByWorkorder(
+                eq(900L), anyList(), eq(ProConstants.TASK_STATUS_DISPATCHED));
+        verifyNoInteractions(mdWorkstationMapper);
+    }
+
+    @Test
+    @DisplayName("工序执行行：免机台独立执行方式，不按厂内待指派机台卡开工")
+    void processRowMarksNoWorkstationExecType() {
+        ProRouteProcess rp = new ProRouteProcess();
+        rp.setProcessId(30L);
+        rp.setProcessName("产品入库");
+        ProTask task = noWsTask(1L, "产品入库", 1L);
+        task.setProcessId(30L);
+        mockWorkorderTasks(java.util.List.of(task));
+
+        java.util.Map<String, Object> row = taskService
+                .listProcessExecutionRows(900L, java.util.List.of(rp)).get(0);
+
+        assertThat(row.get("execType")).isEqualTo(ProConstants.EXEC_TYPE_NO_WORKSTATION);
+        assertThat(row.get("assigned")).isEqualTo(true);
+        assertThat(row.get("leaderAssigned")).isEqualTo(true);
+    }
+
     @Test
     @DisplayName("工序执行行回填 leaderAssigned：无负责人为 false，齐全为 true")
     void processRowsCarryLeaderAssignedFlag() {

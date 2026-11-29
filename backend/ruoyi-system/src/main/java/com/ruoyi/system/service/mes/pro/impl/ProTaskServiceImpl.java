@@ -173,6 +173,9 @@ public class ProTaskServiceImpl implements IProTaskService
             {
                 if (proTask.getProcessCode() == null) proTask.setProcessCode(proc.getProcessCode());
                 if (proTask.getProcessName() == null) proTask.setProcessName(proc.getProcessName());
+                // 未显式指定时取工序主数据的机台要求（历史工序默认需要机台）
+                if (proTask.getNeedWorkstation() == null)
+                    proTask.setNeedWorkstation(proc.getNeedWorkstation() != null ? proc.getNeedWorkstation() : ProConstants.NEED_WORKSTATION_YES);
             }
         }
 
@@ -189,6 +192,14 @@ public class ProTaskServiceImpl implements IProTaskService
             } catch (Exception e) {
                 // fallback: workstation not found, use defaults
             }
+        }
+        // 免机台任务：用独立 NO_WS 占位，绝不复用 VENDOR（会污染外协收货/对账）
+        if (ProConstants.isNoWorkstation(proTask.getNeedWorkstation())
+                && (proTask.getWorkstationCode() == null || proTask.getWorkstationCode().isEmpty()))
+        {
+            proTask.setWorkstationId(ProConstants.WS_VIRTUAL_ID);
+            proTask.setWorkstationCode(ProConstants.WS_CODE_NO_WORKSTATION);
+            proTask.setWorkstationName(ProConstants.WS_NAME_NO_WORKSTATION);
         }
         // 如果工作站编码仍为空，设置默认值
         if (proTask.getWorkstationCode() == null || proTask.getWorkstationCode().isEmpty()) proTask.setWorkstationCode("-");
@@ -211,7 +222,9 @@ public class ProTaskServiceImpl implements IProTaskService
             if (proTask.getRouteId() == null) proTask.setRouteId(routeStep.getRouteId());
             // 外协工序：不占厂内工作站，打外协虚拟站 + 厂商标记（与排产 ScheduleServiceImpl 一致）；
             // 否则待报工列表只认 workstation_code='VENDOR' 排除外协，会把它当厂内任务推到手机端报工
-            if ("1".equals(routeStep.getIsOutsource()))
+            // 路线工序外发只是默认值；甘特弹窗已显式选厂内机台时以任务级选择为准
+            if ("1".equals(routeStep.getIsOutsource()) && !isExplicitInhouseTask(proTask)
+                    && !ProConstants.isNoWorkstationTask(proTask))
             {
                 proTask.setWorkstationId(ProConstants.WS_VIRTUAL_ID);
                 proTask.setWorkstationCode(ProConstants.WS_CODE_VENDOR);
@@ -226,6 +239,13 @@ public class ProTaskServiceImpl implements IProTaskService
         {
             proTask.setRouteId(0L);
         }
+    }
+
+    /** 任务已显式指定厂内机台：外协路线不可覆盖任务级选择 */
+    private boolean isExplicitInhouseTask(ProTask proTask)
+    {
+        return proTask.getWorkstationId() != null && proTask.getWorkstationId() > 0
+                && !ProConstants.WS_CODE_VENDOR.equals(proTask.getWorkstationCode());
     }
 
     /**
@@ -525,6 +545,17 @@ public class ProTaskServiceImpl implements IProTaskService
             row.put("leaderAssigned", isLeaderAssigned(tasks, ownerId));
             return row;
         }
+        // 免机台工序：独立执行方式，不校验厂内机台；负责人仍然必填（与 dispatchByWorkorder 同口径）
+        ProTask noWs = tasks.stream().filter(ProConstants::isNoWorkstationTask).findFirst().orElse(null);
+        if (noWs != null)
+        {
+            row.put("execType", ProConstants.EXEC_TYPE_NO_WORKSTATION);
+            row.put("execTypeName", "免机台");
+            row.put("resourceName", ProConstants.WS_NAME_NO_WORKSTATION);
+            row.put("assigned", true);
+            row.put("leaderAssigned", isLeaderAssigned(tasks, ownerId));
+            return row;
+        }
         // 厂内工序：任一"可下发"任务未指派有效机台即待指派（与 dispatchByWorkorder 闸门口径一致）
         boolean pending = tasks.stream()
                 .anyMatch(t -> TASK_DISPATCHABLE.contains(t.getStatus()) && !isWorkstationAssigned(t));
@@ -599,6 +630,7 @@ public class ProTaskServiceImpl implements IProTaskService
         {
             if (!TASK_DISPATCHABLE.contains(t.getStatus())) continue;
             if (ProConstants.WS_CODE_VENDOR.equals(t.getWorkstationCode())) continue;
+            if (ProConstants.isNoWorkstationTask(t)) continue;
             if (isWorkstationAssigned(t)) continue;
             String name = t.getProcessName() != null ? t.getProcessName() : ("任务#" + t.getTaskId());
             if (!pendingNames.contains(name)) pendingNames.add(name);
@@ -610,6 +642,8 @@ public class ProTaskServiceImpl implements IProTaskService
     private boolean isWorkstationAssigned(ProTask task)
     {
         if (ProConstants.WS_CODE_VENDOR.equals(task.getWorkstationCode())) return true;
+        // 免机台工序不占厂内机台，视为已落实；负责人闸门不受影响
+        if (ProConstants.isNoWorkstationTask(task)) return true;
         Long wsId = task.getWorkstationId();
         if (wsId == null || wsId <= 0) return false;
         MdWorkstation ws = mdWorkstationMapper.selectMdWorkstationByWorkstationId(wsId);
@@ -620,6 +654,7 @@ public class ProTaskServiceImpl implements IProTaskService
     private void assertWorkstationAssigned(ProTask task)
     {
         if (ProConstants.WS_CODE_VENDOR.equals(task.getWorkstationCode())) return;
+        if (ProConstants.isNoWorkstationTask(task)) return;
         Long wsId = task.getWorkstationId();
         if (wsId == null || wsId <= 0)
             throw new ServiceException("该任务尚未指派机台，请先在甘特排产中指派机台后再下发");

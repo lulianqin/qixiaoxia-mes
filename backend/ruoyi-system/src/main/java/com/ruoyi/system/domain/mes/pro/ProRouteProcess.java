@@ -85,6 +85,10 @@ public class ProRouteProcess extends BaseEntity
     @Excel(name = "是否外发工序")
     private String isOutsource;
 
+    /** 是否需要机台(1-需要(默认),0-免机台)；与是否外发互斥，免机台优先 */
+    @Excel(name = "是否需要机台", readConverterExp = "1=需要,0=免机台")
+    private String needWorkstation;
+
     /** 外协厂ID(关联qxx_md_vendor) */
     @Excel(name = "外协厂ID")
     private Long vendorId;
@@ -323,7 +327,17 @@ public class ProRouteProcess extends BaseEntity
     /** 送货日期 */
     @JsonFormat(pattern = "yyyy-MM-dd")
     private Date expectedDate;
+    /** 工单工序默认机台（仅开单页携带，非路线主数据字段） */
+    private Long defaultWorkstationId;
+    private String defaultWorkstationCode;
+    private String defaultWorkstationName;
+    /** 工单工序默认负责人（仅开单页携带） */
+    private Long defaultLeaderId;
+    private String defaultLeaderName;
+    private String defaultLeaderNick;
 
+    public String getNeedWorkstation() { return needWorkstation; }
+    public void setNeedWorkstation(String v) { this.needWorkstation = v; }
     public String getBizType() { return bizType; }
     public void setBizType(String v) { this.bizType = v; }
     public String getDocType() { return docType; }
@@ -334,6 +348,18 @@ public class ProRouteProcess extends BaseEntity
     public void setUnitPrice(BigDecimal v) { this.unitPrice = v; }
     public Date getExpectedDate() { return expectedDate; }
     public void setExpectedDate(Date v) { this.expectedDate = v; }
+    public Long getDefaultWorkstationId() { return defaultWorkstationId; }
+    public void setDefaultWorkstationId(Long v) { this.defaultWorkstationId = v; }
+    public String getDefaultWorkstationCode() { return defaultWorkstationCode; }
+    public void setDefaultWorkstationCode(String v) { this.defaultWorkstationCode = v; }
+    public String getDefaultWorkstationName() { return defaultWorkstationName; }
+    public void setDefaultWorkstationName(String v) { this.defaultWorkstationName = v; }
+    public Long getDefaultLeaderId() { return defaultLeaderId; }
+    public void setDefaultLeaderId(Long v) { this.defaultLeaderId = v; }
+    public String getDefaultLeaderName() { return defaultLeaderName; }
+    public void setDefaultLeaderName(String v) { this.defaultLeaderName = v; }
+    public String getDefaultLeaderNick() { return defaultLeaderNick; }
+    public void setDefaultLeaderNick(String v) { this.defaultLeaderNick = v; }
 
     @Override
     public String toString() {

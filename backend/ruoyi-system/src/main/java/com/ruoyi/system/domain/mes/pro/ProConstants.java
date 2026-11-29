@@ -64,10 +64,32 @@ public class ProConstants
     public static final String WS_CODE_PENDING = "PENDING";
     /** 待指派机台的占位名称 */
     public static final String WS_NAME_PENDING = "待指派机台";
+    /** 虚拟工作站编码：免机台工序（入库/出库/备料等，不占厂内机台也不属于外协） */
+    public static final String WS_CODE_NO_WORKSTATION = "NO_WS";
+    /** 免机台占位名称 */
+    public static final String WS_NAME_NO_WORKSTATION = "免机台";
+
+    /** 是否需要机台：1-需要（默认），0-免机台 */
+    public static final String NEED_WORKSTATION_YES = "1";
+    public static final String NEED_WORKSTATION_NO = "0";
+
+    /** 免机台标记判定（工序/路线/快照/任务通用） */
+    public static boolean isNoWorkstation(String flag)
+    {
+        return NEED_WORKSTATION_NO.equals(flag);
+    }
+
+    /** 任务是否为免机台：显式标记或任务快照已落 NO_WS 占位（兼容历史数据） */
+    public static boolean isNoWorkstationTask(ProTask task)
+    {
+        return task != null && (isNoWorkstation(task.getNeedWorkstation())
+                || WS_CODE_NO_WORKSTATION.equals(task.getWorkstationCode()));
+    }
 
     /** 开工排产检查：工序执行方式 */
     public static final String EXEC_TYPE_OUTSOURCE = "OUTSOURCE";   // 外协（外厂机器，厂内不校验机台）
     public static final String EXEC_TYPE_INHOUSE = "INHOUSE";       // 厂内（须指派有效机台）
+    public static final String EXEC_TYPE_NO_WORKSTATION = "NO_WORKSTATION"; // 免机台（不校验机台，仍校验负责人）
     public static final String EXEC_TYPE_UNSCHEDULED = "UNSCHEDULED"; // 未排产
 
     /** 报工状态 */

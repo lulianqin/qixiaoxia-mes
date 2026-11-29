@@ -28,6 +28,8 @@ public class ProTask extends BaseEntity
     @Excel(name = "工作站ID") private Long workstationId;
     @Excel(name = "工作站编码") private String workstationCode;
     @Excel(name = "工作站名称") private String workstationName;
+    /** 是否需要机台(1-需要(默认),0-免机台)：免机台任务不占厂内机台，但仍要求负责人 */
+    @Excel(name = "是否需要机台", readConverterExp = "1=需要,0=免机台") private String needWorkstation;
     @Excel(name = "工艺路线ID") private Long routeId;
     @Excel(name = "工艺路线编码") private String routeCode;
     @Excel(name = "工序ID") private Long processId;
@@ -127,6 +129,8 @@ public class ProTask extends BaseEntity
     public void setWorkstationCode(String v) { this.workstationCode = v; }
     public String getWorkstationName() { return workstationName; }
     public void setWorkstationName(String v) { this.workstationName = v; }
+    public String getNeedWorkstation() { return needWorkstation; }
+    public void setNeedWorkstation(String v) { this.needWorkstation = v; }
     public Long getRouteId() { return routeId; }
     public void setRouteId(Long v) { this.routeId = v; }
     public String getRouteCode() { return routeCode; }

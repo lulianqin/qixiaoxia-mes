@@ -50,6 +50,13 @@
           </el-tag>
         </template>
       </el-table-column>
+      <el-table-column label="机台要求" align="center" width="100">
+        <template #default="scope">
+          <el-tag :type="scope.row.needWorkstation === '0' ? 'warning' : 'info'" size="small">
+            {{ scope.row.needWorkstation === '0' ? '免机台' : '需机台' }}
+          </el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="备注" align="center" prop="remark" :show-overflow-tooltip="true" />
       <el-table-column label="创建时间" align="center" prop="createTime" width="180" :show-overflow-tooltip="true">
         <template #default="scope">
@@ -111,6 +118,17 @@
                 <el-option label="分切" value="SLITTING" />
               </el-select>
               <div class="form-tip">选「分切」后，工单单据配置可据此开分切单，无需依赖工序名称</div>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row>
+          <el-col :span="12">
+            <el-form-item label="机台要求" prop="needWorkstation">
+              <el-radio-group v-model="form.needWorkstation" :disabled="optType === 'view'">
+                <el-radio label="1">需要机台</el-radio>
+                <el-radio label="0">免机台</el-radio>
+              </el-radio-group>
+              <div class="form-tip">入库/出库/备料等非机台工序选「免机台」；开工不校验机台，负责人仍必填</div>
             </el-form-item>
           </el-col>
         </el-row>
@@ -443,6 +461,7 @@ export default {
         processCode: null,
         processName: null,
         bizType: 'NORMAL',
+        needWorkstation: '1',
         orderNum: 0,
         attention: null,
         enableFlag: '1',

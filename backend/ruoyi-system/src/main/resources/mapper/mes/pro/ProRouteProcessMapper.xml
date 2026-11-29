@@ -23,6 +23,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="keyFlag"    column="key_flag"    />
         <result property="isCheck"    column="is_check"    />
         <result property="isOutsource"    column="is_outsource"    />
+        <result property="needWorkstation" column="need_workstation" />
         <result property="vendorId"    column="vendor_id"    />
         <result property="vendorCode"    column="vendor_code"    />
         <result property="vendorName"    column="vendor_name"    />
@@ -35,7 +36,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 
     <sql id="selectProRouteProcessVo">
-        select record_id, factory_id, route_id, process_id, process_code, process_name, order_num, next_process_id, next_process_code, next_process_name, link_type, default_pre_time, default_suf_time, color_code, key_flag, is_check, is_outsource, vendor_id, vendor_code, vendor_name, outsource_factory_id, remark, create_by, create_time, update_by, update_time from qxx_pro_route_process
+        select record_id, factory_id, route_id, process_id, process_code, process_name, order_num, next_process_id, next_process_code, next_process_name, link_type, default_pre_time, default_suf_time, color_code, key_flag, is_check, is_outsource, need_workstation, vendor_id, vendor_code, vendor_name, outsource_factory_id, remark, create_by, create_time, update_by, update_time from qxx_pro_route_process
     </sql>
 
     <select id="selectProRouteProcessList" parameterType="ProRouteProcess" resultMap="ProRouteProcessResult">
@@ -109,6 +110,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="keyFlag != null and keyFlag != ''">key_flag,</if>
             <if test="isCheck != null and isCheck != ''">is_check,</if>
             <if test="isOutsource != null and isOutsource != ''">is_outsource,</if>
+            <if test="needWorkstation != null and needWorkstation != ''">need_workstation,</if>
             <if test="vendorId != null">vendor_id,</if>
             <if test="vendorCode != null">vendor_code,</if>
             <if test="vendorName != null">vendor_name,</if>
@@ -133,6 +135,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="keyFlag != null and keyFlag != ''">#{keyFlag},</if>
             <if test="isCheck != null and isCheck != ''">#{isCheck},</if>
             <if test="isOutsource != null and isOutsource != ''">#{isOutsource},</if>
+            <if test="needWorkstation != null and needWorkstation != ''">#{needWorkstation},</if>
             <if test="vendorId != null">#{vendorId},</if>
             <if test="vendorCode != null">#{vendorCode},</if>
             <if test="vendorName != null">#{vendorName},</if>
@@ -161,6 +164,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="keyFlag != null and keyFlag != ''">key_flag = #{keyFlag},</if>
             <if test="isCheck != null and isCheck != ''">is_check = #{isCheck},</if>
             <if test="isOutsource != null and isOutsource != ''">is_outsource = #{isOutsource},</if>
+            <if test="needWorkstation != null and needWorkstation != ''">need_workstation = #{needWorkstation},</if>
             <if test="vendorId != null">vendor_id = #{vendorId},</if>
             <if test="vendorCode != null">vendor_code = #{vendorCode},</if>
             <if test="vendorName != null">vendor_name = #{vendorName},</if>

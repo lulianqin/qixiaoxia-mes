@@ -1066,17 +1066,11 @@ public class ProWorkorderController extends BaseController
                 .collect(Collectors.toList());
         for (ProTask t : sorted)
         {
-            boolean outsource = ProConstants.WS_CODE_VENDOR.equals(t.getWorkstationCode())
-                    || isOutsourceProcess(rpByProcess.get(t.getProcessId()));
+            // 外协以任务快照为准：任务级可把路线外发工序改为厂内机台，反之亦然
+            boolean outsource = ProConstants.WS_CODE_VENDOR.equals(t.getWorkstationCode());
             t.setIsOutsource(outsource ? "1" : "0");
         }
         return sorted;
-    }
-
-    /** 路线工序标记为外协（is_outsource='1'）即外协工序 */
-    private boolean isOutsourceProcess(ProRouteProcess rp)
-    {
-        return rp != null && "1".equals(rp.getIsOutsource());
     }
 
     /** 工艺顺序号，未配置路线工序时排最后 */

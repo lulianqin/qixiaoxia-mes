@@ -159,6 +159,30 @@ public class ScheduleServiceImpl implements IScheduleService
                 newTask.setQuantity(wo.getQuantity() != null ? wo.getQuantity() : BigDecimal.ONE);
                 newTask.setUnitOfMeasure(wo.getUnitOfMeasure() != null ? wo.getUnitOfMeasure() : DEFAULT_UNIT);
                 newTask.setUnitName(wo.getUnitName() != null ? wo.getUnitName() : DEFAULT_UNIT);
+                // 免机台标记随工单工序快照落到任务；历史数据缺省按"需要机台"
+                newTask.setNeedWorkstation(rp.getNeedWorkstation() != null ? rp.getNeedWorkstation() : NEED_WORKSTATION_YES);
+                // 工单工序上配置的开工条件：负责人优先带出；机台在厂内分支处理
+                newTask.setLeaderId(rp.getDefaultLeaderId());
+                newTask.setLeaderName(rp.getDefaultLeaderName());
+                newTask.setLeaderNick(rp.getDefaultLeaderNick());
+                // 免机台工序（入库/出库/备料等）：不占厂内机台也不算外协，用独立 NO_WS 占位，仍要求负责人。
+                // 不进 candidateMap → 第6步不会 pickIdle 换到真实机台，也不进待指派列表。
+                if (isNoWorkstation(rp.getNeedWorkstation())) {
+                    newTask.setWorkstationId(WS_VIRTUAL_ID);
+                    newTask.setWorkstationCode(WS_CODE_NO_WORKSTATION);
+                    newTask.setWorkstationName(WS_NAME_NO_WORKSTATION);
+                    newTask.setUnitDuration(BigDecimal.ZERO);
+                    newTask.setSetupDuration(0);
+                    newTask.setStatus(TASK_STATUS_NORMAL);
+                    newTask.setColorCode(rp.getColorCode() != null ? rp.getColorCode() : DEFAULT_COLOR_CODE);
+                    newTask.setTaskCode(wo.getWorkorderCode() + "-" + String.format("%03d", rp.getOrderNum() != null ? rp.getOrderNum() : 1));
+                    newTask.setTaskName((rp.getProcessName() != null ? rp.getProcessName() : "工序") + "-免机台");
+                    newTask.setCreateTime(DateUtils.getNowDate());
+                    newTask.setCreateBy(SYSTEM_USER);
+                    taskMapper.insertProTask(newTask);
+                    taskMap.computeIfAbsent(rp.getProcessId(), k -> new ArrayList<>()).add(newTask);
+                    continue;
+                }
                 // 外协工序(is_outsource=1)：不分配厂内工作站，标外协厂商。任务仍建（外协收货靠 workorderId+processId 反查任务推进状态）
                 boolean isOutsource = "1".equals(rp.getIsOutsource());
                 if (isOutsource) {
@@ -181,9 +205,14 @@ public class ScheduleServiceImpl implements IScheduleService
                     // 外协任务不进 candidateMap → 第6步不会 pickIdle 换站
                     continue;
                 }
-                // 匹配候选工作站：process_id 精确 → process_type 兜底（按工序编码匹配登记了同设备码的工作站）
+                // 工单工序配置了默认机台则优先用默认值；否则匹配候选工作站（process_id 精确 → process_type 兜底）
                 List<MdWorkstation> candidates = matchCandidates(rp.getProcessId(), rp.getProcessCode(), factoryId);
-                if (!candidates.isEmpty()) {
+                boolean hasDefaultWs = rp.getDefaultWorkstationId() != null;
+                if (hasDefaultWs) {
+                    newTask.setWorkstationId(rp.getDefaultWorkstationId());
+                    newTask.setWorkstationCode(rp.getDefaultWorkstationCode());
+                    newTask.setWorkstationName(rp.getDefaultWorkstationName());
+                } else if (!candidates.isEmpty()) {
                     MdWorkstation first = candidates.get(0);
                     newTask.setWorkstationId(first.getWorkstationId());
                     newTask.setWorkstationCode(first.getWorkstationCode());
@@ -213,7 +242,8 @@ public class ScheduleServiceImpl implements IScheduleService
                 taskMapper.insertProTask(newTask);
                 taskMap.computeIfAbsent(rp.getProcessId(), k -> new ArrayList<>()).add(newTask);
                 // 暂存候选，第6步算出时间后据此选空闲工作站
-                if (!candidates.isEmpty()) {
+                // 默认机台是工单明确指定的，不参与第6步按空闲自动换站
+                if (!candidates.isEmpty() && !hasDefaultWs) {
                     candidateMap.put(newTask.getTaskId(), candidates);
                 }
             }
@@ -306,9 +336,16 @@ public class ScheduleServiceImpl implements IScheduleService
                 rp.setProcessName(p.getProcessName());
                 rp.setOrderNum(p.getOrderNum());
                 rp.setIsOutsource(p.getIsOutsource());
+                rp.setNeedWorkstation(p.getNeedWorkstation());
                 rp.setVendorId(p.getVendorId());
                 rp.setVendorCode(p.getVendorCode());
                 rp.setVendorName(p.getVendorName());
+                rp.setDefaultWorkstationId(p.getDefaultWorkstationId());
+                rp.setDefaultWorkstationCode(p.getDefaultWorkstationCode());
+                rp.setDefaultWorkstationName(p.getDefaultWorkstationName());
+                rp.setDefaultLeaderId(p.getDefaultLeaderId());
+                rp.setDefaultLeaderName(p.getDefaultLeaderName());
+                rp.setDefaultLeaderNick(p.getDefaultLeaderNick());
                 list.add(rp);
             }
             return list;

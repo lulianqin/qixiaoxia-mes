@@ -25,6 +25,8 @@ public class ProWorkorderProcess extends BaseEntity
     private String processName;
     private Integer orderNum;
     private String isOutsource;
+    /** 是否需要机台(1-需要(默认),0-免机台)：与外协互斥，免机台优先 */
+    private String needWorkstation;
     /** 开单类型：PROCESS-加工 / PURCHASE-采购 / SLITTING-分切 */
     private String docType;
     /** 工序业务类型（读库时由 qxx_pro_process.biz_type 带出）：NORMAL-普通 / SLITTING-分切 */
@@ -32,6 +34,14 @@ public class ProWorkorderProcess extends BaseEntity
     private Long vendorId;
     private String vendorCode;
     private String vendorName;
+    /** 默认机台（开工条件，空则自动匹配） */
+    private Long defaultWorkstationId;
+    private String defaultWorkstationCode;
+    private String defaultWorkstationName;
+    /** 默认负责人（开工条件） */
+    private Long defaultLeaderId;
+    private String defaultLeaderName;
+    private String defaultLeaderNick;
     private BigDecimal unitPrice;
     /** 计划数量 */
     private BigDecimal planQty;
@@ -54,6 +64,8 @@ public class ProWorkorderProcess extends BaseEntity
     public void setOrderNum(Integer v) { this.orderNum = v; }
     public String getIsOutsource() { return isOutsource; }
     public void setIsOutsource(String v) { this.isOutsource = v; }
+    public String getNeedWorkstation() { return needWorkstation; }
+    public void setNeedWorkstation(String v) { this.needWorkstation = v; }
     public String getBizType() { return bizType; }
     public void setBizType(String v) { this.bizType = v; }
     public String getDocType() { return docType; }
@@ -64,6 +76,18 @@ public class ProWorkorderProcess extends BaseEntity
     public void setVendorCode(String v) { this.vendorCode = v; }
     public String getVendorName() { return vendorName; }
     public void setVendorName(String v) { this.vendorName = v; }
+    public Long getDefaultWorkstationId() { return defaultWorkstationId; }
+    public void setDefaultWorkstationId(Long v) { this.defaultWorkstationId = v; }
+    public String getDefaultWorkstationCode() { return defaultWorkstationCode; }
+    public void setDefaultWorkstationCode(String v) { this.defaultWorkstationCode = v; }
+    public String getDefaultWorkstationName() { return defaultWorkstationName; }
+    public void setDefaultWorkstationName(String v) { this.defaultWorkstationName = v; }
+    public Long getDefaultLeaderId() { return defaultLeaderId; }
+    public void setDefaultLeaderId(Long v) { this.defaultLeaderId = v; }
+    public String getDefaultLeaderName() { return defaultLeaderName; }
+    public void setDefaultLeaderName(String v) { this.defaultLeaderName = v; }
+    public String getDefaultLeaderNick() { return defaultLeaderNick; }
+    public void setDefaultLeaderNick(String v) { this.defaultLeaderNick = v; }
     public BigDecimal getUnitPrice() { return unitPrice; }
     public void setUnitPrice(BigDecimal v) { this.unitPrice = v; }
     public BigDecimal getPlanQty() { return planQty; }

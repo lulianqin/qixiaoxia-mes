@@ -33,6 +33,12 @@ vi.mock('@/api/mes/md/workstation', () => ({
   listWorkstation: vi.fn().mockResolvedValue({ rows: [{ workstationId: 1, workstationCode: 'WS01', workstationName: '印刷机1号' }], total: 1 })
 }))
 
+vi.mock('@/api/mes/md/vendor', () => ({
+  listAllVendor: vi.fn().mockResolvedValue({ data: [
+    { vendorId: 5, vendorCode: 'V005', vendorName: '万隆', vendorType: 'OUTSOURCE' }
+  ] })
+}))
+
 vi.mock('@/api/mes/pro/task', () => ({
   addTask: vi.fn().mockResolvedValue({ data: {} }),
   updateTask: vi.fn().mockResolvedValue({ data: {} }),
@@ -96,8 +102,9 @@ function mountGantt() {
         'el-table-column': { template: '<td><slot /></td>' },
         'el-radio-group': { template: '<div><slot /></div>' },
         'el-radio-button': { template: '<button><slot /></button>' },
+        'el-radio': { template: '<label><slot /></label>' },
         'el-tooltip': { template: '<div><slot /></div>' },
-        'GanttChart': { template: '<div class="gc-root"><div class="gc-bar" @click="$emit(\'select\', {id:\'1\',text:\'印刷→印刷机1号\',processName:\'印刷\',processId:10,workstationId:1,start:\'2026-07-01T08:00:00\',end:\'2026-07-01T09:00:00\',duration:60,quantity:100,colorCode:\'#409eff\'})" /></div>', emits: ['select', 'barMove'], methods: { render() {} } },
+        'GanttChart': { template: '<div class="gc-root"><div class="gc-bar" @click="$emit(\'select\', {id:\'1\',text:\'印刷→印刷机1号\',processName:\'印刷\',processId:10,workstationId:1,start:\'2026-07-01T08:00:00\',end:\'2026-07-01T09:00:00\',duration:60,quantity:100,colorCode:\'#409eff\'})" /></div>', emits: ['select', 'barMove'], methods: { render() {}, fitToData() {} } },
         'SnapShotPanel': { template: '<div class="snapshot-panel" />' },
         'WorkOrderQueue': { template: '<div class="wo-queue"><div class="queue-card" @click="$emit(\'select\',1)" /></div>', emits: ['select', 'scheduled'], methods: { setActive() {}, load() {} } },
         'UtilizationBar': { template: '<div />' },
@@ -483,9 +490,12 @@ describe('甘特图任务CRUD — 单元测试', () => {
       vm.taskForm.taskId = 77
       vm.taskForm.processId = 20
       vm.taskForm.processName = '分切'
+      vm.taskForm.executeMode = 'OUTSOURCE'  // 任务级执行方式
       vm.taskForm.workstationId = 0          // 外协占位 id
       vm.taskForm.workstationCode = 'VENDOR'
       vm.taskForm.workstationName = '万隆'
+      vm.taskForm.vendorId = 5               // 外协必选供应商
+      vm.vendorOptions = [{ vendorId: 5, vendorCode: 'V005', vendorName: '万隆' }]
       vm.taskForm.leaderId = null            // 外协无内部负责人
 
       const warnSpy = vi.spyOn(ElMessage, 'warning')
@@ -498,8 +508,139 @@ describe('甘特图任务CRUD — 单元测试', () => {
         taskId: 77,
         workstationId: 0,
         workstationCode: 'VENDOR',
-        workstationName: '万隆'
+        workstationName: '万隆',
+        vendorId: 5,
+        vendorCode: 'V005'
       }))
+    })
+
+    it('外协任务未选供应商时拦截保存', async () => {
+      const wrapper = mountGantt()
+      const vm = wrapper.vm as any
+      vm.queryParams.workorderId = 1
+      vm.taskForm.processId = 20
+      vm.taskForm.executeMode = 'OUTSOURCE'
+      vm.taskForm.workstationId = 0
+      vm.taskForm.workstationCode = 'VENDOR'
+      vm.taskForm.vendorId = null
+      vm.taskForm.taskId = null
+
+      const warnSpy = vi.spyOn(ElMessage, 'warning')
+      await vm.submitTaskEdit()
+      await nextTick()
+
+      expect(warnSpy).toHaveBeenCalledWith('请选择外协供应商')
+      expect(addTask).not.toHaveBeenCalled()
+    })
+
+    it('路线外发工序也可切换为厂内：提交真实机台并清空供应商', async () => {
+      const wrapper = mountGantt()
+      const vm = wrapper.vm as any
+      vm.queryParams.workorderId = 1
+      vm.routeProcesses = [{ processId: 20, processName: '分切', isOutsource: '1', vendorId: 5 }]
+      vm.onProcessChange(20)
+      expect(vm.taskForm.executeMode).toBe('OUTSOURCE')
+
+      vm.onExecuteModeChange('INHOUSE')
+      vm.taskForm.workstationId = 1
+      vm.workstationList = [{ workstationId: 1, workstationCode: 'WS01', workstationName: '印刷机1号' }]
+      vm.taskForm.taskId = null
+      await vm.submitTaskEdit()
+      await nextTick()
+
+      expect(addTask).toHaveBeenCalledWith(expect.objectContaining({
+        processId: 20,
+        workstationId: 1,
+        workstationCode: 'WS01',
+        vendorId: null
+      }))
+    })
+
+    it('路线厂内工序也可切换为外协：提交 VENDOR 占位与所选供应商', async () => {
+      const wrapper = mountGantt()
+      const vm = wrapper.vm as any
+      vm.queryParams.workorderId = 1
+      vm.routeProcesses = [{ processId: 10, processName: '印刷', isOutsource: '0' }]
+      vm.onProcessChange(10)
+      expect(vm.taskForm.executeMode).toBe('INHOUSE')
+
+      vm.onExecuteModeChange('OUTSOURCE')
+      vm.taskForm.vendorId = 5
+      vm.vendorOptions = [{ vendorId: 5, vendorCode: 'V005', vendorName: '万隆' }]
+      vm.taskForm.taskId = null
+      await vm.submitTaskEdit()
+      await nextTick()
+
+      expect(addTask).toHaveBeenCalledWith(expect.objectContaining({
+        processId: 10,
+        workstationId: 0,
+        workstationCode: 'VENDOR',
+        vendorId: 5,
+        vendorCode: 'V005'
+      }))
+    })
+
+    it('路线免机台工序默认选中免机台，且提交 NO_WS 占位不要求机台/供应商', async () => {
+      const wrapper = mountGantt()
+      const vm = wrapper.vm as any
+      vm.queryParams.workorderId = 1
+      vm.routeProcesses = [{ processId: 30, processName: '产品入库', needWorkstation: '0' }]
+      vm.onProcessChange(30)
+      expect(vm.taskForm.executeMode).toBe('NO_WS')
+      expect(vm.taskForm.workstationCode).toBe('NO_WS')
+
+      vm.taskForm.taskId = null
+      const warnSpy = vi.spyOn(ElMessage, 'warning')
+      await vm.submitTaskEdit()
+      await nextTick()
+
+      expect(warnSpy).not.toHaveBeenCalled()
+      expect(addTask).toHaveBeenCalledWith(expect.objectContaining({
+        processId: 30,
+        needWorkstation: '0',
+        workstationId: 0,
+        workstationCode: 'NO_WS',
+        workstationName: '免机台',
+        vendorId: null
+      }))
+    })
+
+    it('厂内任务切换为免机台后不再拦截无机台，切回厂内恢复机台必填', async () => {
+      const wrapper = mountGantt()
+      const vm = wrapper.vm as any
+      vm.queryParams.workorderId = 1
+      vm.routeProcesses = [{ processId: 10, processName: '印刷', needWorkstation: '1' }]
+      vm.onProcessChange(10)
+      vm.onExecuteModeChange('NO_WS')
+      expect(vm.isNoWorkstationTask).toBe(true)
+
+      vm.taskForm.taskId = null
+      const warnSpy = vi.spyOn(ElMessage, 'warning')
+      await vm.submitTaskEdit()
+      await nextTick()
+      expect(warnSpy).not.toHaveBeenCalled()
+      expect(addTask).toHaveBeenCalledWith(expect.objectContaining({
+        workstationCode: 'NO_WS', needWorkstation: '0'
+      }))
+
+      vm.onExecuteModeChange('INHOUSE')
+      expect(vm.isNoWorkstationTask).toBe(false)
+      await vm.submitTaskEdit()
+      await nextTick()
+      expect(warnSpy).toHaveBeenCalledWith('请选择机台')
+    })
+
+    it('编辑已有免机台任务时回显 NO_WS，不误判成厂内任务', async () => {
+      const wrapper = mountGantt()
+      const vm = wrapper.vm as any
+      await vm.onTaskSelect({
+        id: '88', processId: 30, processName: '销售出库', text: '销售出库 → 免机台',
+        needWorkstation: '0', workstationId: 0, workstationCode: 'NO_WS', workstationName: '免机台',
+        start: '2026-07-01T08:00:00', end: '2026-07-01T09:00:00', duration: 60, quantity: 100
+      })
+      expect(vm.taskForm.executeMode).toBe('NO_WS')
+      expect(vm.taskForm.needWorkstation).toBe('0')
+      expect(vm.isNoWorkstationTask).toBe(true)
     })
   })
 

@@ -152,8 +152,8 @@ public class ProTaskController extends BaseController
         // 校验
         if (proTask.getQuantity() != null && proTask.getQuantity().compareTo(java.math.BigDecimal.ZERO) <= 0)
             return error("排产数量必须大于0！");
-        // 机台必填：厂内工序排产必须落到具体工作站；外协任务打 VENDOR 占位(id=0)，不占厂内机台（甘特页可手工建外协任务）
-        if (!isVendorPlaceholder(proTask)
+        // 机台必填：厂内工序排产必须落到具体工作站；外协 VENDOR 与免机台 NO_WS 占位(id=0)均不占厂内机台
+        if (!isVendorPlaceholder(proTask) && !isNoWorkstationPlaceholder(proTask)
                 && (proTask.getWorkstationId() == null || proTask.getWorkstationId() <= 0))
             return error("请选择机台");
         if (proTask.getDuration() != null && proTask.getDuration() <= 0)
@@ -170,7 +170,8 @@ public class ProTaskController extends BaseController
         // 机台校验：传了机台则必须是真实工作站(>0)；外协 VENDOR 占位(id=0)放行（前端编辑外协任务会携带 VENDOR 快照）。
         // id=null 表示部分更新不改机台列，照旧放行
         Long workstationId = proTask.getWorkstationId();
-        if (workstationId != null && workstationId <= 0 && !isVendorPlaceholder(proTask))
+        if (workstationId != null && workstationId <= 0 && !isVendorPlaceholder(proTask)
+                && !isNoWorkstationPlaceholder(proTask))
             return error("请选择机台");
         return toAjax(proTaskService.updateProTask(proTask));
     }
@@ -181,6 +182,12 @@ public class ProTaskController extends BaseController
     private boolean isVendorPlaceholder(ProTask proTask)
     {
         return ProConstants.WS_CODE_VENDOR.equals(proTask.getWorkstationCode());
+    }
+
+    /** 免机台占位：need_workstation='0' 或 workstation_code='NO_WS'，与外协 VENDOR 严格区分 */
+    private boolean isNoWorkstationPlaceholder(ProTask proTask)
+    {
+        return ProConstants.isNoWorkstationTask(proTask);
     }
 
     /**

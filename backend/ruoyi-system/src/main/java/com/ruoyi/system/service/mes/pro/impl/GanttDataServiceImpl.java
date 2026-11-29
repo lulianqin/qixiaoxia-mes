@@ -153,8 +153,9 @@ public class GanttDataServiceImpl implements IGanttDataService
                 // 外协 VENDOR 任务 workstationId=0，前端需靠 code 识别并锁定机台选择（防止被改成厂内任务漏进报工列表）
                 item.put("workstationCode", pt.getWorkstationCode());
                 item.put("workstationName", pt.getWorkstationName());
-                // 外协供应商 + 工序外协标识（路线工序为默认供应商，任务级可改）：供排产弹窗回显/切换
-                item.put("isOutsource", rp.getIsOutsource());
+                // 执行方式以任务快照为准：VENDOR 占位=外协，NO_WS 占位=免机台，真实机台=厂内（路线工序只提供默认值）
+                item.put("isOutsource", ProConstants.WS_CODE_VENDOR.equals(pt.getWorkstationCode()) ? "1" : "0");
+                item.put("needWorkstation", pt.getNeedWorkstation());
                 item.put("vendorId", pt.getVendorId());
                 item.put("vendorCode", pt.getVendorCode());
                 item.put("vendorName", pt.getVendorId() != null && pt.getVendorId().equals(rp.getVendorId()) ? rp.getVendorName() : null);
@@ -276,14 +277,17 @@ public class GanttDataServiceImpl implements IGanttDataService
         // 真实启用机台 id 集合：任务挂的机台不在其中（0/空/不存在/已停用）即视为未落实
         Set<Long> realWsIds = stations.stream().map(MdWorkstation::getWorkstationId).collect(Collectors.toSet());
         List<String> terminal = Arrays.asList(ProConstants.TASK_STATUS_INACTIVE);
-        // 待指派行：未完成、非外协、且未挂到真实启用机台的厂内任务
+        // 待指派行：未完成、非外协、非免机台、且未挂到真实启用机台的厂内任务
         List<ProTask> pending = tasks.stream()
                 .filter(t -> !ProConstants.WS_CODE_VENDOR.equals(t.getWorkstationCode()))
+                .filter(t -> !ProConstants.isNoWorkstationTask(t))
                 .filter(t -> !terminal.contains(t.getStatus()))
                 .filter(t -> t.getWorkstationId() == null || !realWsIds.contains(t.getWorkstationId()))
                 .collect(Collectors.toList());
         List<ProTask> vendor = tasks.stream()
                 .filter(t -> ProConstants.WS_CODE_VENDOR.equals(t.getWorkstationCode())).collect(Collectors.toList());
+        List<ProTask> noWs = tasks.stream()
+                .filter(ProConstants::isNoWorkstationTask).collect(Collectors.toList());
 
         List<Map<String, Object>> rows = new ArrayList<>();
         if (!pending.isEmpty())
@@ -293,6 +297,8 @@ public class GanttDataServiceImpl implements IGanttDataService
                     byWs.getOrDefault(ws.getWorkstationId(), Collections.emptyList()), actualMap, warnHours, tol));
         if (!vendor.isEmpty())
             rows.add(laneRow(-2L, "外协", ProConstants.WS_CODE_VENDOR, vendor, actualMap, warnHours, tol));
+        if (!noWs.isEmpty())
+            rows.add(laneRow(-3L, "免机台", ProConstants.WS_CODE_NO_WORKSTATION, noWs, actualMap, warnHours, tol));
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("rows", rows);
@@ -322,6 +328,7 @@ public class GanttDataServiceImpl implements IGanttDataService
             item.put("workstationId", pt.getWorkstationId());
             item.put("workstationCode", pt.getWorkstationCode());
             item.put("workstationName", pt.getWorkstationName());
+            item.put("needWorkstation", pt.getNeedWorkstation());
             item.put("workorderId", pt.getWorkorderId());
             item.put("workorderName", pt.getWorkorderName());
             item.put("itemName", pt.getItemName());

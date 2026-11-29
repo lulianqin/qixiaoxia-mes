@@ -11,11 +11,18 @@
         <result property="processName" column="process_name" />
         <result property="orderNum" column="order_num" />
         <result property="isOutsource" column="is_outsource" />
+        <result property="needWorkstation" column="need_workstation" />
         <result property="docType" column="doc_type" />
         <result property="bizType" column="biz_type" />
         <result property="vendorId" column="vendor_id" />
         <result property="vendorCode" column="vendor_code" />
         <result property="vendorName" column="vendor_name" />
+        <result property="defaultWorkstationId" column="default_workstation_id" />
+        <result property="defaultWorkstationCode" column="default_workstation_code" />
+        <result property="defaultWorkstationName" column="default_workstation_name" />
+        <result property="defaultLeaderId" column="default_leader_id" />
+        <result property="defaultLeaderName" column="default_leader_name" />
+        <result property="defaultLeaderNick" column="default_leader_nick" />
         <result property="unitPrice" column="unit_price" />
         <result property="planQty" column="plan_qty" />
         <result property="expectedDate" column="expected_date" />
@@ -24,8 +31,10 @@
 
     <select id="selectByWorkorderId" resultMap="ProWorkorderProcessResult">
         select w.record_id, w.factory_id, w.workorder_id, w.process_id, w.process_code, w.process_name, w.order_num,
-               w.is_outsource, w.doc_type, w.vendor_id, w.vendor_code, w.vendor_name, w.unit_price, w.plan_qty,
-               w.expected_date, w.remark, p.biz_type
+               w.is_outsource, w.need_workstation, w.doc_type, w.vendor_id, w.vendor_code, w.vendor_name,
+               w.default_workstation_id, w.default_workstation_code, w.default_workstation_name,
+               w.default_leader_id, w.default_leader_name, w.default_leader_nick,
+               w.unit_price, w.plan_qty, w.expected_date, w.remark, p.biz_type
         from qxx_pro_workorder_process w
         left join qxx_pro_process p on p.process_id = w.process_id
         where w.workorder_id = #{workorderId} and w.factory_id = #{factoryId}
@@ -39,12 +48,18 @@
     <insert id="insertBatch">
         insert into qxx_pro_workorder_process
             (workorder_id, process_id, process_code, process_name, order_num,
-             is_outsource, doc_type, vendor_id, vendor_code, vendor_name, unit_price, plan_qty, expected_date, remark,
+             is_outsource, need_workstation, doc_type, vendor_id, vendor_code, vendor_name,
+             default_workstation_id, default_workstation_code, default_workstation_name,
+             default_leader_id, default_leader_name, default_leader_nick,
+             unit_price, plan_qty, expected_date, remark,
              create_by, create_time)
         values
         <foreach collection="list" item="it" separator=",">
             (#{it.workorderId}, #{it.processId}, #{it.processCode}, #{it.processName}, #{it.orderNum},
-             #{it.isOutsource}, #{it.docType}, #{it.vendorId}, #{it.vendorCode}, #{it.vendorName}, #{it.unitPrice}, #{it.planQty}, #{it.expectedDate}, #{it.remark},
+             #{it.isOutsource}, #{it.needWorkstation}, #{it.docType}, #{it.vendorId}, #{it.vendorCode}, #{it.vendorName},
+             #{it.defaultWorkstationId}, #{it.defaultWorkstationCode}, #{it.defaultWorkstationName},
+             #{it.defaultLeaderId}, #{it.defaultLeaderName}, #{it.defaultLeaderNick},
+             #{it.unitPrice}, #{it.planQty}, #{it.expectedDate}, #{it.remark},
              #{it.createBy}, sysdate())
         </foreach>
     </insert>

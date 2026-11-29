@@ -30,7 +30,7 @@
       <el-col :span="1.5">
         <el-button type="success" plain icon="Plus" size="small" @click="openSelector">添加工序</el-button>
       </el-col>
-      <el-col :span="18"><span class="tip">每道工序配置开单类型/供应商/交期/数量/单价，单据配置页可一键生成单据</span></el-col>
+      <el-col :span="18"><span class="tip">每道工序可配置开单类型/供应商/交期/数量/单价；默认机台与负责人用于开工条件，保存后同步到该工单的工序任务</span></el-col>
     </el-row>
 
     <el-table :data="list" size="small" border show-summary :summary-method="summary">
@@ -45,7 +45,17 @@
       </el-table-column>
       <el-table-column label="外协" width="70" align="center">
         <template #default="{ row }">
-          <el-switch v-model="row.isOutsource" active-value="1" inactive-value="0" :disabled="readonly" size="small" />
+          <el-switch v-model="row.isOutsource" active-value="1" inactive-value="0" :disabled="readonly" size="small"
+            @change="onOutsourceChange(row)" />
+        </template>
+      </el-table-column>
+      <el-table-column label="机台要求" width="100" align="center">
+        <template #default="{ row }">
+          <el-select v-model="row.needWorkstation" size="small" :disabled="readonly" style="width:100%"
+            @change="onNeedWorkstationChange(row)">
+            <el-option label="需机台" value="1" />
+            <el-option label="免机台" value="0" />
+          </el-select>
         </template>
       </el-table-column>
       <el-table-column label="开单" width="110" align="center">
@@ -64,6 +74,26 @@
           <el-input v-model="row.vendorName" readonly :placeholder="row.isOutsource === '1' ? '选择供应商' : '厂内工序无需供应商'" size="small">
             <template #append><el-button icon="Search" size="small" :disabled="readonly || row.isOutsource !== '1'" @click="pickVendor(row)" /></template>
           </el-input>
+        </template>
+      </el-table-column>
+      <el-table-column label="默认机台" width="150">
+        <template #default="{ row }">
+          <el-select v-model="row.defaultWorkstationId" size="small" clearable filterable style="width:100%"
+            :disabled="readonly || row.isOutsource === '1' || row.needWorkstation === '0'" placeholder="自动匹配"
+            @change="onDefaultWorkstationChange(row)">
+            <el-option v-for="ws in workstationOptions" :key="ws.workstationId"
+              :label="ws.workstationName" :value="ws.workstationId" />
+          </el-select>
+        </template>
+      </el-table-column>
+      <el-table-column label="默认负责人" width="150">
+        <template #default="{ row }">
+          <el-select v-model="row.defaultLeaderId" size="small" clearable filterable style="width:100%"
+            :disabled="readonly" placeholder="未指定"
+            @change="onDefaultLeaderChange(row)">
+            <el-option v-for="u in leaderOptions" :key="u.userId"
+              :label="u.nickName || u.userName" :value="u.userId" />
+          </el-select>
         </template>
       </el-table-column>
       <el-table-column label="送货日期" width="150">
@@ -87,11 +117,13 @@
       <el-table-column label="金额" width="110" align="right">
         <template #default="{ row }">{{ money(row.planQty, row.unitPrice) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="110" align="center" v-if="!readonly">
+      <el-table-column label="操作" width="120" align="center" v-if="!readonly">
         <template #default="{ $index }">
-          <el-button link type="primary" icon="Top" size="small" :disabled="$index === 0" @click="move($index, -1)" />
-          <el-button link type="primary" icon="Bottom" size="small" :disabled="$index === list.length - 1" @click="move($index, 1)" />
-          <el-button link type="danger" icon="Delete" size="small" @click="list.splice($index, 1)" />
+          <div class="row-ops">
+            <el-button link type="primary" icon="Top" size="small" :disabled="$index === 0" @click="move($index, -1)" />
+            <el-button link type="primary" icon="Bottom" size="small" :disabled="$index === list.length - 1" @click="move($index, 1)" />
+            <el-button link type="danger" icon="Delete" size="small" @click="list.splice($index, 1)" />
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -109,7 +141,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { listWorkstation } from '@/api/mes/md/workstation'
+import { listUserOptions } from '@/api/system/user'
 import VendorSelect from '@/components/vendorSelect/single.vue'
 
 const props = defineProps<{
@@ -125,6 +159,19 @@ const list = computed(() => props.modelValue)
 const selectorOpen = ref(false)
 const vendorRef = ref()
 let currentRow: any = null
+const workstationOptions = ref<any[]>([])
+const leaderOptions = ref<any[]>([])
+
+onMounted(async () => {
+  try {
+    const [wsRes, userRes] = await Promise.all([
+      listWorkstation({ pageSize: 999 } as any),
+      listUserOptions({ status: '0', pageNum: 1, pageSize: 999 } as any)
+    ])
+    workstationOptions.value = (wsRes as any)?.rows || []
+    leaderOptions.value = (userRes as any)?.rows || []
+  } catch { /* 下拉加载失败不阻断开单，用户仍可保存其它字段 */ }
+})
 
 const available = computed(() => {
   const used = new Set((props.modelValue || []).map((p: any) => p.processId))
@@ -138,8 +185,11 @@ function addRow(row: any) {
   props.modelValue.push({
     processId: row.processId, processCode: row.processCode, processName: row.processName,
     bizType: row.bizType === 'SLITTING' ? 'SLITTING' : 'NORMAL',
-    isOutsource: row.isOutsource || '0', docType: 'PROCESS', orderNum: props.modelValue.length + 1,
+    isOutsource: row.isOutsource || '0', needWorkstation: row.needWorkstation || '1',
+    docType: 'PROCESS', orderNum: props.modelValue.length + 1,
     vendorId: row.vendorId || null, vendorCode: row.vendorCode || null, vendorName: row.vendorName || null,
+    defaultWorkstationId: null, defaultWorkstationCode: null, defaultWorkstationName: null,
+    defaultLeaderId: null, defaultLeaderName: null, defaultLeaderNick: null,
     planQty: props.defaultQty || 0, unitPrice: 0, expectedDate: props.config?.orderDate || null
   })
   selectorOpen.value = false
@@ -167,6 +217,33 @@ function onVendorSelected(row: any) {
   currentRow.vendorName = row.vendorName
 }
 
+// 外协与免机台互斥：打开外协时恢复"需机台"口径（外协不占厂内机台，但也不是免机台工序）
+function onOutsourceChange(row: any) {
+  if (row.isOutsource === '1') row.needWorkstation = '1'
+}
+
+// 切到免机台：清掉外协标记与默认机台，避免任务生成时被误判为外协或带着机台快照
+function onNeedWorkstationChange(row: any) {
+  if (row.needWorkstation === '0') {
+    row.isOutsource = '0'
+    row.defaultWorkstationId = null
+    row.defaultWorkstationCode = null
+    row.defaultWorkstationName = null
+  }
+}
+
+function onDefaultWorkstationChange(row: any) {
+  const ws = workstationOptions.value.find((w: any) => w.workstationId === row.defaultWorkstationId)
+  row.defaultWorkstationCode = ws?.workstationCode || null
+  row.defaultWorkstationName = ws?.workstationName || null
+}
+
+function onDefaultLeaderChange(row: any) {
+  const user = leaderOptions.value.find((u: any) => u.userId === row.defaultLeaderId)
+  row.defaultLeaderName = user?.userName || null
+  row.defaultLeaderNick = user?.nickName || null
+}
+
 function money(q: any, p: any) {
   return (Number(q || 0) * Number(p || 0)).toFixed(2)
 }
@@ -188,5 +265,7 @@ function summary({ columns }: any) {
 .tip { color: #909399; font-size: 12px; }
 .ml4 { margin-left: 4px; }
 .mb8 { margin-bottom: 8px; }
+.row-ops { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; white-space: nowrap; }
+.row-ops :deep(.el-button + .el-button) { margin-left: 0; }
 :deep(.el-form-item) { margin-bottom: 8px; }
 </style>

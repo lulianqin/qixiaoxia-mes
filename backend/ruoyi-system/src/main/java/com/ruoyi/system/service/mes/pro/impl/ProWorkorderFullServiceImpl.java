@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -16,10 +17,12 @@ import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.domain.mes.pro.ProRouteProcess;
 import com.ruoyi.system.domain.mes.pro.ProRouteProduct;
+import com.ruoyi.system.domain.mes.pro.ProTask;
 import com.ruoyi.system.domain.mes.pro.ProWorkorder;
 import com.ruoyi.system.domain.mes.pro.ProWorkorderBom;
 import com.ruoyi.system.domain.mes.pro.ProWorkorderParam;
 import com.ruoyi.system.domain.mes.pro.ProWorkorderProcess;
+import com.ruoyi.system.domain.mes.pro.ProConstants;
 import com.ruoyi.system.domain.mes.pro.WorkorderFullDetailVO;
 import com.ruoyi.system.domain.mes.pro.WorkorderFullSubmitVO;
 import com.ruoyi.system.domain.mes.pro.WorkorderProcDocVO;
@@ -34,6 +37,7 @@ import com.ruoyi.system.domain.mes.pur.vo.PurOrderVO;
 import com.ruoyi.system.domain.mes.wm.OutsourceRequest;
 import com.ruoyi.system.domain.mes.wm.WmOutsourceOrder;
 import com.ruoyi.system.domain.mes.wm.WmOutsourceProcessLine;
+import com.ruoyi.system.mapper.mes.pro.ProTaskMapper;
 import com.ruoyi.system.mapper.mes.pro.ProWorkorderProcessMapper;
 import com.ruoyi.system.mapper.mes.pur.PurOrderMapper;
 import com.ruoyi.system.mapper.mes.sal.SalOrderLineMapper;
@@ -69,6 +73,7 @@ public class ProWorkorderFullServiceImpl implements IProWorkorderFullService
     @Autowired private IProWorkorderParamService paramService;
     @Autowired private IProRouteProductService routeProductService;
     @Autowired private ProWorkorderProcessMapper woProcessMapper;
+    @Autowired private ProTaskMapper proTaskMapper;
     @Autowired private IPurOrderService purOrderService;
     @Autowired private IPurOrderLineService purOrderLineService;
     @Autowired private PurOrderMapper purOrderMapper;
@@ -96,6 +101,7 @@ public class ProWorkorderFullServiceImpl implements IProWorkorderFullService
         ProWorkorder wo = workorderService.createWorkorderWithBom(
                 body.getWorkorder(), body.getBomList(), body.getParamList());
         saveRouteSnapshot(wo.getWorkorderId(), body.getRouteProcesses());
+        syncTaskDefaults(wo.getWorkorderId(), body.getRouteProcesses());
         savePurchaseDocs(wo, body.getPurchaseDocs());
         saveProcessDocs(wo, body.getProcessDocs());
         return wo;
@@ -158,6 +164,7 @@ public class ProWorkorderFullServiceImpl implements IProWorkorderFullService
         wo = workorderService.selectProWorkorderByWorkorderId(workorderId);
         woProcessMapper.deleteByWorkorderId(workorderId, SecurityUtils.getFactoryId());
         saveRouteSnapshot(workorderId, body.getRouteProcesses());
+        syncTaskDefaults(workorderId, body.getRouteProcesses());
         savePurchaseDocs(wo, body.getPurchaseDocs());
         saveProcessDocs(wo, body.getProcessDocs());
         return wo;
@@ -543,10 +550,17 @@ public class ProWorkorderFullServiceImpl implements IProWorkorderFullService
             p.setProcessName(rp.getProcessName());
             p.setOrderNum(seq++);
             p.setIsOutsource(rp.getIsOutsource() != null ? rp.getIsOutsource() : "0");
+            p.setNeedWorkstation(rp.getNeedWorkstation() != null ? rp.getNeedWorkstation() : ProConstants.NEED_WORKSTATION_YES);
             p.setDocType(rp.getDocType() != null ? rp.getDocType() : "PROCESS");
             p.setVendorId(rp.getVendorId());
             p.setVendorCode(rp.getVendorCode());
             p.setVendorName(rp.getVendorName());
+            p.setDefaultWorkstationId(rp.getDefaultWorkstationId());
+            p.setDefaultWorkstationCode(rp.getDefaultWorkstationCode());
+            p.setDefaultWorkstationName(rp.getDefaultWorkstationName());
+            p.setDefaultLeaderId(rp.getDefaultLeaderId());
+            p.setDefaultLeaderName(rp.getDefaultLeaderName());
+            p.setDefaultLeaderNick(rp.getDefaultLeaderNick());
             p.setUnitPrice(rp.getUnitPrice());
             p.setPlanQty(rp.getPlanQty());
             p.setExpectedDate(rp.getExpectedDate());
@@ -556,6 +570,81 @@ public class ProWorkorderFullServiceImpl implements IProWorkorderFullService
         if (!rows.isEmpty())
         {
             woProcessMapper.insertBatch(rows);
+        }
+    }
+
+    /**
+     * 工单工序上配置的默认机台/负责人同步到该工单已有任务。
+     * 按用户口径覆盖全部状态的任务；外协任务不覆盖机台（保持 VENDOR 事实），
+     * 默认值为空时不清除任务现有派工，避免误清在制任务。
+     */
+    private void syncTaskDefaults(Long workorderId, List<ProRouteProcess> routeProcesses)
+    {
+        if (routeProcesses == null || routeProcesses.isEmpty()) return;
+        Map<Long, ProRouteProcess> defaults = new HashMap<>();
+        for (ProRouteProcess rp : routeProcesses)
+        {
+            if (rp != null && rp.getProcessId() != null) defaults.put(rp.getProcessId(), rp);
+        }
+        if (defaults.isEmpty()) return;
+        ProTask query = new ProTask();
+        query.setWorkorderId(workorderId);
+        for (ProTask task : proTaskMapper.selectProTaskList(query))
+        {
+            ProRouteProcess rp = defaults.get(task.getProcessId());
+            if (rp == null) continue;
+            ProTask update = new ProTask();
+            update.setTaskId(task.getTaskId());
+            // updateProTask 语句会无条件写 worker_name/worker_nick/leader_name/leader_nick，
+            // 部分更新必须把原快照带上，否则同步默认机台时会把已有派工人员快照清空
+            update.setWorkerName(task.getWorkerName());
+            update.setWorkerNick(task.getWorkerNick());
+            update.setLeaderName(task.getLeaderName());
+            update.setLeaderNick(task.getLeaderNick());
+            boolean changed = false;
+            boolean noWs = ProConstants.isNoWorkstation(rp.getNeedWorkstation());
+            if (noWs)
+            {
+                // 免机台：覆盖为独立 NO_WS 占位（不复用 VENDOR，避免污染外协收货/对账）
+                update.setNeedWorkstation(ProConstants.NEED_WORKSTATION_NO);
+                update.setWorkstationId(ProConstants.WS_VIRTUAL_ID);
+                update.setWorkstationCode(ProConstants.WS_CODE_NO_WORKSTATION);
+                update.setWorkstationName(ProConstants.WS_NAME_NO_WORKSTATION);
+                changed = true;
+            }
+            else
+            {
+                if (rp.getNeedWorkstation() != null)
+                {
+                    update.setNeedWorkstation(ProConstants.NEED_WORKSTATION_YES);
+                    changed = true;
+                }
+                boolean vendor = ProConstants.WS_CODE_VENDOR.equals(task.getWorkstationCode());
+                boolean wasNoWs = ProConstants.WS_CODE_NO_WORKSTATION.equals(task.getWorkstationCode());
+                if (rp.getDefaultWorkstationId() != null && !vendor)
+                {
+                    update.setWorkstationId(rp.getDefaultWorkstationId());
+                    update.setWorkstationCode(rp.getDefaultWorkstationCode());
+                    update.setWorkstationName(rp.getDefaultWorkstationName());
+                    changed = true;
+                }
+                else if (wasNoWs)
+                {
+                    // 从免机台切回厂内但没配默认机台：落"待指派"，不残留 NO_WS
+                    update.setWorkstationId(ProConstants.WS_VIRTUAL_ID);
+                    update.setWorkstationCode(ProConstants.WS_CODE_PENDING);
+                    update.setWorkstationName(ProConstants.WS_NAME_PENDING);
+                    changed = true;
+                }
+            }
+            if (rp.getDefaultLeaderId() != null)
+            {
+                update.setLeaderId(rp.getDefaultLeaderId());
+                update.setLeaderName(rp.getDefaultLeaderName());
+                update.setLeaderNick(rp.getDefaultLeaderNick());
+                changed = true;
+            }
+            if (changed) proTaskMapper.updateProTask(update);
         }
     }
 
@@ -569,10 +658,17 @@ public class ProWorkorderFullServiceImpl implements IProWorkorderFullService
         rp.setBizType(p.getBizType());
         rp.setOrderNum(p.getOrderNum());
         rp.setIsOutsource(p.getIsOutsource());
+        rp.setNeedWorkstation(p.getNeedWorkstation());
         rp.setDocType(p.getDocType());
         rp.setVendorId(p.getVendorId());
         rp.setVendorCode(p.getVendorCode());
         rp.setVendorName(p.getVendorName());
+        rp.setDefaultWorkstationId(p.getDefaultWorkstationId());
+        rp.setDefaultWorkstationCode(p.getDefaultWorkstationCode());
+        rp.setDefaultWorkstationName(p.getDefaultWorkstationName());
+        rp.setDefaultLeaderId(p.getDefaultLeaderId());
+        rp.setDefaultLeaderName(p.getDefaultLeaderName());
+        rp.setDefaultLeaderNick(p.getDefaultLeaderNick());
         rp.setUnitPrice(p.getUnitPrice());
         rp.setPlanQty(p.getPlanQty());
         rp.setExpectedDate(p.getExpectedDate());

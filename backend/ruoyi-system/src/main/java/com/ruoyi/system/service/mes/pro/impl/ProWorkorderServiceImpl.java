@@ -1705,9 +1705,11 @@ public class ProWorkorderServiceImpl implements IProWorkorderService
                     + String.join("、", missingLeader), false);
 
         long outsourceCount = rows.stream().filter(r -> ProConstants.EXEC_TYPE_OUTSOURCE.equals(r.get("execType"))).count();
+        long noWsCount = rows.stream().filter(r -> ProConstants.EXEC_TYPE_NO_WORKSTATION.equals(r.get("execType"))).count();
         step.put("status", "PASS");
         step.put("overridable", false);
-        step.put("message", "所有工序已排产并落实执行方式（共" + rows.size() + "道工序，其中外协" + outsourceCount + "道）");
+        step.put("message", "所有工序已排产并落实执行方式（共" + rows.size() + "道工序，其中外协" + outsourceCount
+                + "道、免机台" + noWsCount + "道）");
         return step;
     }
 

@@ -34,6 +34,10 @@ public class ProProcess extends BaseEntity
     @Excel(name = "业务类型", readConverterExp = "NORMAL=普通工序,SLITTING=分切")
     private String bizType;
 
+    /** 是否需要机台(1-需要(默认),0-免机台：入库/出库/备料等非机台工序) */
+    @Excel(name = "是否需要机台", readConverterExp = "1=需要,0=免机台")
+    private String needWorkstation;
+
     /** 排序号（升序） */
     @Excel(name = "排序号")
     private Integer orderNum;
@@ -96,6 +100,16 @@ public class ProProcess extends BaseEntity
         return bizType;
     }
 
+    public void setNeedWorkstation(String needWorkstation)
+    {
+        this.needWorkstation = needWorkstation;
+    }
+
+    public String getNeedWorkstation()
+    {
+        return needWorkstation;
+    }
+
     public void setOrderNum(Integer orderNum)
     {
         this.orderNum = orderNum;
@@ -133,6 +147,7 @@ public class ProProcess extends BaseEntity
             .append("factoryId", getFactoryId())
             .append("processCode", getProcessCode())
             .append("processName", getProcessName())
+            .append("needWorkstation", getNeedWorkstation())
             .append("orderNum", getOrderNum())
             .append("attention", getAttention())
             .append("enableFlag", getEnableFlag())
