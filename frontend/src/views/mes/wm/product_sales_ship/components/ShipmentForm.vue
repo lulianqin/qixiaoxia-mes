@@ -92,7 +92,7 @@ function open() {
   Object.keys(form).forEach(k => delete (form as any)[k])
   form.salesId = props.salesId
   form.shipMethod = 'LOGISTICS'
-  form.actualShipDate = parseTime(new Date(), '{y}-{m}-{d} {h}:{i}:{s}')
+  form.actualShipDate = parseTime(new Date(), '{y}-{m}-{d} {h}:{i}:{s}')!
   // 预填出库单收货信息
   if (props.header.receiverName) form.receiverName = props.header.receiverName
   if (props.header.receiverTel) form.receiverTel = props.header.receiverTel

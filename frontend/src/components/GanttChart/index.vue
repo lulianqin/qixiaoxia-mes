@@ -25,7 +25,7 @@
           <span v-if="r.t==='p' && (r.raw as any).materialStatus?.status==='shortage'"
             :title="'缺料：' + ((r.raw as any).materialStatus?.shortageNames || '')" style="cursor:help">🔴</span>
           <span v-else-if="r.t==='p' && (r.raw as any).materialStatus?.status==='ok'"
-            :title="物料齐套" style="cursor:help">🟢</span>
+            title="物料齐套" style="cursor:help">🟢</span>
           <span v-if="r.t==='t' && r.isException" class="ex-flag" :title="'异常(返工/补做)任务 ' + (r.exceptionCode||'')">⚠</span>
           <span :style="{paddingLeft:r.t==='p'||r.bars?'4px':'20px'}">{{ r.text }}</span>
         </div>

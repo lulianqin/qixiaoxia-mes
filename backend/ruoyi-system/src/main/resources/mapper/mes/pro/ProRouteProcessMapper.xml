@@ -62,7 +62,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         select rp.record_id, rp.factory_id, rp.route_id, rp.process_id, rp.process_code, rp.process_name,
                rp.order_num, rp.next_process_id, rp.next_process_code, rp.next_process_name, rp.link_type,
                rp.default_pre_time, rp.default_suf_time, rp.color_code, rp.key_flag, rp.is_check,
-               rp.is_outsource, rp.vendor_id, rp.vendor_code, rp.vendor_name, rp.outsource_factory_id,
+               rp.is_outsource, rp.need_workstation, rp.vendor_id, rp.vendor_code, rp.vendor_name, rp.outsource_factory_id,
                rp.remark, rp.create_by, rp.create_time, rp.update_by, rp.update_time,
                p.biz_type
         from qxx_pro_route_process rp

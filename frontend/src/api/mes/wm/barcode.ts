@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { WmBarcodeQueryParams, WmBarcode, AjaxResult, TableDataInfo } from '@/types'
 
-export function listWmBarcode(q: WmBarcodeQueryParams): Promise<TableDataInfo<WmBarcode[]>> {
+export function listWmBarcode(q: WmBarcodeQueryParams): Promise<TableDataInfo<WmBarcode>> {
   return request({ url: '/mes/wm/barcode/list', method: 'get', params: q })
 }
 

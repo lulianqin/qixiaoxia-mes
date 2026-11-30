@@ -106,13 +106,13 @@ watch(date, (newVal) => {
 
 function isFestival(slotData: any) {
   const arr = slotData.day.split('-')
-  const ld = solar2lunar(arr[0], arr[1], arr[2])
+  const ld = solar2lunar(Number(arr[0]), Number(arr[1]), Number(arr[2]))
   return !!(ld.festival || ld.lunarFestival || ld.Term)
 }
 
 function solarDate2lunar(solarDate: string) {
   const solar = solarDate.split('-')
-  const ld = solar2lunar(solar[0], solar[1], solar[2])
+  const ld = solar2lunar(Number(solar[0]), Number(solar[1]), Number(solar[2]))
   const fest = [ld.festival, ld.lunarFestival, ld.Term].filter(Boolean).join('')
   return fest || (ld.IMonthCn + ld.IDayCn)
 }

@@ -10,6 +10,8 @@ export interface ItemTypeQueryParams extends PageDomain {
   itemOrProduct?: string;
   /** 是否启用 */
   enableFlag?: string;
+  /** 实物实例模式：0 不建实例 / 1 强制逐件 / 2 自动单实例 */
+  instanceFlag?: string;
 }
 
 /** 物料产品分类信息 */
@@ -32,4 +34,6 @@ export interface MdItemType extends BaseEntity {
   enableFlag?: string;
   /** 子分类列表（内存树结构） */
   children?: MdItemType[];
+  /** 建档默认实例模式：0 不建实例 / 1 强制逐件 / 2 自动单实例 */
+  instanceFlag?: string;
 }

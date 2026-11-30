@@ -602,14 +602,28 @@ public class ProWorkorderFullServiceImpl implements IProWorkorderFullService
             update.setLeaderName(task.getLeaderName());
             update.setLeaderNick(task.getLeaderNick());
             boolean changed = false;
+            boolean outsource = "1".equals(rp.getIsOutsource());
             boolean noWs = ProConstants.isNoWorkstation(rp.getNeedWorkstation());
-            if (noWs)
+            if (outsource || noWs)
             {
-                // 免机台：覆盖为独立 NO_WS 占位（不复用 VENDOR，避免污染外协收货/对账）
-                update.setNeedWorkstation(ProConstants.NEED_WORKSTATION_NO);
+                // 不占厂内机台的两类工序：
+                // 外协 → 落 VENDOR 占位（外协收货/待报工按 workstation_code='VENDOR' 识别，外协优先于免机台）；
+                // 免机台 → 落独立 NO_WS 占位（不复用 VENDOR，避免污染外协收货/对账）。
+                if (rp.getNeedWorkstation() != null)
+                {
+                    update.setNeedWorkstation(rp.getNeedWorkstation());
+                }
                 update.setWorkstationId(ProConstants.WS_VIRTUAL_ID);
-                update.setWorkstationCode(ProConstants.WS_CODE_NO_WORKSTATION);
-                update.setWorkstationName(ProConstants.WS_NAME_NO_WORKSTATION);
+                if (outsource)
+                {
+                    update.setWorkstationCode(ProConstants.WS_CODE_VENDOR);
+                    update.setWorkstationName(rp.getVendorName() != null ? rp.getVendorName() : "外协");
+                }
+                else
+                {
+                    update.setWorkstationCode(ProConstants.WS_CODE_NO_WORKSTATION);
+                    update.setWorkstationName(ProConstants.WS_NAME_NO_WORKSTATION);
+                }
                 changed = true;
             }
             else

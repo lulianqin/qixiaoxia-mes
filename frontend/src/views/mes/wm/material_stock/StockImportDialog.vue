@@ -1,6 +1,6 @@
 <template>
   <el-dialog :model-value="modelValue" title="库存 Excel 导入" width="640px" append-to-body
-             @update:model-value="v => emit('update:modelValue', v)" @open="init">
+             @update:model-value="(v: any) => emit('update:modelValue', v)" @open="init">
     <el-alert type="info" :closable="false" show-icon style="margin-bottom:12px"
               title="覆盖导入：以 Excel 的「剩余数量」置为系统库存；单位与换算率取自物料档案，物料匹配不到会按所选分类自动建档。" />
     <el-form label-width="90px" size="small">

@@ -29,7 +29,7 @@
         </span>
       </div>
     </div>
-    <el-form v-else ref="formRef" :model="formData" label-width="120px" class="ext-attr-inner" :class="{ 'is-grid': columns > 1 }">
+    <el-form v-else ref="formRef" :model="formData" label-width="120px" class="ext-attr-inner" :class="{ 'is-grid': (columns ?? 1) > 1 }">
       <el-row :gutter="12">
         <el-col v-for="(item, idx) in renderList" :key="item.attrCode" :span="colSpan">
           <el-form-item
@@ -222,9 +222,9 @@ watch(formData, (val: Record<string, any>) => {
 
 /** 暴露校验方法（供父组件提交前调用） */
 async function validate() {
-  // el-form 无 ref 绑定时跳过；这里通过 DOM 校验 required
-  for (const item of props.schema || []) {
-    if (item.required === '1' && item.attrCode) {
+  // 只校验当前渲染出来的属性域（指定 scope 时，其它域的必填项由对应页面负责）
+  for (const item of renderList.value) {
+    if (item.required === '1' && item.attrCode && !item.readonly) {
       const v = formData[item.attrCode]
       if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) {
         return Promise.reject(new Error(`${item.attrName}不能为空`))

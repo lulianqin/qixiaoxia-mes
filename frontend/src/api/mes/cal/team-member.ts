@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 
 // 查询班组成员列表
-export function listMember(query) {
+export function listMember(query: any) {
   return request({
     url: '/mes/cal/team-member/list',
     method: 'get',
@@ -10,7 +10,7 @@ export function listMember(query) {
 }
 
 // 查询班组成员详细
-export function getMember(memberId) {
+export function getMember(memberId: any) {
   return request({
     url: '/mes/cal/team-member/' + memberId,
     method: 'get'
@@ -18,7 +18,7 @@ export function getMember(memberId) {
 }
 
 // 新增班组成员
-export function addMember(data) {
+export function addMember(data: any) {
   return request({
     url: '/mes/cal/team-member',
     method: 'post',
@@ -27,7 +27,7 @@ export function addMember(data) {
 }
 
 // 修改班组成员
-export function updateMember(data) {
+export function updateMember(data: any) {
   return request({
     url: '/mes/cal/team-member',
     method: 'put',
@@ -36,7 +36,7 @@ export function updateMember(data) {
 }
 
 // 删除班组成员
-export function delMember(memberId) {
+export function delMember(memberId: any) {
   return request({
     url: '/mes/cal/team-member/' + memberId,
     method: 'delete'

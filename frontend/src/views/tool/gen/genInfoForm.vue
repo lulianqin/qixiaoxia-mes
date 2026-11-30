@@ -258,19 +258,21 @@
 </template>
 
 <script setup lang="ts">
+import type { PropType } from "vue"
+import type { GenTable, GenTableColumn } from "@/types"
 import { listMenu } from "@/api/system/menu"
 
-const subColumns = ref([])
-const menuOptions = ref([])
-const { proxy } = getCurrentInstance()
+const subColumns = ref<GenTableColumn[]>([])
+const menuOptions = ref<any[]>([])
+const { proxy } = getCurrentInstance() as any
 
 const props = defineProps({
   info: {
-    type: Object,
+    type: Object as PropType<GenTable>,
     default: null
   },
   tables: {
-    type: Array,
+    type: Array as PropType<GenTable[]>,
     default: null
   }
 })
@@ -318,13 +320,13 @@ onMounted(() => {
   getMenuTreeselect()
 })
 
-watch(() => props.info?.subTableName, (val: string) => {
+watch(() => props.info?.subTableName, (val: string | undefined) => {
   if (val) {
     setSubTableColumns(val)
   }
 })
 
-watch(() => props.info?.tplWebType, (val: string) => {
+watch(() => props.info?.tplWebType, (val: string | undefined) => {
   if (val === '' && props.info) {
     props.info.tplWebType = "element-plus-typescript"
   }

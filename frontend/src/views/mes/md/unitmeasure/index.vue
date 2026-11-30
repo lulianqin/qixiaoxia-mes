@@ -260,7 +260,7 @@ function handleUpdate(row?: MdUnitMeasure) {
   loadPrimaryUnitOptions()
   const unitId = row?.unitId || ids.value[0]
   getUnitmeasure(unitId).then(response => {
-    form.value = response.data
+    form.value = response.data!
     open.value = true
     title.value = '修改单位'
   })

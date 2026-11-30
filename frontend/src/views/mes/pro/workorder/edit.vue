@@ -62,7 +62,7 @@
             <el-col :span="8">
               <el-form-item label="负责人" prop="ownerId">
                 <el-select v-model="form.ownerId" filterable remote clearable :remote-method="searchOwners"
-                  :loading="ownerLoading" placeholder="请选择" style="width:100%">
+                  :loading="ownerLoading" placeholder="请选择" style="width:100%" @change="onOwnerChange">
                   <el-option v-for="u in ownerOptions" :key="u.userId" :label="u.nickName || u.userName" :value="u.userId" />
                 </el-select>
               </el-form-item>
@@ -139,8 +139,9 @@
           <el-row :gutter="12">
             <el-col :span="24">
               <el-form-item label="工艺流程">
-                <el-input v-model="form.processFlow" type="textarea" :autosize="{ minRows: 2 }"
-                  placeholder="默认按工艺路线的工序节点自动生成，可手动调整" />
+                <el-input v-model="form.processFlow" type="textarea" :autosize="{ minRows: 2 }" readonly
+                  placeholder="按工序自动生成" />
+                <div class="tip-block">由工艺路线的工序节点自动生成，只读；切换工艺路线或增删工序时自动刷新</div>
               </el-form-item>
             </el-col>
           </el-row>
@@ -166,7 +167,8 @@
 
         <el-divider content-position="left">工艺路线与工序（开单配置）</el-divider>
         <WorkorderRouteEditor v-model="routeProcesses" :process-options="processOptions"
-          :config="routeConfig" :default-qty="form.quantity" :readonly="pageReadonly" />
+          :config="routeConfig" :default-qty="form.quantity" :owner-leader="ownerLeaderDefault"
+          :readonly="pageReadonly" />
       </el-tab-pane>
 
       <el-tab-pane name="docs">
@@ -174,6 +176,39 @@
           单据配置
           <el-badge v-if="docCount" :value="docCount" class="doc-badge" />
         </template>
+
+        <!-- 订单与生产摘要条：吸附在单据配置页顶部，开单时不必来回切回主工单对照 -->
+        <div class="doc-summary">
+          <div class="doc-summary-head" @click="summaryOpen = !summaryOpen">
+            <span class="ds-title">订单与生产摘要</span>
+            <span class="ds-brief">{{ summaryBrief }}</span>
+            <el-button link type="primary" size="small" :icon="summaryOpen ? 'ArrowUp' : 'ArrowDown'">
+              {{ summaryOpen ? '收起' : '展开' }}
+            </el-button>
+          </div>
+          <div v-show="summaryOpen" class="doc-summary-body">
+            <el-descriptions :column="4" size="small" border>
+              <el-descriptions-item label="产品名称" :span="2">{{ form.productName || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="产品尺寸">{{ form.productSize || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="数量">{{ qtyLabel }}</el-descriptions-item>
+              <el-descriptions-item label="订单类型">{{ orderTypeLabel }}</el-descriptions-item>
+              <el-descriptions-item label="客户订单号">{{ form.clientOrderCode || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="需求日期">{{ (form.requestDate || '').slice(0, 10) || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="工单负责人">{{ form.ownerName || '-' }}</el-descriptions-item>
+              <el-descriptions-item v-if="productionAttrItems.length" label="生产属性" :span="4">
+                <div class="attr-inline">
+                  <span v-for="it in productionAttrItems" :key="it.key" class="attr-inline-item">
+                    <span class="attr-inline-label">{{ it.label }}</span>{{ it.value }}
+                  </span>
+                </div>
+              </el-descriptions-item>
+              <el-descriptions-item label="印刷要求" :span="2">{{ form.printingReq || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="包装要求" :span="2">{{ form.packageReq || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="发货要求" :span="4">{{ form.shippingReq || '-' }}</el-descriptions-item>
+            </el-descriptions>
+          </div>
+        </div>
+
         <div class="doc-toolbar" v-if="!pageReadonly">
           <el-button type="primary" icon="MagicStick" @click="openDocSync">按工序配置同步单据</el-button>
           <span class="tip">按工序的开单类型自动补采购单/加工单，「分切」工序自动补分切单；已移除工序的草稿明细可一并删除，供应商变更仅提示</span>
@@ -211,7 +246,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch, onMounted, getCurrentInstance } from 'vue'
+import { ref, reactive, computed, watch, onMounted, nextTick, getCurrentInstance } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
@@ -336,16 +371,86 @@ const sourceOrderLabel = computed(() => {
   return form.salesOrderLineId ? `${form.sourceCode} · ${form.productName || ''}` : form.sourceCode
 })
 const docCount = computed(() => purchaseDocs.value.length + processDocs.value.length)
+/** 单据配置页顶部的「订单与生产摘要条」展开状态（默认展开，可收起） */
+const summaryOpen = ref(true)
+const qtyLabel = computed(() => `${Number(form.quantity || 0)}${form.unitName || form.unitOfMeasure || ''}`)
+const orderTypeLabel = computed(() => {
+  const t = orderTypeOptions.value.find((d: any) => d.dictValue === form.orderType)
+  return t?.dictLabel || form.orderType || '-'
+})
+/** 收起态的摘要（一行速览，保证收起后仍能对上单据） */
+const summaryBrief = computed(() => [
+  form.productName || '-',
+  form.productSize || '',
+  qtyLabel.value,
+  orderTypeLabel.value,
+  form.clientOrderCode || ''
+].filter(Boolean).join(' · '))
 /** 按属性域拆分，未配置则不展示对应版块 */
 const productAttrs = computed(() => (attrSchema.value || []).filter((a: any) => (a.attrScope || 'PRODUCT') === 'PRODUCT'))
 const productionAttrs = computed(() => (attrSchema.value || []).filter((a: any) => a.attrScope === 'PRODUCTION'))
+/** 摘要条用的生产属性「标签:值」对（行内换行展示，规则与 ExtAttrForm 的只读展示一致） */
+const productionAttrItems = computed(() => {
+  const values = form.lineAttrs || {}
+  return (productionAttrs.value || []).map((a: any) => {
+    const raw = values[a.attrCode]
+    const widget = a.widgetType || a.attrType || 'TEXT'
+    let val = '-'
+    if (raw !== null && raw !== undefined && raw !== '') {
+      if (widget === 'BOOL') val = raw === true || raw === '1' || raw === 1 ? '是' : '否'
+      else if (Array.isArray(raw)) val = raw.join('、')
+      else val = String(raw)
+    }
+    return {
+      key: a.attrCode,
+      label: (a.attrName || '') + (a.attrUnit ? `(${a.attrUnit})` : ''),
+      value: val
+    }
+  })
+})
 
-/** 工艺流程：新增工单时随工艺路线/工序增删改实时刷新（工序节点以「-」拼接）；编辑工单不自动变动 */
+/** 工艺流程：由工序节点自动生成（新增/编辑一致）；切换工艺路线、增删工序都会刷新，页面只读 */
 function syncProcessFlow() {
-  if (mode.value !== 'add') return
   form.processFlow = routeProcesses.value.map((p: any) => p.processName).filter(Boolean).join('-')
 }
 watch(routeProcesses, syncProcessFlow, { deep: true })
+
+/**
+ * 工序默认负责人兜底：工单已选负责人、而该工序没配负责人时，用工作单负责人赋值。
+ * 外协工序同样需要内部负责人（对外由供应商做，但厂内仍要有人跟单/报工确认）。
+ */
+function applyOwnerDefaultLeader() {
+  const ownerId = form.ownerId
+  if (!ownerId || !routeProcesses.value.length) return
+  const u = ownerOptions.value.find((x: any) => x.userId === ownerId)
+  routeProcesses.value.forEach((p: any) => {
+    if (!p) return
+    // 已手工指派给别人的工序不覆盖
+    if (p.defaultLeaderId && p.defaultLeaderId !== ownerId) return
+    p.defaultLeaderId = ownerId
+    // 姓名快照可能先到后到（用户列表异步），缺了再补，别覆盖已有快照
+    if (!p.defaultLeaderName) p.defaultLeaderName = u?.userName || form.ownerName || null
+    if (!p.defaultLeaderNick) p.defaultLeaderNick = u?.nickName || form.ownerName || null
+  })
+}
+// 选/换工单负责人：先记住负责人姓名（后端 ownerName 也靠这个字段），再把空着的工序默认负责人补齐
+function onOwnerChange(ownerId: any) {
+  const u = ownerOptions.value.find((x: any) => x.userId === ownerId)
+  form.ownerName = u ? (u.nickName || u.userName) : null
+  nextTick(applyOwnerDefaultLeader)
+}
+// 选/换工单负责人：把空着的工序默认负责人补齐
+watch(() => form.ownerId, () => nextTick(applyOwnerDefaultLeader))
+/** 工序默认负责人兜底数据：新增工序行时由子组件直接带出（外协工序同样需要内部负责人） */
+const ownerLeaderDefault = computed(() => {
+  if (!form.ownerId) return null
+  const u = ownerOptions.value.find((x: any) => x.userId === form.ownerId)
+  return {
+    id: form.ownerId,
+    name: u?.userName || form.ownerName || null,
+    nick: u?.nickName || form.ownerName || null
+  }
+})
 
 onMounted(() => {
   const id = route.query.workorderId ? Number(route.query.workorderId) : null
@@ -487,7 +592,7 @@ function loadDetail(id: number) {
         routeProductId.value = rp.data?.routeId || null
       })
     }
-    routeProcesses.value = d.routeProcesses || []
+    routeProcesses.value = normalizeRouteRows(d.routeProcesses || [])
     bomRows.value = d.bomList || []
     routeConfig.productName = form.productName || ''
     routeConfig.orderDate = today()
@@ -513,6 +618,8 @@ function loadDetail(id: number) {
     loadedProcessIds.value = new Set(
       routeProcesses.value.map((p: any) => Number(p.processId)).filter((id: number) => !!id)
     )
+    // 工序没配负责人的，用工作单负责人兜底
+    applyOwnerDefaultLeader()
   })
 }
 
@@ -531,7 +638,7 @@ function loadCopyTemplate(sourceId: number) {
         routeProductId.value = rp.data?.routeId || null
       })
     }
-    routeProcesses.value = d.routeProcesses || []
+    routeProcesses.value = normalizeRouteRows(d.routeProcesses || [])
     bomRows.value = d.bomList || []
     routeConfig.productName = form.productName || ''
     routeConfig.orderDate = today()
@@ -557,6 +664,7 @@ function loadCopyTemplate(sourceId: number) {
     loadedProcessIds.value = new Set(
       routeProcesses.value.map((p: any) => Number(p.processId)).filter((id: number) => !!id)
     )
+    applyOwnerDefaultLeader()
     genWorkorderCode().then((res: any) => {
       form.workorderCode = res.data
       autoGen.value = true
@@ -745,10 +853,12 @@ async function loadRouteProcesses(routeId: number) {
   if (!routeId) return
   const res: any = await listRouteProcessByRouteId(routeId)
   const list = res.data || []
-  routeProcesses.value = list.map((p: any, i: number) => ({
+  routeProcesses.value = normalizeRouteRows(list.map((p: any, i: number) => ({
     ...p, routeId, orderNum: i + 1, docType: 'PROCESS',
     planQty: form.quantity || 0, unitPrice: 0, expectedDate: routeConfig.orderDate
-  }))
+  })))
+  // 切路线后工序全换：没配负责人的先用工作单负责人兜底
+  applyOwnerDefaultLeader()
   loadBomRows(routeId, form.productId)
 }
 
@@ -791,7 +901,7 @@ function loadBomRows(routeId: number, itemId: number) {
 function searchOwners(kw: string) {
   ownerLoading.value = true
   listUserOptions({ userName: kw || undefined, status: '0', pageNum: 1, pageSize: 20 })
-    .then((r: any) => { ownerOptions.value = r.rows || [] })
+    .then((r: any) => { ownerOptions.value = r.rows || []; applyOwnerDefaultLeader() })
     .finally(() => { ownerLoading.value = false })
 }
 
@@ -840,7 +950,7 @@ function validateDocs(): boolean {
     if (!(doc.lines || []).length) { ElMessage.warning(`采购单「${title}」至少需要一行明细`); activeTab.value = 'docs'; return false }
     const bad = (doc.lines || []).findIndex((l: any) => Number(l.quantity || 0) <= 0)
     if (bad >= 0) {
-      ElMessage.warning(`采购单「${title}」第 ${bad + 1} 行数量必须大于 0`)
+      ElMessage.warning(`采购单「${title}」第 ${bad + 1} 行数量为 0，请填写实际采购数量后再保存`)
       activeTab.value = 'docs'
       return false
     }
@@ -861,10 +971,31 @@ function validateDocs(): boolean {
     }
     const badLine = (doc.lines || []).findIndex((l: any) => Number(l.planQty || 0) <= 0)
     if (badLine >= 0) {
-      ElMessage.warning(`${slitting ? '分切单' : '加工单'}「${title}」第 ${badLine + 1} 行数量必须大于 0`)
+      ElMessage.warning(`${slitting ? '分切单' : '加工单'}「${title}」第 ${badLine + 1} 行数量为 0，请填写实际外发数量后再保存`)
       activeTab.value = 'docs'
       return false
     }
+  }
+  return true
+}
+
+/** 工序行口径归一：外协＝厂商加工，不占厂内机台（免机台），避免历史数据在外协行上显示"需机台" */
+function normalizeRouteRows(rows: any[]): any[] {
+  return (rows || []).map((r: any) => {
+    if (r && r.isOutsource === '1' && r.needWorkstation !== '0') {
+      return { ...r, needWorkstation: '0', defaultWorkstationId: null, defaultWorkstationCode: null, defaultWorkstationName: null }
+    }
+    return r
+  })
+}
+
+/** 工序配置校验：外协/采购工序必须有供应商（否则单据同步不出供应商，外协收货也无从对账） */
+function validateRouteProcesses(): boolean {
+  const bad = (routeProcesses.value || []).find((p: any) => p.isOutsource === '1' && !p.vendorId)
+  if (bad) {
+    ElMessage.warning(`工序「${bad.processName || ''}」是外协/采购，请先选择供应商`)
+    activeTab.value = 'base'
+    return false
   }
   return true
 }
@@ -873,6 +1004,7 @@ function submit() {
   formRef.value?.validate((valid: boolean) => {
     if (!valid) return
     if (!routeProcesses.value.length) { ElMessage.warning('请选择工艺路线或添加工序'); return }
+    if (!validateRouteProcesses()) return
     if (!validateDocs()) return
     const payload = {
       workorder: {
@@ -893,12 +1025,28 @@ function submit() {
       }))
     }
     submitting.value = true
-    const call = (mode.value === 'add' || mode.value === 'copy')
+    const isCreate = mode.value === 'add' || mode.value === 'copy'
+    const call = isCreate
       ? createWorkorderFull(payload)
       : updateWorkorderFull(workorderId.value as number, payload)
-    call.then(() => {
+    call.then((res: any) => {
+      if (!isCreate) {
+        // 编辑态保存后留在本页（主表单与单据配置共用一个保存按钮，不用再提示下一步）
+        ElMessage.success('保存成功')
+        return
+      }
+      const newId = res?.data?.workorderId
+      if (!newId) {
+        ElMessage.success('保存成功')
+        return
+      }
+      // 新增/复制保存后就地转为编辑态：留在本页继续配单据，不跳回列表
+      workorderId.value = newId
+      form.workorderId = newId
+      mode.value = 'edit'
+      router.replace({ path: route.path, query: { workorderId: newId, mode: 'edit' } })
       ElMessage.success('保存成功')
-      router.push({ path: '/mes/pro/workorder' })
+      loadDetail(newId)
     }).catch(() => {}).finally(() => { submitting.value = false })
   })
 }
@@ -912,6 +1060,23 @@ function goBack() { router.push({ path: '/mes/pro/workorder' }) }
 .head-left { display: flex; align-items: center; gap: 10px; }
 .page-title { font-size: 16px; font-weight: 600; }
 .tip { color: #909399; font-size: 12px; margin-left: 8px; }
+.tip-block { color: #909399; font-size: 12px; line-height: 1.6; }
+/* el-tabs__content 默认 overflow:hidden，会让内部 position:sticky 完全失效（摘要条无法吸顶） */
+:deep(.el-tabs__content) { overflow: visible; }
+/* 单据配置页顶部的订单与生产摘要条：吸附顶部，可收起 */
+.doc-summary { position: sticky; top: 0; z-index: 6; margin-bottom: 10px;
+  background: var(--el-bg-color, #fff); border: 1px solid var(--el-border-color-lighter); border-radius: 4px; }
+.doc-summary-head { display: flex; align-items: center; gap: 10px; padding: 6px 10px; cursor: pointer; user-select: none; }
+.doc-summary-head .ds-title { font-weight: 600; font-size: 13px; white-space: nowrap; }
+.doc-summary-head .ds-brief { flex: 1; min-width: 0; color: #606266; font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-summary-body { padding: 0 10px 10px; }
+.doc-summary-body :deep(.el-descriptions__label) { width: 84px; }
+/* 生产属性：标签+值行内排列，一行放不下自动换行（比逐条竖排紧凑很多） */
+.attr-inline { display: flex; flex-wrap: wrap; column-gap: 18px; row-gap: 0; }
+.attr-inline-item { font-size: 12px; line-height: 1.9; white-space: nowrap; }
+.attr-inline-label { color: #909399; margin-right: 2px; }
+.attr-inline-label::after { content: '：'; }
 .doc-badge { margin-left: 6px; }
 .doc-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .img-100 :deep(.el-upload--picture-card),

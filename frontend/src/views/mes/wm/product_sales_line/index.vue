@@ -160,7 +160,7 @@ function handleAdd() { reset(); open.value = true; title.value = '新增销售�
 function handleUpdate(row?: WmProductSalesLine) {
   reset()
   const _id = row?.lineId || ids.value[0]
-  getWmProductSalesLine(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改销售出库单行表' })
+  getWmProductSalesLine(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改销售出库单行表' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

@@ -2,7 +2,7 @@ import request from '@/utils/request'
 import type { ItemQueryParams, MdItem, AjaxResult, TableDataInfo } from '@/types'
 
 // 查询物料列表
-export function listItem(query: ItemQueryParams): Promise<TableDataInfo<MdItem[]>> {
+export function listItem(query: ItemQueryParams): Promise<TableDataInfo<MdItem>> {
   return request({ url: '/mes/md/item/list', method: 'get', params: query })
 }
 

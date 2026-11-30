@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { WorkstationQueryParams, MdWorkstation, MdWorkstationMachine, MdWorkstationWorker, AjaxResult, TableDataInfo } from '@/types'
 
-export function listWorkstation(q: WorkstationQueryParams): Promise<TableDataInfo<MdWorkstation[]>> { return request({ url: '/mes/md/workstation/list', method: 'get', params: q }) }
+export function listWorkstation(q: WorkstationQueryParams): Promise<TableDataInfo<MdWorkstation>> { return request({ url: '/mes/md/workstation/list', method: 'get', params: q }) }
 export function getWorkstation(id: number): Promise<AjaxResult<MdWorkstation>> { return request({ url: '/mes/md/workstation/' + id, method: 'get' }) }
 export function addWorkstation(d: MdWorkstation): Promise<AjaxResult> { return request({ url: '/mes/md/workstation', method: 'post', data: d }) }
 export function updateWorkstation(d: MdWorkstation): Promise<AjaxResult> { return request({ url: '/mes/md/workstation', method: 'put', data: d }) }

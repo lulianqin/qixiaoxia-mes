@@ -82,6 +82,8 @@ export interface SalOrder extends BaseEntity {
   /** @deprecated 审核流已废弃，历史数据 */
   approveRemark?: string;
   lines?: SalOrderLine[];
+  /** 生产备注（工单预填用） */
+  productionRemark?: string;
 }
 
 export interface SalOrderLine extends BaseEntity {
@@ -109,12 +111,12 @@ export interface SalOrderLine extends BaseEntity {
   ropeSpec?: string;
   packageReq?: string;
   shippingReq?: string;
-  /** 绑定的产品-路线 record_id（开单按头维度自动带出，可手改） */
-  routeProductId?: number;
+  /** 绑定的产品-路线 record_id（开单按头维度自动带出，可手改）；null=显式清空 */
+  routeProductId?: number | null;
   /** 路线编码快照 */
-  routeCode?: string;
+  routeCode?: string | null;
   /** 路线名称快照 */
-  routeName?: string;
+  routeName?: string | null;
   requestDate?: string;
   /** 扩展属性(扁平JSON {attrCode:value})，分类驱动的动态属性快照 */
   lineAttrs?: Record<string, any>;

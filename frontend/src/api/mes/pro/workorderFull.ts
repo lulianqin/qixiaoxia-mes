@@ -50,7 +50,7 @@ function saveBlob(blob: any, filename: string) {
 /** 单张采购单 Excel 导出 */
 export function exportPurDocExcel(orderId: number, filename = '') {
   return fetchBlob(`/mes/pur/order/doc/${orderId}/excel`, {})
-    .then(b => saveBlob(b, filename || `采购单_${orderId}.xlsx`))
+    .then((b: any) => saveBlob(b, filename || `采购单_${orderId}.xlsx`))
 }
 
 /** 单张采购单 PDF（返回 blob，用于打印预览） */
@@ -61,7 +61,7 @@ export function fetchPurDocPdf(orderId: number) {
 /** 采购单合并导出 Excel（同供应商多单） */
 export function exportPurDocsMergeExcel(orderIds: number[], filename = '') {
   return fetchBlob(`/mes/pur/order/docMerge/excel`, orderIds)
-    .then(b => saveBlob(b, filename || '合并采购单.xlsx'))
+    .then((b: any) => saveBlob(b, filename || '合并采购单.xlsx'))
 }
 
 /** 采购单合并 PDF（返回 blob，用于打印预览） */
@@ -72,7 +72,7 @@ export function fetchPurDocsMergePdf(orderIds: number[]) {
 /** 单张加工单 Excel 导出 */
 export function exportProcessDocExcel(orderId: number, filename = '') {
   return fetchBlob(`/mes/wm/outsource/doc/${orderId}/excel`, {})
-    .then(b => saveBlob(b, filename || `加工单_${orderId}.xlsx`))
+    .then((b: any) => saveBlob(b, filename || `加工单_${orderId}.xlsx`))
 }
 
 /** 单张加工单 PDF（返回 blob，用于打印预览） */
@@ -83,7 +83,7 @@ export function fetchProcessDocPdf(orderId: number) {
 /** 加工单合并导出 Excel（同供应商多单） */
 export function exportProcessDocsMergeExcel(orderIds: number[], filename = '') {
   return fetchBlob(`/mes/wm/outsource/docMerge/excel`, orderIds)
-    .then(b => saveBlob(b, filename || '合并加工单.xlsx'))
+    .then((b: any) => saveBlob(b, filename || '合并加工单.xlsx'))
 }
 
 /** 加工单合并 PDF（返回 blob，用于打印预览） */

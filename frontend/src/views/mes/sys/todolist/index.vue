@@ -172,7 +172,7 @@ function handleQuery() { queryParams.value.pageNum = 1; getList() }
 function resetQuery() { proxy.resetForm('queryRef'); handleQuery() }
 function handleSelectionChange(s: SysTodoList[]) { ids.value = s.map(i => i.todoId!); single.value = s.length !== 1; multiple.value = !s.length }
 function handleAdd() { reset(); open.value = true; title.value = '添加待办' }
-function handleUpdate(row?: SysTodoList) { reset(); const id = row?.todoId || ids.value[0]; getTodoList(id).then(r => { form.value = r.data; open.value = true; title.value = '修改待办' }) }
+function handleUpdate(row?: SysTodoList) { reset(); const id = row?.todoId || ids.value[0]; getTodoList(id).then(r => { form.value = r.data!; open.value = true; title.value = '修改待办' }) }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {
     if (v) {

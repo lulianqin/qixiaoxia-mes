@@ -51,7 +51,7 @@ import type { SysRole } from '@/types/api/system/role'
 import type { SysUser } from '@/types/api/system/user'
 
 const route = useRoute()
-const { proxy } = getCurrentInstance()
+const { proxy } = getCurrentInstance() as any
 
 interface SysRoleWithFlag extends SysRole {
   /** 用户是否存在此角色标识 */
@@ -114,7 +114,7 @@ function submitForm() {
     loading.value = true
     getAuthRole(userId).then(response => {
       form.value = response.user
-      roles.value = response.roles
+      roles.value = (response.roles || []).map((r: SysRole) => ({ ...r, flag: (r as SysRoleWithFlag).flag ?? false }))
       total.value = roles.value.length
       nextTick(() => {
         roles.value.forEach((row: SysRoleWithFlag) => {

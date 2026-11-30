@@ -81,6 +81,12 @@ public class MdItem extends BaseEntity
     /** 仅查询未分类物料（item_type_id 为空或 0，仅查询参数用，非DB字段） */
     private Boolean uncategorized;
 
+    /**
+     * 实物实例模式（0-不建实例 / 1-强制逐件 / 2-自动单实例，仅库存新增建档时传参用，非DB字段）。
+     * 携带时写入该物料的批次配置 instance_flag，不携带则沿用分类默认值。
+     */
+    private String instanceFlag;
+
     /** 产品尺寸 */
     @Excel(name = "产品尺寸")
     private String productSize;
@@ -184,6 +190,9 @@ public class MdItem extends BaseEntity
     public void setItemTypeIds(List<Long> itemTypeIds) { this.itemTypeIds = itemTypeIds; }
     public Boolean getUncategorized() { return uncategorized; }
     public void setUncategorized(Boolean uncategorized) { this.uncategorized = uncategorized; }
+
+    public String getInstanceFlag() { return instanceFlag; }
+    public void setInstanceFlag(String instanceFlag) { this.instanceFlag = instanceFlag; }
 
     public String getProductSize() { return productSize; }
     public void setProductSize(String productSize) { this.productSize = productSize; }

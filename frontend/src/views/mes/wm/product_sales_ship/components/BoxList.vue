@@ -119,7 +119,7 @@ function onLineChange(lineId: number) {
   }
   // 编辑已装箱记录时不覆盖用户已填内容；新增装箱时从物料档案带出默认箱规/箱尺寸
   if (!line || form.boxId) return
-  getItem(line.itemId).then((res: any) => {
+  getItem(line.itemId!).then((res: any) => {
     const item = res?.data || {}
     // 装箱规格（如 250个/箱）→ 箱规 + 每箱数量
     if (item.packageSpec) {

@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { SalOrderQueryParams, SalOrder, SalOrderCreateRequest, SalOrderToWorkorderRequest, AjaxResult, TableDataInfo } from '@/types'
 
-export function listOrder(q: SalOrderQueryParams): Promise<TableDataInfo<SalOrder[]>> {
+export function listOrder(q: SalOrderQueryParams): Promise<TableDataInfo<SalOrder>> {
   return request({ url: '/mes/sal/order/list', method: 'get', params: q })
 }
 // 可转生产/采购关联的销售订单下拉选项（免授权，任意登录用户可访问）
@@ -14,7 +14,7 @@ export async function listAllOrder(): Promise<AjaxResult<SalOrder[]>> {
   return { code: res.code, msg: res.msg, data: res.rows || [] } as AjaxResult<SalOrder[]>
 }
 // 销售订单下拉选项（任意登录用户可访问，供销售出库等页面选择）
-export function listOrderOptions(q: SalOrderQueryParams): Promise<TableDataInfo<SalOrder[]>> {
+export function listOrderOptions(q: SalOrderQueryParams): Promise<TableDataInfo<SalOrder>> {
   return request({ url: '/mes/sal/order/options', method: 'get', params: q })
 }
 export function getOrder(id: number): Promise<AjaxResult<SalOrder>> {

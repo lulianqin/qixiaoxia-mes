@@ -139,7 +139,7 @@ function handleAdd() { reset(); open.value = true; title.value = '新增销售�
 function handleUpdate(row?: WmRtSalesLine) {
   reset()
   const _id = row?.lineId || ids.value[0]
-  getWmRtSalesLine(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改销售退货单行表' })
+  getWmRtSalesLine(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改销售退货单行表' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

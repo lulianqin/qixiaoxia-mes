@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { AjaxResult, TableDataInfo, SalQuote, SalQuoteQueryParams, SalQuoteSubmitRequest } from '@/types'
 
-export function listQuote(q: SalQuoteQueryParams): Promise<TableDataInfo<SalQuote[]>> {
+export function listQuote(q: SalQuoteQueryParams): Promise<TableDataInfo<SalQuote>> {
   return request({ url: '/mes/sal/quote/list', method: 'get', params: q })
 }
 export function getQuote(id: number): Promise<AjaxResult<SalQuote>> {

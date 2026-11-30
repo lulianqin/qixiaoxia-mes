@@ -146,7 +146,7 @@ function handleAdd() { reset(); open.value = true; title.value = '新增采购�
 function handleUpdate(row?: WmRtVendorLine) {
   reset()
   const _id = row?.lineId || ids.value[0]
-  getWmRtVendorLine(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改采购退货单行表' })
+  getWmRtVendorLine(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改采购退货单行表' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

@@ -1,6 +1,6 @@
 <template>
   <el-dialog :model-value="modelValue" :title="readonly ? '加工单工序（只读）' : '加工单工序'" width="860px" append-to-body
-             @update:model-value="v => emit('update:modelValue', v)" @open="init">
+             @update:model-value="(v: any) => emit('update:modelValue', v)" @open="init">
     <el-alert type="info" :closable="false" show-icon style="margin-bottom:12px"
               title="一张加工单可包含多道工序；展开每行填写该工序的扩展属性。" />
     <el-table :data="rows" size="small" border>

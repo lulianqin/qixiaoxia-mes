@@ -33,7 +33,7 @@ import "@vueup/vue-quill/dist/vue-quill.snow.css"
 import { getToken } from "@/utils/auth"
 import type { UploadFileResult } from '@/types/api/common'
 
-const { proxy } = getCurrentInstance()
+const { proxy } = getCurrentInstance() as any
 
 const quillEditorRef = ref()
 const uploadUrl = ref(import.meta.env.VITE_APP_BASE_API + "/common/upload") // 上传的图片服务器地址
@@ -108,7 +108,7 @@ const styles = computed(() => {
 })
 
 const content = ref("")
-watch(() => props.modelValue, (v: string) => {
+watch(() => props.modelValue, (v: string | undefined) => {
   if (v !== content.value) {
     content.value = v == undefined ? "<p></p>" : v
   }

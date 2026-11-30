@@ -2,7 +2,7 @@ import request from '@/utils/request'
 import type { AttachmentQueryParams, SysAttachment, AjaxResult, TableDataInfo } from '@/types'
 
 // 查询附件列表
-export function listAttachment(query: AttachmentQueryParams): Promise<TableDataInfo<SysAttachment[]>> {
+export function listAttachment(query: AttachmentQueryParams): Promise<TableDataInfo<SysAttachment>> {
   return request({ url: '/mes/sys/attachment/list', method: 'get', params: query })
 }
 

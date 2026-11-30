@@ -115,7 +115,7 @@ describe('采购订单API函数可导入', () => {
 
   it('closeOrder可调用', async () => {
     const { closeOrder } = await import('@/api/mes/pur/order')
-    await closeOrder(1)
+    await closeOrder(1, '单测关闭')
     expect(closeOrder).toBeDefined()
   })
 

@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { WmBatchQueryParams, WmBatch, AjaxResult, TableDataInfo } from '@/types'
 
-export function listWmBatch(q: WmBatchQueryParams): Promise<TableDataInfo<WmBatch[]>> {
+export function listWmBatch(q: WmBatchQueryParams): Promise<TableDataInfo<WmBatch>> {
   return request({ url: '/mes/wm/batch/list', method: 'get', params: q })
 }
 

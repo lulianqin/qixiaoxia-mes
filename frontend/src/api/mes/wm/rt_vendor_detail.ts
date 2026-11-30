@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { WmRtVendorDetailQueryParams, WmRtVendorDetail, AjaxResult, TableDataInfo } from '@/types'
 
-export function listWmRtVendorDetail(q: WmRtVendorDetailQueryParams): Promise<TableDataInfo<WmRtVendorDetail[]>> {
+export function listWmRtVendorDetail(q: WmRtVendorDetailQueryParams): Promise<TableDataInfo<WmRtVendorDetail>> {
   return request({ url: '/mes/wm/rt_vendor_detail/list', method: 'get', params: q })
 }
 

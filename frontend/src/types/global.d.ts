@@ -19,10 +19,8 @@ interface ImportMeta {
 // element-plus
 declare module 'element-plus'
 
-// vue
-declare module 'vue' {
-  interface ComponentInternalInstance { proxy: any }
-}
+// vue 的 ComponentInternalInstance.proxy 增强见 src/types/vue-augment.d.ts
+// （不能写在本文件：本文件是全局脚本，declare module 'vue' 会覆盖官方类型）
 
 // nprogress
 declare module 'nprogress' {

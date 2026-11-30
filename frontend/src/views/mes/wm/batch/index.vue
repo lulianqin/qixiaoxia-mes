@@ -238,7 +238,7 @@ function handleAdd() {
 function handleUpdate(row?: WmBatch) {
   reset()
   const _id = row?.batchId || ids.value[0]
-  getWmBatch(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改批次记录表' })
+  getWmBatch(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改批次记录表' })
 }
 function submitForm() {
   const refName = isEdit.value ? 'formRef' : 'addFormRef'

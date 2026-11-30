@@ -23,14 +23,14 @@
     <el-table :data="details" size="small" border>
       <el-table-column label="物料" min-width="150">
         <template #default="scope">
-          <el-select v-model="scope.row.lineId" placeholder="选择领料行" size="small" style="width:100%" @change="(v) => onLineChange(scope.$index, v)">
+          <el-select v-model="scope.row.lineId" placeholder="选择领料行" size="small" style="width:100%" @change="(v: any) => onLineChange(scope.$index, v)">
             <el-option v-for="l in issueableLines" :key="l.lineId" :label="`${l.itemCode} - ${l.itemName}`" :value="l.lineId" />
           </el-select>
         </template>
       </el-table-column>
       <el-table-column label="批次" width="200">
         <template #default="scope">
-          <el-select v-model="scope.row.materialStockId" placeholder="按预占发料" size="small" clearable filterable style="width:100%" @change="(v) => onBatchChange(scope.$index, v)">
+          <el-select v-model="scope.row.materialStockId" placeholder="按预占发料" size="small" clearable filterable style="width:100%" @change="(v: any) => onBatchChange(scope.$index, v)">
             <el-option v-for="b in (scope.row._batchOptions || [])" :key="b.materialStockId"
               :label="`${b.batchCode || '无批次'} · ${b.warehouseName || ('仓' + b.warehouseId)} (可用${b.quantityAvailable}/${b.quantityOnhand})`" :value="b.materialStockId" />
           </el-select>
@@ -41,7 +41,7 @@
         <template #default="scope">
           <el-select v-if="(scope.row._instanceOptions || []).length" v-model="scope.row.instanceId"
             placeholder="逐件选择" size="small" clearable filterable style="width:100%"
-            @change="(v) => onInstanceChange(scope.$index, v)">
+            @change="(v: any) => onInstanceChange(scope.$index, v)">
             <el-option v-for="i in scope.row._instanceOptions" :key="i.instanceId"
               :label="`${i.instanceCode} · 剩${i.remainingQuantity}${i.quantityUom || ''}`" :value="i.instanceId" />
           </el-select>

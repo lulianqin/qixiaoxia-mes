@@ -174,7 +174,7 @@ function handleUpdate(row: DvMachineryType) {
   reset()
   optType.value = 'edit'
   getMachinerytype(row.machineryTypeId!).then(response => {
-    form.value = response.data
+    form.value = response.data!
     open.value = true
     title.value = '修改设备类型'
   })

@@ -141,7 +141,7 @@ function emitRefresh() { emit('refresh') }
 
 function handleView(row: WmProductSalesShipment) {
   getShipment(row.shipmentId).then(r => {
-    viewData.value = r.data
+    viewData.value = r.data!
     viewShow.value = true
   })
 }

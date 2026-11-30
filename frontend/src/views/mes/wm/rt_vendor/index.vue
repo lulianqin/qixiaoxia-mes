@@ -195,7 +195,7 @@ function onPoWizardSuccess() { getList() }
 function handleUpdate(row?: WmRtVendor) {
   reset()
   const _id = row?.rtId || ids.value[0]
-  getWmRtVendor(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改采购退货单' })
+  getWmRtVendor(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改采购退货单' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

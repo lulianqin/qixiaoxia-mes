@@ -6,6 +6,8 @@ export interface WmRtVendorLineQueryParams extends PageDomain {
   specification?: string
   unitOfMeasure?: string
   unitName?: string
+  /** 采购退货单ID */
+  rtId?: number
 }
 
 export interface WmRtVendorLine extends BaseEntity {

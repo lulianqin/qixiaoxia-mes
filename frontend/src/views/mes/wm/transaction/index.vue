@@ -197,7 +197,7 @@ function handleQuery() { queryParams.value.pageNum = 1; getList() }
 function resetQuery() { proxy.resetForm('queryRef'); handleQuery() }
 
 function handleDetail(row: WmTransaction) {
-  getWmTransaction(row.transactionId).then(r => { form.value = r.data; open.value = true })
+  getWmTransaction(row.transactionId).then(r => { form.value = r.data!; open.value = true })
 }
 
 function closeDetail() { open.value = false }

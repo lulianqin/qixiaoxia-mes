@@ -2,7 +2,7 @@ import request from '@/utils/request'
 import type { WmSalesApplyQueryParams, WmSalesApply, AjaxResult, TableDataInfo } from '@/types'
 
 /** 出库申请列表（ERP 下发的工厂出库申请） */
-export function listWmSalesApply(q: WmSalesApplyQueryParams): Promise<TableDataInfo<WmSalesApply[]>> {
+export function listWmSalesApply(q: WmSalesApplyQueryParams): Promise<TableDataInfo<WmSalesApply>> {
   return request({ url: '/mes/wm/sales_apply/list', method: 'get', params: q })
 }
 

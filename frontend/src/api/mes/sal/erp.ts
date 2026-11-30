@@ -32,7 +32,7 @@ export function getErpEndpoint(): Promise<AjaxResult<ErpEndpoint>> {
 export function saveErpEndpoint(data: ErpEndpoint): Promise<AjaxResult<ErpEndpoint>> {
   return request({ url: '/mes/sal/erp/endpoint', method: 'put', data })
 }
-export function listSyncTask(params: any): Promise<TableDataInfo<ErpSyncTask[]>> {
+export function listSyncTask(params: any): Promise<TableDataInfo<ErpSyncTask>> {
   return request({ url: '/mes/sal/erp/syncTask/list', method: 'get', params })
 }
 export function retrySyncTask(taskId: number): Promise<AjaxResult> {

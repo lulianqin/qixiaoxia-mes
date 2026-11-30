@@ -164,7 +164,7 @@ function handleAdd() { reset(); open.value = true; title.value = '新增盘点�
 function handleUpdate(row?: WmStockTaking) {
   reset()
   const _id = row?.takingId || ids.value[0]
-  getWmStockTaking(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改盘点任务表' })
+  getWmStockTaking(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改盘点任务表' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

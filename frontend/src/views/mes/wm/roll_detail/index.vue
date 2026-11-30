@@ -152,7 +152,7 @@
 
     <el-dialog title="纸卷二维码" v-model="qrOpen" width="340px" append-to-body>
       <div v-if="qrRow" style="text-align:center">
-        <QrCode :payload="buildQrPayload('ROLL', qrRow.rollCode)" :size="240" />
+        <QrCode :payload="buildQrPayload('ROLL', qrRow.rollCode || '')" :size="240" />
         <div style="margin-top:12px;font-size:18px;font-weight:bold">{{ qrRow.rollCode }}</div>
         <div style="color:#999;margin-top:4px">{{ qrRow.itemName }} {{ qrRow.specification }}</div>
         <div style="color:#999;margin-top:2px">剩余 {{ qrRow.remainingQuantity ?? '-' }} {{ qrRow.unitOfMeasure || '' }} · {{ qrRow.status }}</div>
@@ -214,7 +214,7 @@ function handleAdd() { reset(); open.value = true; title.value = '新增纸卷�
 function handleUpdate(row?: WmRollDetail) {
   reset()
   const _id = row?.rollId || ids.value[0]
-  getWmRollDetail(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改纸卷明细表' })
+  getWmRollDetail(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改纸卷明细表' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

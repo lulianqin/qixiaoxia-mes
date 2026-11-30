@@ -33,8 +33,9 @@
 </template>
 <script setup lang="ts">
 const open = defineModel()
-const emit = defineEmits(['confirm'])
-const formData = ref({
+const emit = defineEmits(['confirm', 'commit'])
+const formData = ref<{ id?: number; label?: string; value?: string | number }>({
+  id: undefined,
   label: undefined,
   value: undefined
 })

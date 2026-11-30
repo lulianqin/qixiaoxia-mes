@@ -136,7 +136,7 @@ function handleAdd() { reset(); open.value = true; title.value = '新增调拨�
 function handleUpdate(row?: WmTransferDetail) {
   reset()
   const _id = row?.detailId || ids.value[0]
-  getWmTransferDetail(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改调拨转移单明细表' })
+  getWmTransferDetail(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改调拨转移单明细表' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

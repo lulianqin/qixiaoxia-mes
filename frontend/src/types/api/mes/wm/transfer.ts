@@ -6,6 +6,8 @@ export interface WmTransferQueryParams extends PageDomain {
   sourceWarehouseCode?: string
   sourceWarehouseName?: string
   targetWarehouseCode?: string
+  /** 单据状态 */
+  status?: string
 }
 
 export interface WmTransfer extends BaseEntity {

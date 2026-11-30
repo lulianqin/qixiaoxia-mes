@@ -45,7 +45,7 @@ interface TodoCard {
   color: string
   bg: string
   path: string
-  query: Record<string, string>
+  query: Record<string, any>
   count: number
 }
 

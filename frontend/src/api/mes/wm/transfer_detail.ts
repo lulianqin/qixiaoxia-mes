@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { WmTransferDetailQueryParams, WmTransferDetail, AjaxResult, TableDataInfo } from '@/types'
 
-export function listWmTransferDetail(q: WmTransferDetailQueryParams): Promise<TableDataInfo<WmTransferDetail[]>> {
+export function listWmTransferDetail(q: WmTransferDetailQueryParams): Promise<TableDataInfo<WmTransferDetail>> {
   return request({ url: '/mes/wm/transfer_detail/list', method: 'get', params: q })
 }
 

@@ -3,7 +3,7 @@ import type { AjaxResult, TableDataInfo } from '@/types'
 import type { SysApiKey, ApiKeyQueryParams, GenApiKeyParams, GenApiKeyResult } from '@/types/api/system/apikey'
 
 /** 查询 API Key 列表 */
-export function listApiKey(query: ApiKeyQueryParams): Promise<TableDataInfo<SysApiKey[]>> {
+export function listApiKey(query: ApiKeyQueryParams): Promise<TableDataInfo<SysApiKey>> {
   return request({ url: '/system/apikey/list', method: 'get', params: query })
 }
 

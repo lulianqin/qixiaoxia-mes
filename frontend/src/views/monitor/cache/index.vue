@@ -66,12 +66,14 @@
 
 <script setup lang="ts" name="Cache">
 import { getCache } from '@/api/monitor/cache'
+import type { CacheMonitorInfo } from '@/types'
 import * as echarts from 'echarts'
 
-const cache = ref([])
+// 缓存总览是对象（info/dbSize/commandStats），不是数组
+const cache = ref<CacheMonitorInfo>({ commandStats: [], dbSize: 0, info: {} })
 const commandstats = ref(null)
 const usedmemory = ref(null)
-const { proxy } = getCurrentInstance()
+const { proxy } = getCurrentInstance() as any
 
 function getList(): void {
   proxy.$modal.loading("正在加载缓存监控数据，请稍候！")

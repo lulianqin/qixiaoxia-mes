@@ -176,7 +176,7 @@
          </template>
       </el-dialog>
 
-      <dict-data-drawer v-model:visible="drawerVisible" :row="drawerRow" />
+      <dict-data-drawer v-model:visible="drawerVisible" :row="drawerRow ?? undefined" />
    </div>
 </template>
 
@@ -186,7 +186,7 @@ import useDictStore from '@/store/modules/dict'
 import { listType, getType, delType, addType, updateType, refreshCache } from "@/api/system/dict/type"
 import type { SysDictType, DictTypeQueryParams } from '@/types/api/system/dict'
 
-const { proxy } = getCurrentInstance()
+const { proxy } = getCurrentInstance() as any
 const { sys_normal_disable } = useDict("sys_normal_disable")
 
 const typeList = ref<SysDictType[]>([])
@@ -200,7 +200,7 @@ const total = ref<number>(0)
 const title = ref<string>("")
 const dateRange = ref<string[]>([])
 const drawerVisible = ref<boolean>(false)
-const drawerRow = ref<SysDictType[]>([])
+const drawerRow = ref<SysDictType | null>(null)
 
 const data = reactive({
   form: {} as SysDictType,

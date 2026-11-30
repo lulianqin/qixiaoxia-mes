@@ -264,12 +264,12 @@ function onWorkorderSelected(row: any) {
 }
 function handleView(row: WmProductRecpt) {
   reset()
-  getWmProductRecpt(row.recptId!).then(r => { form.value = r.data; open.value = true; title.value = '查看产品入库单' })
+  getWmProductRecpt(row.recptId!).then(r => { form.value = r.data!; open.value = true; title.value = '查看产品入库单' })
 }
 function handleUpdate(row?: WmProductRecpt) {
   reset()
   const id = row?.recptId || ids.value[0]
-  getWmProductRecpt(id).then(r => { form.value = r.data; open.value = true; title.value = '修改产品入库单' })
+  getWmProductRecpt(id).then(r => { form.value = r.data!; open.value = true; title.value = '修改产品入库单' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

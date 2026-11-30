@@ -2,7 +2,7 @@ import request from '@/utils/request'
 import type { WorkshopQueryParams, MdWorkshop, AjaxResult, TableDataInfo } from '@/types'
 
 // 查询车间列表
-export function listWorkshop(query: WorkshopQueryParams): Promise<TableDataInfo<MdWorkshop[]>> {
+export function listWorkshop(query: WorkshopQueryParams): Promise<TableDataInfo<MdWorkshop>> {
   return request({
     url: '/mes/md/workshop/list',
     method: 'get',

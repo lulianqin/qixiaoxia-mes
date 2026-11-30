@@ -18,7 +18,7 @@
           <el-form-item label="任务负责人">
             <el-select v-model="form.leaderId" filterable remote clearable placeholder="搜索用户"
               :remote-method="searchLeaders" :loading="leaderLoading" style="width:100%"
-              @change="id => onUserChange(id, 'leader')">
+              @change="(id: any) => onUserChange(id, 'leader')">
               <el-option v-for="u in leaderOptions" :key="u.userId" :label="u.nickName || u.userName" :value="u.userId" />
             </el-select>
           </el-form-item>
@@ -27,7 +27,7 @@
           <el-form-item label="派工报工人">
             <el-select v-model="form.workerId" filterable remote clearable placeholder="不派则默认当前登录人"
               :remote-method="searchWorkers" :loading="workerLoading" style="width:100%"
-              @change="id => onUserChange(id, 'worker')">
+              @change="(id: any) => onUserChange(id, 'worker')">
               <el-option v-for="u in workerOptions" :key="u.userId" :label="u.nickName || u.userName" :value="u.userId" />
             </el-select>
           </el-form-item>

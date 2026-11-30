@@ -8,8 +8,14 @@
           <el-input v-model="scope.row.instanceCode" size="small" placeholder="可留空，保存时自动生成" />
         </template>
       </el-table-column>
-      <el-table-column v-if="isEdit" label="原始数量" width="100" align="right">
-        <template #default="scope">{{ scope.row.originalQuantity ?? '-' }}</template>
+      <el-table-column v-if="isEdit" label="原始数量" width="120" align="right">
+        <template #default="scope">
+          <!-- 已入库的件：原始数量只增不减，仅展示；新增的件：允许填本次到货/入库数量 -->
+          <el-input-number v-if="!scope.row.instanceId" v-model="scope.row.originalQuantity" :min="0" :precision="4"
+                           size="small" controls-position="right" style="width:105px"
+                           @change="(v: number | null) => syncQuantity(scope.row, v)" />
+          <span v-else>{{ scope.row.originalQuantity ?? '-' }}</span>
+        </template>
       </el-table-column>
       <el-table-column :label="quantityLabel" width="180" align="center">
         <template #default="scope">
@@ -67,7 +73,7 @@ const isEdit = computed(() => props.mode === 'edit')
 const dialogTitle = computed(() => `${isEdit.value ? '管理实物件' : '逐件录入'} · ${props.itemName || ''}`)
 const quantityLabel = computed(() => `${isEdit.value ? '剩余数量' : '本件数量'}(${props.unitName || ''})`)
 const tipText = computed(() => props.tip || (isEdit.value
-  ? '改各件的「剩余数量」即为该件现有库存量；改为 0 或删行＝删除这一件，库存量按各件合计回写。'
+  ? '改各件的「剩余数量」即为该件现有库存量；改为 0 或删行＝删除这一件。「添加一件」时填原始数量即该件入库量，库存量按各件合计回写。'
   : '按实际逐件登记：一卷/一根一行，数量填该件实际重量或长度。'))
 
 const rows = ref<any[]>([])
@@ -83,7 +89,13 @@ function reset() {
 }
 
 function newRow(qty: number | null = null) {
-  return { instanceCode: '', instanceQuantity: qty }
+  return { instanceCode: '', instanceQuantity: qty, originalQuantity: null }
+}
+
+/** 新增件的原始数量＝本次到货量，填了就把剩余数量同步成同一值（未动用过） */
+function syncQuantity(row: any, v: number | null | undefined) {
+  const qty = Number(v) || 0
+  row.instanceQuantity = qty > 0 ? qty : row.instanceQuantity
 }
 
 function addRow() {
@@ -98,9 +110,15 @@ function confirm() {
       : '请至少录入一件有效数量')
     return
   }
-  // 编辑态把「改为 0 的已有件」也提交，后端据此移除对应实物
+  // 编辑态把「改为 0 的已有件」也提交，后端据此移除对应实物；新增件原始/剩余取同一值
   const payload = isEdit.value
-    ? rows.value.filter((r: any) => r.instanceId || Number(r.instanceQuantity) > 0)
+    ? rows.value
+      .filter((r: any) => r.instanceId || Number(r.instanceQuantity) > 0)
+      .map((r: any) => {
+        if (r.instanceId) return r
+        const qty = Number(r.instanceQuantity) || 0
+        return { ...r, originalQuantity: qty, instanceQuantity: qty }
+      })
     : valid
   emit('confirm', payload)
   emit('update:modelValue', false)

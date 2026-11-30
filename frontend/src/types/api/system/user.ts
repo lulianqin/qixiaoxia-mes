@@ -62,6 +62,10 @@ export interface SysUser extends BaseEntity {
   hireDate?: string;
   /** 关联厂商ID（外协厂商员工账号绑定 qxx_md_vendor；我方员工为 null/undefined） */
   vendorId?: number;
+  /** 最后登录IP（用户详情页展示） */
+  loginIp?: string;
+  /** 最后登录时间（用户详情页展示） */
+  loginDate?: string;
   /** 部门对象 */
   dept?: SysDept;
   /** 角色对象 */

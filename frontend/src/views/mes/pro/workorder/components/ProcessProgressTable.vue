@@ -57,7 +57,7 @@ defineProps<{ rows: any[] }>()
 
 function fmtDateTime(v: any): string {
   if (!v) return '—'
-  return parseTime(v, '{y}-{m}-{d} {h}:{i}')
+  return parseTime(v, '{y}-{m}-{d} {h}:{i}') ?? '—'
 }
 </script>
 

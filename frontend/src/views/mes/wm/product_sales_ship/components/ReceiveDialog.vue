@@ -45,7 +45,7 @@ const rules = {
 function open(row: WmProductSalesShipment) {
   Object.keys(form).forEach(k => delete (form as any)[k])
   shipment.value = row
-  form.receivedTime = parseTime(new Date(), '{y}-{m}-{d} {h}:{i}:{s}')
+  form.receivedTime = parseTime(new Date(), '{y}-{m}-{d} {h}:{i}:{s}')!
   form.receivedBy = userStore.nickName || userStore.name || ''
   show.value = true
 }

@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 
 // 查询工序作业内容列表
-export function listProcessContent(query) {
+export function listProcessContent(query: any) {
   return request({
     url: '/mes/pro/processcontent/list',
     method: 'get',
@@ -10,7 +10,7 @@ export function listProcessContent(query) {
 }
 
 // 根据工序ID查询作业内容
-export function listProcessContentByProcessId(processId) {
+export function listProcessContentByProcessId(processId: any) {
   return request({
     url: '/mes/pro/processcontent/listByProcessId/' + processId,
     method: 'get'
@@ -18,7 +18,7 @@ export function listProcessContentByProcessId(processId) {
 }
 
 // 查询工序作业内容详细
-export function getProcessContent(contentId) {
+export function getProcessContent(contentId: any) {
   return request({
     url: '/mes/pro/processcontent/' + contentId,
     method: 'get'
@@ -26,7 +26,7 @@ export function getProcessContent(contentId) {
 }
 
 // 新增工序作业内容
-export function addProcessContent(data) {
+export function addProcessContent(data: any) {
   return request({
     url: '/mes/pro/processcontent',
     method: 'post',
@@ -35,7 +35,7 @@ export function addProcessContent(data) {
 }
 
 // 修改工序作业内容
-export function updateProcessContent(data) {
+export function updateProcessContent(data: any) {
   return request({
     url: '/mes/pro/processcontent',
     method: 'put',
@@ -44,7 +44,7 @@ export function updateProcessContent(data) {
 }
 
 // 删除工序作业内容
-export function delProcessContent(contentId) {
+export function delProcessContent(contentId: any) {
   return request({
     url: '/mes/pro/processcontent/' + contentId,
     method: 'delete'

@@ -2,7 +2,7 @@ import request from '@/utils/request'
 import type { WmProductSalesShipment, WmProductSalesShipmentQueryParams, AjaxResult, TableDataInfo } from '@/types'
 
 /** 发运单分页列表 */
-export function listShipment(q: WmProductSalesShipmentQueryParams): Promise<TableDataInfo<WmProductSalesShipment[]>> {
+export function listShipment(q: WmProductSalesShipmentQueryParams): Promise<TableDataInfo<WmProductSalesShipment>> {
   return request({ url: '/mes/wm/product_sales_shipment/list', method: 'get', params: q })
 }
 

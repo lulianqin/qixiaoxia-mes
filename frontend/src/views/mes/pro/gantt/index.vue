@@ -375,8 +375,8 @@ function loadAvailableWorkstations() {
   awsTimer = setTimeout(async () => {
     try {
       const res: any = await getAvailableWorkstations({
-        processId: taskForm.processId,
-        processType: currentProcessType.value,
+        processId: taskForm.processId!,
+        processType: currentProcessType.value != null ? String(currentProcessType.value) : undefined,
         startTime: taskForm.startTime || undefined,
         endTime: taskForm.endTime || undefined,
         excludeTaskId: taskForm.taskId || undefined

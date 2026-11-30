@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { WmStorageLocationQueryParams, WmStorageLocation, AjaxResult, TableDataInfo } from '@/types'
 
-export function listWmStorageLocation(q: WmStorageLocationQueryParams): Promise<TableDataInfo<WmStorageLocation[]>> {
+export function listWmStorageLocation(q: WmStorageLocationQueryParams): Promise<TableDataInfo<WmStorageLocation>> {
   return request({ url: '/mes/wm/storage_location/list', method: 'get', params: q })
 }
 

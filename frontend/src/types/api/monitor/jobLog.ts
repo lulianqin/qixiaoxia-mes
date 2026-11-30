@@ -31,4 +31,8 @@ export interface SysJobLog extends BaseEntity {
   exceptionInfo?: string;
   /** 状态（0正常 1失败） */
   status?: '0' | '1';
+  /** 开始执行时间（sys_job_log.create_time 快照，详情页算耗时用） */
+  startTime?: string;
+  /** 结束/最后更新时间（用于计算执行耗时） */
+  endTime?: string;
 }

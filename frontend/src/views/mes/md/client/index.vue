@@ -90,7 +90,7 @@ function handleQuery() { queryParams.value.pageNum = 1; getList() }
 function resetQuery() { proxy.resetForm('queryRef'); handleQuery() }
 function handleSelectionChange(s: MdClient[]) { ids.value = s.map(i => i.clientId!); single.value = s.length !== 1; multiple.value = !s.length }
 function handleAdd() { reset(); optType.value = 'add'; open.value = true; title.value = '新增客户' }
-function handleUpdate(row?: MdClient) { reset(); optType.value = 'edit'; const id = row?.clientId || ids.value[0]; getClient(id).then(r => { form.value = r.data; open.value = true; title.value = '修改客户' }) }
+function handleUpdate(row?: MdClient) { reset(); optType.value = 'edit'; const id = row?.clientId || ids.value[0]; getClient(id).then(r => { form.value = r.data!; open.value = true; title.value = '修改客户' }) }
 function submitForm() { proxy.$refs['formRef'].validate((v: boolean) => { if (v) { (form.value.clientId ? updateClient(form.value) : addClient(form.value)).then(() => { proxy.$modal.msgSuccess('操作成功'); open.value = false; getList() }) } }) }
 function handleEnableChange(row: any) {
   const newVal = row.enableFlag

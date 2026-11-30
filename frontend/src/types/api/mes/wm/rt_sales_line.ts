@@ -6,6 +6,8 @@ export interface WmRtSalesLineQueryParams extends PageDomain {
   specification?: string
   unitOfMeasure?: string
   unitName?: string
+  /** 销售退货单ID */
+  rtId?: number
 }
 
 export interface WmRtSalesLine extends BaseEntity {

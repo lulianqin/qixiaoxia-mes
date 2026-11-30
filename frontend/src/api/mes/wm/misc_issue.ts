@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { WmMiscIssueQueryParams, WmMiscIssue, AjaxResult, TableDataInfo } from '@/types'
 
-export function listWmMiscIssue(q: WmMiscIssueQueryParams): Promise<TableDataInfo<WmMiscIssue[]>> {
+export function listWmMiscIssue(q: WmMiscIssueQueryParams): Promise<TableDataInfo<WmMiscIssue>> {
   return request({ url: '/mes/wm/misc_issue/list', method: 'get', params: q })
 }
 

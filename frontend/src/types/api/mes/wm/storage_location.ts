@@ -6,6 +6,8 @@ export interface WmStorageLocationQueryParams extends PageDomain {
   warehouseCode?: string
   warehouseName?: string
   enableFlag?: string
+  /** 仓库ID（按仓库查库位） */
+  warehouseId?: number
 }
 
 export interface WmStorageLocation extends BaseEntity {

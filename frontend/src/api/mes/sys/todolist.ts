@@ -2,7 +2,7 @@ import request from '@/utils/request'
 import type { TodoListQueryParams, SysTodoList, AjaxResult, TableDataInfo, HomeTodoSummary } from '@/types'
 
 // 查询待办列表
-export function listTodoList(query: TodoListQueryParams): Promise<TableDataInfo<SysTodoList[]>> {
+export function listTodoList(query: TodoListQueryParams): Promise<TableDataInfo<SysTodoList>> {
   return request({ url: '/mes/sys/todolist/list', method: 'get', params: query })
 }
 

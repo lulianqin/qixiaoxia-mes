@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { WmMiscRecptLineQueryParams, WmMiscRecptLine, AjaxResult, TableDataInfo } from '@/types'
 
-export function listWmMiscRecptLine(q: WmMiscRecptLineQueryParams): Promise<TableDataInfo<WmMiscRecptLine[]>> {
+export function listWmMiscRecptLine(q: WmMiscRecptLineQueryParams): Promise<TableDataInfo<WmMiscRecptLine>> {
   return request({ url: '/mes/wm/misc_recpt_line/list', method: 'get', params: q })
 }
 

@@ -30,7 +30,7 @@
       <el-col :span="1.5">
         <el-button type="success" plain icon="Plus" size="small" @click="openSelector">添加工序</el-button>
       </el-col>
-      <el-col :span="18"><span class="tip">每道工序可配置开单类型/供应商/交期/数量/单价；默认机台与负责人用于开工条件，保存后同步到该工单的工序任务</span></el-col>
+      <el-col :span="18"><span class="tip">外协/采购＝厂商加工，不占厂内机台（免机台，须选供应商）；厂内工序才需机台。默认机台与负责人用于开工条件，保存后同步到该工单的工序任务</span></el-col>
     </el-row>
 
     <el-table :data="list" size="small" border show-summary :summary-method="summary">
@@ -63,7 +63,8 @@
           <el-tooltip v-if="row.bizType === 'SLITTING'" content="分切工序在单据配置里生成「分切单」" placement="top">
             <el-tag type="success" size="small">分切单</el-tag>
           </el-tooltip>
-          <el-select v-else v-model="row.docType" size="small" :disabled="readonly" style="width:100%">
+          <el-select v-else v-model="row.docType" size="small" :disabled="readonly" style="width:100%"
+            @change="onDocTypeChange(row)">
             <el-option label="加工" value="PROCESS" />
             <el-option label="采购" value="PURCHASE" />
           </el-select>
@@ -71,7 +72,8 @@
       </el-table-column>
       <el-table-column label="供应商" width="180">
         <template #default="{ row }">
-          <el-input v-model="row.vendorName" readonly :placeholder="row.isOutsource === '1' ? '选择供应商' : '厂内工序无需供应商'" size="small">
+          <el-input v-model="row.vendorName" readonly
+            :placeholder="row.isOutsource === '1' ? '请选择供应商（必填）' : '厂内工序无需供应商'" size="small">
             <template #append><el-button icon="Search" size="small" :disabled="readonly || row.isOutsource !== '1'" @click="pickVendor(row)" /></template>
           </el-input>
         </template>
@@ -151,6 +153,8 @@ const props = defineProps<{
   processOptions: any[]
   config: any
   defaultQty?: number
+  /** 工序未配负责人时的兜底：工单负责人（外协工序不带） */
+  ownerLeader?: { id: number; name?: string | null; nick?: string | null } | null
   readonly?: boolean
 }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: any[]): void }>()
@@ -182,14 +186,19 @@ function openSelector() { selectorOpen.value = true }
 
 function addRow(row: any) {
   if (!row || !row.processId) return
+  const outsource = row.isOutsource === '1' ? '1' : '0'
+  // 未指定负责人时默认用工单负责人（外协工序也要内部负责人跟单）
+  const leader = props.ownerLeader
   props.modelValue.push({
     processId: row.processId, processCode: row.processCode, processName: row.processName,
     bizType: row.bizType === 'SLITTING' ? 'SLITTING' : 'NORMAL',
-    isOutsource: row.isOutsource || '0', needWorkstation: row.needWorkstation || '1',
+    isOutsource: outsource,
+    // 外协不占厂内机台 ⇒ 一律免机台；厂内工序按工序主数据的机台要求
+    needWorkstation: outsource === '1' ? '0' : (row.needWorkstation || '1'),
     docType: 'PROCESS', orderNum: props.modelValue.length + 1,
     vendorId: row.vendorId || null, vendorCode: row.vendorCode || null, vendorName: row.vendorName || null,
     defaultWorkstationId: null, defaultWorkstationCode: null, defaultWorkstationName: null,
-    defaultLeaderId: null, defaultLeaderName: null, defaultLeaderNick: null,
+    defaultLeaderId: leader?.id || null, defaultLeaderName: leader?.name || null, defaultLeaderNick: leader?.nick || null,
     planQty: props.defaultQty || 0, unitPrice: 0, expectedDate: props.config?.orderDate || null
   })
   selectorOpen.value = false
@@ -217,19 +226,45 @@ function onVendorSelected(row: any) {
   currentRow.vendorName = row.vendorName
 }
 
-// 外协与免机台互斥：打开外协时恢复"需机台"口径（外协不占厂内机台，但也不是免机台工序）
-function onOutsourceChange(row: any) {
-  if (row.isOutsource === '1') row.needWorkstation = '1'
+// ────────────────── 外协 / 机台要求 / 开单 三者联动 ──────────────────
+// 口径：厂内工序才需机台；外协（含采购外发）＝厂商加工，不占厂内机台 ⇒ 免机台 + 须选供应商。
+// 反向不成立：免机台也可能是厂内无设备工序（如打包入袋），所以"免机台"不再关闭外协。
+
+/** 清掉默认机台（免机台/外协时不允许带机台快照） */
+function clearDefaultWorkstation(row: any) {
+  row.defaultWorkstationId = null
+  row.defaultWorkstationCode = null
+  row.defaultWorkstationName = null
 }
 
-// 切到免机台：清掉外协标记与默认机台，避免任务生成时被误判为外协或带着机台快照
+/** 开单=采购 ⇒ 必然外协；加工不推断执行方式（外协加工也走加工单） */
+function onDocTypeChange(row: any) {
+  if (row.docType === 'PURCHASE') {
+    row.isOutsource = '1'
+    row.needWorkstation = '0'
+    clearDefaultWorkstation(row)
+  }
+}
+
+// 打开外协：改为免机台并清掉默认机台（外协不占厂内机台）
+function onOutsourceChange(row: any) {
+  if (row.isOutsource === '1') {
+    row.needWorkstation = '0'
+    clearDefaultWorkstation(row)
+    return
+  }
+  // 关闭外协：采购单必须外协，回落到加工单
+  if (row.docType === 'PURCHASE') row.docType = 'PROCESS'
+}
+
+// 切到免机台：只清机台，不动外协；切到需机台：说明是厂内机台作业，关外协
 function onNeedWorkstationChange(row: any) {
   if (row.needWorkstation === '0') {
-    row.isOutsource = '0'
-    row.defaultWorkstationId = null
-    row.defaultWorkstationCode = null
-    row.defaultWorkstationName = null
+    clearDefaultWorkstation(row)
+    return
   }
+  row.isOutsource = '0'
+  if (row.docType === 'PURCHASE') row.docType = 'PROCESS'
 }
 
 function onDefaultWorkstationChange(row: any) {

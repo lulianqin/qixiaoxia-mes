@@ -91,7 +91,7 @@ const { queryParams } = toRefs(data)
 
 function getList() {
   loading.value = true
-  listOrderOptions(queryParams.value).then(r => { orderList.value = r.rows; total.value = r.total; loading.value = false })
+  listOrderOptions(queryParams.value).then((r: any) => { orderList.value = r.rows; total.value = r.total; loading.value = false })
 }
 function handleQuery() { queryParams.value.pageNum = 1; getList() }
 function resetQuery() {

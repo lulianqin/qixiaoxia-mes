@@ -66,6 +66,8 @@ export interface TreeSelect {
 
 /** 显隐列信息 */
 export interface TableShowColumns {
+  // 列标识（数组形态下用于匹配列）
+  key?: string | number
   // 显示名称
   label: string
   // 是否显示

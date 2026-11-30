@@ -45,8 +45,8 @@
               </span>
             </el-descriptions-item>
           </el-descriptions>
-          <el-progress v-if="header.postedQuantity > 0"
-            :percentage="Math.round(((header.shippedQuantity || 0) / header.postedQuantity) * 100)"
+          <el-progress v-if="(header.postedQuantity ?? 0) > 0"
+            :percentage="Math.round(((header.shippedQuantity || 0) / (header.postedQuantity || 1)) * 100)"
             :stroke-width="10" class="mt8" />
         </el-card>
       </el-col>

@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 
 // 查询生产工序列表
-export function listProcess(query) {
+export function listProcess(query: any) {
   return request({
     url: '/mes/pro/process/list',
     method: 'get',
@@ -18,7 +18,7 @@ export function listAllProcess() {
 }
 
 // 查询生产工序详细
-export function getProcess(processId) {
+export function getProcess(processId: any) {
   return request({
     url: '/mes/pro/process/' + processId,
     method: 'get'
@@ -26,7 +26,7 @@ export function getProcess(processId) {
 }
 
 // 新增生产工序
-export function addProcess(data) {
+export function addProcess(data: any) {
   return request({
     url: '/mes/pro/process',
     method: 'post',
@@ -35,7 +35,7 @@ export function addProcess(data) {
 }
 
 // 修改生产工序
-export function updateProcess(data) {
+export function updateProcess(data: any) {
   return request({
     url: '/mes/pro/process',
     method: 'put',
@@ -44,7 +44,7 @@ export function updateProcess(data) {
 }
 
 // 删除生产工序
-export function delProcess(processId) {
+export function delProcess(processId: any) {
   return request({
     url: '/mes/pro/process/' + processId,
     method: 'delete'

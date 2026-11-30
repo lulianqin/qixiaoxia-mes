@@ -168,7 +168,7 @@
 import type { SysConfig, ConfigQueryParams } from '@/types/api/system/config'
 import { listConfig, getConfig, delConfig, addConfig, updateConfig, refreshCache } from "@/api/system/config"
 
-const { proxy } = getCurrentInstance()
+const { proxy } = getCurrentInstance() as any
 const { sys_yes_no } = useDict("sys_yes_no")
 
 const configList = ref<SysConfig[]>([])
@@ -261,7 +261,7 @@ function handleUpdate(row: SysConfig) {
   reset()
   const configId = row.configId || ids.value[0]
   getConfig(configId).then(response => {
-    form.value = response.data
+    form.value = response.data!
     open.value = true
     title.value = "修改参数"
   })

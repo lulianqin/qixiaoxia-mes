@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 
 // 查询采购订单头列表
-export function listOrder(query) {
+export function listOrder(query: any) {
   return request({
     url: '/mes/pur/order/list',
     method: 'get',
@@ -10,7 +10,7 @@ export function listOrder(query) {
 }
 
 // 查询采购订单下拉选项（任意登录用户可访问，供入库/退货等页面选择）
-export function listOrderOptions(query) {
+export function listOrderOptions(query: any) {
   return request({
     url: '/mes/pur/order/options',
     method: 'get',
@@ -19,7 +19,7 @@ export function listOrderOptions(query) {
 }
 
 // 查询采购订单头详细
-export function getOrder(orderId) {
+export function getOrder(orderId: any) {
   return request({
     url: '/mes/pur/order/' + orderId,
     method: 'get'
@@ -27,7 +27,7 @@ export function getOrder(orderId) {
 }
 
 // 查询采购订单详情（头+行，详情页/导出用）
-export function getOrderDetail(orderId) {
+export function getOrderDetail(orderId: any) {
   return request({
     url: '/mes/pur/order/detail/' + orderId,
     method: 'get'
@@ -35,7 +35,7 @@ export function getOrderDetail(orderId) {
 }
 
 // 新增采购订单头
-export function addOrder(data) {
+export function addOrder(data: any) {
   return request({
     url: '/mes/pur/order',
     method: 'post',
@@ -44,7 +44,7 @@ export function addOrder(data) {
 }
 
 // 修改采购订单头
-export function updateOrder(data) {
+export function updateOrder(data: any) {
   return request({
     url: '/mes/pur/order',
     method: 'put',
@@ -53,7 +53,7 @@ export function updateOrder(data) {
 }
 
 // 删除采购订单头
-export function delOrder(orderId) {
+export function delOrder(orderId: any) {
   return request({
     url: '/mes/pur/order/' + orderId,
     method: 'delete'
@@ -61,7 +61,7 @@ export function delOrder(orderId) {
 }
 
 // 审批采购订单（DRAFT -> APPROVED）
-export function approveOrder(orderId) {
+export function approveOrder(orderId: any) {
   return request({
     url: '/mes/pur/order/' + orderId + '/approve',
     method: 'post'
@@ -69,7 +69,7 @@ export function approveOrder(orderId) {
 }
 
 // 驳回采购订单（APPROVED/ORDERED -> DRAFT，修改后重新审批）
-export function rejectOrder(orderId, rejectReason) {
+export function rejectOrder(orderId: any, rejectReason: any) {
   return request({
     url: '/mes/pur/order/' + orderId + '/reject',
     method: 'post',
@@ -78,7 +78,7 @@ export function rejectOrder(orderId, rejectReason) {
 }
 
 // 下达采购订单（APPROVED -> ORDERED）
-export function orderOrder(orderId) {
+export function orderOrder(orderId: any) {
   return request({
     url: '/mes/pur/order/' + orderId + '/order',
     method: 'post'
@@ -86,7 +86,7 @@ export function orderOrder(orderId) {
 }
 
 // 关闭采购订单（RECEIVED -> CLOSED 正常，RECEIVING -> CLOSED 强制关闭）
-export function closeOrder(orderId, closeReason) {
+export function closeOrder(orderId: any, closeReason: any) {
   return request({
     url: '/mes/pur/order/' + orderId + '/close',
     method: 'post',
@@ -95,7 +95,7 @@ export function closeOrder(orderId, closeReason) {
 }
 
 // 取消采购订单（DRAFT/APPROVED/ORDERED -> CANCEL）
-export function cancelOrder(orderId, cancelReason) {
+export function cancelOrder(orderId: any, cancelReason: any) {
   return request({
     url: '/mes/pur/order/' + orderId + '/cancel',
     method: 'post',
@@ -109,7 +109,7 @@ export function changePurOrderStatus(data: { orderId: number; targetStatus: stri
 }
 
 // 取消采购订单行（ORDERED/RECEIVING -> CANCEL）
-export function cancelLine(lineId, cancelReason) {
+export function cancelLine(lineId: any, cancelReason: any) {
   return request({
     url: '/mes/pur/order/line/' + lineId + '/cancel',
     method: 'post',
@@ -118,7 +118,7 @@ export function cancelLine(lineId, cancelReason) {
 }
 
 // 终止收货采购订单行（RECEIVING -> CLOSED）
-export function terminateLine(lineId, closeReason) {
+export function terminateLine(lineId: any, closeReason: any) {
   return request({
     url: '/mes/pur/order/line/' + lineId + '/terminate',
     method: 'post',

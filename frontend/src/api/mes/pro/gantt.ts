@@ -1,9 +1,12 @@
 import request from '@/utils/request'
 import type { GanttData, WorkstationLane } from '@/types/api/mes/pro/gantt'
 
+/** 泛型化的请求器：utils/request 导出的是 axios 实例（无类型参数），这里补一层类型声明便于标注返回结构 */
+const typedRequest = request as unknown as <T = any>(config: Record<string, any>) => Promise<T>
+
 /** 获取单工单甘特图数据 */
 export function getWorkOrderGantt(workorderId: number) {
-  return request<{ code: number; data: GanttData; msg: string }>({
+  return typedRequest<{ code: number; data: GanttData; msg: string }>({
     url: '/mes/pro/gantt/workorder/' + workorderId,
     method: 'get'
   })
@@ -11,7 +14,7 @@ export function getWorkOrderGantt(workorderId: number) {
 
 /** 获取工作站维度甘特图数据 */
 export function getWorkstationGantt(workstationId: number, startDate?: string, endDate?: string) {
-  return request<{ code: number; data: GanttData; msg: string }>({
+  return typedRequest<{ code: number; data: GanttData; msg: string }>({
     url: '/mes/pro/gantt/workstation/' + workstationId,
     method: 'get',
     params: { startDate, endDate }
@@ -20,7 +23,7 @@ export function getWorkstationGantt(workstationId: number, startDate?: string, e
 
 /** 机台泳道视图：每个启用工作站一行 + 行内任务条；含「待指派」「外协」虚拟行 */
 export function getWorkstationView(startDate?: string, endDate?: string) {
-  return request<{ code: number; data: { rows: WorkstationLane[] }; msg: string }>({
+  return typedRequest<{ code: number; data: { rows: WorkstationLane[] }; msg: string }>({
     url: '/mes/pro/gantt/workstationView',
     method: 'get',
     params: { startDate, endDate }
@@ -35,7 +38,7 @@ export function getAvailableWorkstations(params: {
   endTime?: string
   excludeTaskId?: number
 }) {
-  return request<{ code: number; data: any[]; msg: string }>({
+  return typedRequest<{ code: number; data: any[]; msg: string }>({
     url: '/mes/pro/gantt/availableWorkstations',
     method: 'get',
     params

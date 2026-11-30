@@ -91,7 +91,7 @@
       <el-table-column type="selection" align="center" width="55"></el-table-column>
       <el-table-column label="序号" type="index" width="50" align="center">
         <template #default="scope">
-          <span>{{(queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1}}</span>
+          <span>{{(queryParams.pageNum! - 1) * queryParams.pageSize! + scope.$index + 1}}</span>
         </template>
       </el-table-column>
       <el-table-column label="表名称" align="center" prop="tableName" :show-overflow-tooltip="true" />
@@ -152,7 +152,7 @@ import createTable from "./createTable.vue"
 import type { GenTable, GenQueryParams } from '@/types/api/tool/gen'
 
 const route = useRoute()
-const { proxy } = getCurrentInstance()
+const { proxy } = getCurrentInstance() as any
 
 const tableList = ref<GenTable[]>([])
 const loading = ref<boolean>(true)
@@ -188,7 +188,7 @@ const { queryParams, preview } = toRefs(data)
 onActivated(() => {
   const time = route.query.t
   if (time != null && time != uniqueId.value) {
-    uniqueId.value = time
+    uniqueId.value = String(time)
     queryParams.value.pageNum = Number(route.query.pageNum)
     dateRange.value = []
     proxy.resetForm("queryForm")
@@ -273,8 +273,8 @@ function copyTextSuccess() {
 
 // 多选框选中数据
 function handleSelectionChange(selection: GenTable[]) {
-  ids.value = selection.map(item => item.tableId)
-  tableNames.value = selection.map(item => item.tableName)
+  ids.value = selection.map(item => item.tableId).filter((id): id is number => id != null)
+  tableNames.value = selection.map(item => item.tableName).filter((name): name is string => name != null)
   single.value = selection.length != 1
   multiple.value = !selection.length
 }

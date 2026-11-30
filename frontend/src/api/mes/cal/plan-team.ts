@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 
 // 查询计划班组关联列表
-export function listTeam(query) {
+export function listTeam(query: any) {
   return request({
     url: '/mes/cal/plan-team/list',
     method: 'get',
@@ -10,7 +10,7 @@ export function listTeam(query) {
 }
 
 // 查询计划班组关联详细
-export function getTeam(recordId) {
+export function getTeam(recordId: any) {
   return request({
     url: '/mes/cal/plan-team/' + recordId,
     method: 'get'
@@ -18,7 +18,7 @@ export function getTeam(recordId) {
 }
 
 // 新增计划班组关联
-export function addTeam(data) {
+export function addTeam(data: any) {
   return request({
     url: '/mes/cal/plan-team',
     method: 'post',
@@ -27,7 +27,7 @@ export function addTeam(data) {
 }
 
 // 修改计划班组关联
-export function updateTeam(data) {
+export function updateTeam(data: any) {
   return request({
     url: '/mes/cal/plan-team',
     method: 'put',
@@ -36,7 +36,7 @@ export function updateTeam(data) {
 }
 
 // 删除计划班组关联
-export function delTeam(recordId) {
+export function delTeam(recordId: any) {
   return request({
     url: '/mes/cal/plan-team/' + recordId,
     method: 'delete'

@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 
 // 查询工装夹具类型列表
-export function listType(query) {
+export function listType(query: any) {
   return request({
     url: '/mes/tm/tooltype/list',
     method: 'get',
@@ -18,7 +18,7 @@ export function listAllType() {
 }
 
 // 查询工装夹具类型详细
-export function getType(toolTypeId) {
+export function getType(toolTypeId: any) {
   return request({
     url: '/mes/tm/tooltype/' + toolTypeId,
     method: 'get'
@@ -26,7 +26,7 @@ export function getType(toolTypeId) {
 }
 
 // 新增工装夹具类型
-export function addType(data) {
+export function addType(data: any) {
   return request({
     url: '/mes/tm/tooltype',
     method: 'post',
@@ -35,7 +35,7 @@ export function addType(data) {
 }
 
 // 修改工装夹具类型
-export function updateType(data) {
+export function updateType(data: any) {
   return request({
     url: '/mes/tm/tooltype',
     method: 'put',
@@ -44,7 +44,7 @@ export function updateType(data) {
 }
 
 // 删除工装夹具类型
-export function delType(toolTypeId) {
+export function delType(toolTypeId: any) {
   return request({
     url: '/mes/tm/tooltype/' + toolTypeId,
     method: 'delete'

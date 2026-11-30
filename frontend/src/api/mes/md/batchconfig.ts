@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { BatchConfigQueryParams, MdItemBatchConfig, AjaxResult, TableDataInfo } from '@/types'
 
-export function listBatchConfig(query: BatchConfigQueryParams): Promise<TableDataInfo<MdItemBatchConfig[]>> {
+export function listBatchConfig(query: BatchConfigQueryParams): Promise<TableDataInfo<MdItemBatchConfig>> {
   return request({ url: '/mes/md/batchconfig/list', method: 'get', params: query })
 }
 

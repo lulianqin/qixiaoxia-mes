@@ -39,8 +39,8 @@ import useAppStore from '@/store/modules/app'
 import useSettingsStore from '@/store/modules/settings'
 import usePermissionStore from '@/store/modules/permission'
 
-// 顶部栏初始数
-const visibleNumber = ref<number | null>(null)
+// 顶部栏初始数（首次渲染用默认值，挂载后按宽度重算）
+const visibleNumber = ref<number>(5)
 // 当前激活菜单的 index
 const currentIndex = ref<string | null>(null)
 // 隐藏侧边栏路由
@@ -125,7 +125,8 @@ function handleSelect(key: string, keyPath: string[]): void {
     window.open(key, "_blank")
   } else if (!route || !route.children) {
     // 没有子路由路径内部打开
-    const routeMenu = childrenMenus.value.find((item: any) => item.path === key)
+    // 后端动态菜单会带 query(JSON 字符串)，RouteRecordRaw 类型里没有，这里按业务结构取
+    const routeMenu = childrenMenus.value.find((item: any) => item.path === key) as any
     if (routeMenu && routeMenu.query) {
       const query = JSON.parse(routeMenu.query)
       router.push({ path: key, query: query })

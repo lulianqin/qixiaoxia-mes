@@ -102,7 +102,7 @@ function handleQuery() { queryParams.value.pageNum = 1; getList() }
 function resetQuery() { proxy.resetForm('queryRef'); handleQuery() }
 function handleSelectionChange(s: SysAttachment[]) { ids.value = s.map(i => i.attachmentId!); single.value = s.length !== 1; multiple.value = !s.length }
 function handleAdd() { reset(); open.value = true; title.value = '添加附件' }
-function handleUpdate(row?: SysAttachment) { reset(); const id = row?.attachmentId || ids.value[0]; getAttachment(id).then(r => { form.value = r.data; open.value = true; title.value = '修改附件' }) }
+function handleUpdate(row?: SysAttachment) { reset(); const id = row?.attachmentId || ids.value[0]; getAttachment(id).then(r => { form.value = r.data!; open.value = true; title.value = '修改附件' }) }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {
     if (v) {

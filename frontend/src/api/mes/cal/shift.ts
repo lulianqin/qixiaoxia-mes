@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 
 // 查询计划班次列表
-export function listShift(query) {
+export function listShift(query: any) {
   return request({
     url: '/mes/cal/shift/list',
     method: 'get',
@@ -10,7 +10,7 @@ export function listShift(query) {
 }
 
 // 查询计划班次详细
-export function getShift(shiftId) {
+export function getShift(shiftId: any) {
   return request({
     url: '/mes/cal/shift/' + shiftId,
     method: 'get'
@@ -18,7 +18,7 @@ export function getShift(shiftId) {
 }
 
 // 新增计划班次
-export function addShift(data) {
+export function addShift(data: any) {
   return request({
     url: '/mes/cal/shift',
     method: 'post',
@@ -27,7 +27,7 @@ export function addShift(data) {
 }
 
 // 修改计划班次
-export function updateShift(data) {
+export function updateShift(data: any) {
   return request({
     url: '/mes/cal/shift',
     method: 'put',
@@ -36,7 +36,7 @@ export function updateShift(data) {
 }
 
 // 删除计划班次
-export function delShift(shiftId) {
+export function delShift(shiftId: any) {
   return request({
     url: '/mes/cal/shift/' + shiftId,
     method: 'delete'

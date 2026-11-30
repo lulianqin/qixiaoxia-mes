@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 
 // 查询工序参数模版列表
-export function listParamTemplate(query) {
+export function listParamTemplate(query: any) {
   return request({
     url: '/mes/pro/paramtemplate/list',
     method: 'get',
@@ -10,7 +10,7 @@ export function listParamTemplate(query) {
 }
 
 // 根据工序ID查询参数模版
-export function listParamTemplateByProcessId(processId) {
+export function listParamTemplateByProcessId(processId: any) {
   return request({
     url: '/mes/pro/paramtemplate/listByProcessId/' + processId,
     method: 'get'
@@ -18,7 +18,7 @@ export function listParamTemplateByProcessId(processId) {
 }
 
 // 查询工序参数模版详细
-export function getParamTemplate(templateId) {
+export function getParamTemplate(templateId: any) {
   return request({
     url: '/mes/pro/paramtemplate/' + templateId,
     method: 'get'
@@ -26,7 +26,7 @@ export function getParamTemplate(templateId) {
 }
 
 // 新增工序参数模版
-export function addParamTemplate(data) {
+export function addParamTemplate(data: any) {
   return request({
     url: '/mes/pro/paramtemplate',
     method: 'post',
@@ -35,7 +35,7 @@ export function addParamTemplate(data) {
 }
 
 // 修改工序参数模版
-export function updateParamTemplate(data) {
+export function updateParamTemplate(data: any) {
   return request({
     url: '/mes/pro/paramtemplate',
     method: 'put',
@@ -44,7 +44,7 @@ export function updateParamTemplate(data) {
 }
 
 // 删除工序参数模版
-export function delParamTemplate(templateId) {
+export function delParamTemplate(templateId: any) {
   return request({
     url: '/mes/pro/paramtemplate/' + templateId,
     method: 'delete'

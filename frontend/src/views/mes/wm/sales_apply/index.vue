@@ -57,7 +57,7 @@
       <el-descriptions :column="2" border size="small">
         <el-descriptions-item label="申请单号">{{ detail.applyCode }}</el-descriptions-item>
         <el-descriptions-item label="状态">
-          <el-tag size="small" :type="statusTagType(detail.status)">{{ statusLabel[detail.status] || detail.status || '-' }}</el-tag>
+          <el-tag size="small" :type="statusTagType(detail.status)">{{ statusLabel[detail.status || ''] || detail.status || '-' }}</el-tag>
         </el-descriptions-item>
         <el-descriptions-item label="采购单号">{{ detail.externalOrderNo || '-' }}</el-descriptions-item>
         <el-descriptions-item label="销售订单号">{{ detail.salesOrderCode || '-' }}</el-descriptions-item>

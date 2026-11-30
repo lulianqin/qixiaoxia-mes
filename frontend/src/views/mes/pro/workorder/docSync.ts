@@ -129,7 +129,8 @@ function buildPurLine(row: any, ctx: SyncContext): any {
     specification: '',
     unitOfMeasure: ctx.unitOfMeasure || '',
     unitName: ctx.unitName || '',
-    quantity: row.planQty,
+    // 明细数量不沿用工序/工单数量：采购量按实际下单填，默认 0 由开单人确认
+    quantity: 0,
     unitPrice: row.unitPrice,
     expectedDate: row.expectedDate,
     processId: row.processId,
@@ -146,7 +147,8 @@ function buildProcLine(row: any, ctx: SyncContext): any {
     processCode: row.processCode,
     processName: row.processName,
     productName: ctx.productName || '',
-    planQty: row.planQty,
+    // 明细数量不沿用工序/工单数量：外协量按实际外发填，默认 0 由开单人确认
+    planQty: 0,
     unitPrice: row.unitPrice,
     expectedDate: row.expectedDate,
     vendorId: row.vendorId,
@@ -260,17 +262,21 @@ export function buildDocSyncPlan(args: {
       })
       return
     }
-    if (!row.vendorId) {
-      manual.push({ processName: row.processName || '', reason: '未选择供应商，未生成单据' })
-      return
-    }
-    // 自动开单只服务外协工序；厂内工序需要单据时请在「单据配置」手工新增（含厂内加工单）
+    // 自动开单只服务外协工序（分切单同样是外协单，只是 sourceType=SLITTING）：
+    // 厂内工序/厂内分切需单据时，请在「单据配置」手工新增
     if (String(row.isOutsource) !== '1') {
       manual.push({
         processName: row.processName || '',
         reason: isSlittingRow(row)
-          ? '厂内分切不生成分切外协单，如需厂内加工单请在单据配置手工新增'
+          ? '厂内分切不生成分切单（分切单＝分切商外协单），如需厂内加工单请在单据配置手工新增'
           : '厂内工序不自动生成单据，如需厂内加工单请在单据配置手工新增'
+      })
+      return
+    }
+    if (!row.vendorId) {
+      manual.push({
+        processName: row.processName || '',
+        reason: isSlittingRow(row) ? '分切工序未选择分切商，未生成分切单' : '未选择供应商，未生成单据'
       })
       return
     }
@@ -372,7 +378,8 @@ export function buildDocSyncPlan(args: {
   }
   const warnings = [
     '非草稿单据不会被修改或删除',
-    '已有明细的数量、单价、交期不会被覆盖'
+    '已有明细的数量、单价、交期不会被覆盖',
+    '新补明细的数量默认为 0，需按实际采购/外发数量填写'
   ]
   return {
     additions: addGroups,

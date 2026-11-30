@@ -26,8 +26,8 @@ const props = defineProps({
   showFileName: Boolean
 })
 const emit = defineEmits(['confirm'])
-const formData = ref({
-  fileName: undefined,
+const formData = ref<{ fileName: string; type: string }>({
+  fileName: '',
   type: 'file'
 })
 const codeTypeForm = ref()

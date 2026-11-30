@@ -58,7 +58,7 @@ export interface WmProductRecptQueryParams {
   status?: string
 }
 
-export function listWmProductRecpt(q: WmProductRecptQueryParams): Promise<TableDataInfo<WmProductRecpt[]>> {
+export function listWmProductRecpt(q: WmProductRecptQueryParams): Promise<TableDataInfo<WmProductRecpt>> {
   return request({ url: '/mes/wm/product_recpt/list', method: 'get', params: q })
 }
 

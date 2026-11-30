@@ -165,9 +165,13 @@ public class ScheduleServiceImpl implements IScheduleService
                 newTask.setLeaderId(rp.getDefaultLeaderId());
                 newTask.setLeaderName(rp.getDefaultLeaderName());
                 newTask.setLeaderNick(rp.getDefaultLeaderNick());
+                // 外协工序(is_outsource=1)：不分配厂内工作站，标外协厂商。任务仍建（外协收货靠 workorderId+processId 反查任务推进状态）
+                // 外协优先于免机台：外协本来就不占厂内机台，若同时标了免机台仍须落 VENDOR 占位，
+                // 否则外协收货/待报工（按 workstation_code='VENDOR' 判定）会认不出这是外协任务。
+                boolean isOutsource = "1".equals(rp.getIsOutsource());
                 // 免机台工序（入库/出库/备料等）：不占厂内机台也不算外协，用独立 NO_WS 占位，仍要求负责人。
                 // 不进 candidateMap → 第6步不会 pickIdle 换到真实机台，也不进待指派列表。
-                if (isNoWorkstation(rp.getNeedWorkstation())) {
+                if (isNoWorkstation(rp.getNeedWorkstation()) && !isOutsource) {
                     newTask.setWorkstationId(WS_VIRTUAL_ID);
                     newTask.setWorkstationCode(WS_CODE_NO_WORKSTATION);
                     newTask.setWorkstationName(WS_NAME_NO_WORKSTATION);
@@ -183,8 +187,7 @@ public class ScheduleServiceImpl implements IScheduleService
                     taskMap.computeIfAbsent(rp.getProcessId(), k -> new ArrayList<>()).add(newTask);
                     continue;
                 }
-                // 外协工序(is_outsource=1)：不分配厂内工作站，标外协厂商。任务仍建（外协收货靠 workorderId+processId 反查任务推进状态）
-                boolean isOutsource = "1".equals(rp.getIsOutsource());
+                // 外协工序：不分配厂内工作站，标外协厂商（见上）
                 if (isOutsource) {
                     newTask.setWorkstationId(WS_VIRTUAL_ID);
                     newTask.setWorkstationCode(WS_CODE_VENDOR);

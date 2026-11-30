@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { WmRollDetailQueryParams, WmRollDetail, AjaxResult, TableDataInfo } from '@/types'
 
-export function listWmRollDetail(q: WmRollDetailQueryParams): Promise<TableDataInfo<WmRollDetail[]>> {
+export function listWmRollDetail(q: WmRollDetailQueryParams): Promise<TableDataInfo<WmRollDetail>> {
   return request({ url: '/mes/wm/roll_detail/list', method: 'get', params: q })
 }
 

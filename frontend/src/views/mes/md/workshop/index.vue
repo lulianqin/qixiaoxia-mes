@@ -274,7 +274,7 @@ function handleUpdate(row?: MdWorkshop) {
   optType.value = 'edit'
   const workshopId = row?.workshopId || ids.value[0]
   getWorkshop(workshopId).then(response => {
-    form.value = response.data
+    form.value = response.data!
     open.value = true
     title.value = '修改车间'
   })

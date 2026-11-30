@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { WmProductSalesDetailQueryParams, WmProductSalesDetail, AjaxResult, TableDataInfo } from '@/types'
 
-export function listWmProductSalesDetail(q: WmProductSalesDetailQueryParams): Promise<TableDataInfo<WmProductSalesDetail[]>> {
+export function listWmProductSalesDetail(q: WmProductSalesDetailQueryParams): Promise<TableDataInfo<WmProductSalesDetail>> {
   return request({ url: '/mes/wm/product_sales_detail/list', method: 'get', params: q })
 }
 

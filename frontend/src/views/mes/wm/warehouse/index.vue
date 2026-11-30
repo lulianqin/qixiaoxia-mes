@@ -253,7 +253,7 @@ function handleUpdate(row?: WmWarehouse) {
   reset()
   optType.value = 'edit'
   const id = row?.warehouseId || ids.value[0]
-  getWmWarehouse(id).then(r => { form.value = r.data; open.value = true; title.value = '修改仓库' })
+  getWmWarehouse(id).then(r => { form.value = r.data!; open.value = true; title.value = '修改仓库' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

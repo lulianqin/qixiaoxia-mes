@@ -25,29 +25,50 @@
   </el-col>
 </template>
 <script setup lang="ts" name="DraggableItem">
+import type { PropType } from 'vue'
 import draggable from "vuedraggable/dist/vuedraggable.common"
 import render from '@/utils/generator/render'
 
+/** 表单设计器元素（配置项随控件类型变化，统一用索引签名兜底） */
+interface FormElement {
+  span?: number
+  label?: string
+  labelWidth?: number | string | null
+  required?: boolean
+  /** colFormItem-表单项 / rowFormItem-栅格容器 */
+  layout?: string
+  tag?: string
+  defaultValue?: any
+  gutter?: number
+  class?: string
+  componentName?: string
+  children?: FormElement[]
+  formId?: string | number
+  renderKey?: string | number
+  [key: string]: any
+}
+
 const props = defineProps({
-  element: Object,
+  // 递归组件：父级始终传 element，声明为必填，避免模板里到处判空
+  element: { type: Object as PropType<FormElement>, required: true },
   index: Number,
-  drawingList: Array,
+  drawingList: { type: Array as PropType<FormElement[]> },
   activeId: {
-    type: [String, Number]
+    type: [String, Number] as PropType<string | number>
   },
-  formConf: Object
+  formConf: { type: Object as PropType<Record<string, any>> }
 })
 const className = ref('')
 const draggableItemRef = ref(null)
 const emits = defineEmits(['activeItem', 'copyItem', 'deleteItem'])
 
-function activeItem(item: Element): void {
+function activeItem(item: FormElement): void {
   emits('activeItem', item)
 }
-function copyItem(item: Element, parent?: Element[]): void {
+function copyItem(item: FormElement, parent?: FormElement[]): void {
   emits('copyItem', item, parent ?? props.drawingList)
 }
-function deleteItem(item: number | Element, parent?: Element[]): void {
+function deleteItem(item: number | FormElement | undefined, parent?: FormElement[]): void {
   emits('deleteItem', item, parent ?? props.drawingList)
 }
 
@@ -59,9 +80,9 @@ function getComponentData(): Record<string, any> {
   }
 }
 
-watch(() => props.activeId, (val: string) => {
+watch(() => props.activeId, (val: string | number | undefined) => {
   className.value = (props.element.layout === 'rowFormItem' ? 'drawing-row-item' : 'drawing-item') + (val === props.element.formId ? ' active-from-item' : '')
-  if (props.formConf.unFocusedComponentBorder) {
+  if (props.formConf?.unFocusedComponentBorder) {
     className.value += ' unfocus-bordered'
   }
 }, { immediate: true })

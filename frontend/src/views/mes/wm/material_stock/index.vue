@@ -65,8 +65,18 @@
           <el-tag size="small">{{ scope.row.itemTypeName || '-' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="物料编码" align="center" prop="itemCode" width="130" :show-overflow-tooltip="true" />
-      <el-table-column label="物料名称" align="center" prop="itemName" :show-overflow-tooltip="true" min-width="150" />
+      <el-table-column label="物料编码" align="center" prop="itemCode" width="130" :show-overflow-tooltip="true">
+        <template #default="scope">
+          <el-button link type="primary" size="small" @click="openStockEdit(scope.row)">{{ scope.row.itemCode }}</el-button>
+        </template>
+      </el-table-column>
+      <el-table-column label="物料名称" align="center" prop="itemName" :show-overflow-tooltip="true" min-width="150">
+        <template #default="scope">
+          <el-button link type="primary" size="small" class="item-name-link" @click="openStockEdit(scope.row)">
+            {{ scope.row.itemName }}
+          </el-button>
+        </template>
+      </el-table-column>
       <el-table-column label="规格型号" align="center" prop="specification" :show-overflow-tooltip="true" width="120" />
       <el-table-column label="装箱规格" align="center" prop="packageSpec" width="110">
         <template #default="scope">{{ scope.row.packageSpec || '-' }}</template>
@@ -169,6 +179,13 @@
         <span v-if="instRow?.unit2Name">件数：<b>{{ instRows.length }}</b> {{ instRow.unit2Name }}</span>
         <span v-if="hasInstDiff" class="inst-diff">账实差异 {{ instDiffQty }}，请核查</span>
       </div>
+      <div class="inst-toolbar">
+        <el-button type="primary" plain size="small" icon="Edit" :disabled="!instRow?.materialStockId"
+                   :loading="instSaving" @click="openInstEditor" v-hasPermi="['mes:wm:material_stock:edit']">
+          管理实物件
+        </el-button>
+        <span class="inst-tip">可加件 / 改剩余数量 / 删件，库存量按各件剩余合计回写并记调整流水</span>
+      </div>
       <el-table v-loading="instLoading" :data="instRows" border size="small" max-height="420">
         <el-table-column label="实例编号" prop="instanceCode" min-width="150" :show-overflow-tooltip="true" />
         <el-table-column label="供应商编号" prop="vendorInstanceNo" width="120" :show-overflow-tooltip="true">
@@ -193,8 +210,11 @@
           <template #default="scope">{{ scope.row.lastWorkorderCode || '-' }}</template>
         </el-table-column>
       </el-table>
-      <el-empty v-if="!instLoading && instRows.length === 0" description="该库存未按实物实例管理，或实例已全部用完" :image-size="60" />
+      <el-empty v-if="!instLoading && instRows.length === 0" description="该库存未按实物实例管理，或实物件已全部用完" :image-size="60" />
     </el-dialog>
+
+    <InstanceEditorDialog v-model="instEditVisible" mode="edit" :item-name="instRow?.itemName || ''"
+                          :unit-name="instRow?.unitName || ''" :rows="instEditRows" @confirm="saveInstances" />
   </div>
 </template>
 
@@ -203,7 +223,7 @@ import { ref, reactive, toRefs, getCurrentInstance, onMounted, computed } from '
 import type { WmMaterialStockQueryParams, WmMaterialStock } from '@/types/api/mes/wm/material_stock'
 import type { WmWarehouse } from '@/types/api/mes/wm/warehouse'
 import type { TreeSelect } from '@/types'
-import { listWmMaterialStock, delWmMaterialStock } from '@/api/mes/wm/material_stock'
+import { listWmMaterialStock, delWmMaterialStock, getWmMaterialStock, updateWmMaterialStock } from '@/api/mes/wm/material_stock'
 import { listInstancesByStock } from '@/api/mes/wm/stock_instance'
 import { listStockReservation } from '@/api/mes/wm/stockReservation'
 import { listAllWmWarehouse } from '@/api/mes/wm/warehouse'
@@ -211,6 +231,7 @@ import { treeselect } from '@/api/mes/md/itemtype'
 import { listAttrDef } from '@/api/mes/md/attr'
 import StockEditDialog from './StockEditDialog.vue'
 import StockImportDialog from './StockImportDialog.vue'
+import InstanceEditorDialog from '../components/InstanceEditorDialog.vue'
 import { useRouter, useRoute } from 'vue-router'
 
 const { proxy } = getCurrentInstance() as any
@@ -284,13 +305,63 @@ function instStatusType(s?: string) { return s ? (INST_STATUS[s]?.type || 'info'
 function openInstanceDetail(row: WmMaterialStock) {
   instRow.value = row
   instVisible.value = true
+  refreshInstanceDetail()
+}
+
+/** 拉取该库存桶下的在库件（下钻弹窗与管理实物件保存后共用） */
+function refreshInstanceDetail() {
+  const stockId = instRow.value?.materialStockId
+  if (!stockId) { instRows.value = []; return Promise.resolve() }
   instLoading.value = true
-  instRows.value = []
-  if (!row.materialStockId) { instLoading.value = false; return }
-  listInstancesByStock(row.materialStockId)
+  return listInstancesByStock(stockId)
     .then((r: any) => { instRows.value = r.data || [] })
     .catch(() => { instRows.value = [] })
     .finally(() => { instLoading.value = false })
+}
+
+// ==================== 实物件快捷管理（下钻弹窗内直接加件/改件/删件） ====================
+const instEditVisible = ref(false)
+const instSaving = ref(false)
+
+/** 交给逐件编辑弹窗的行：数量取剩余量（前端字段名统一为 instanceQuantity） */
+const instEditRows = computed(() => instRows.value.map((r: any) => ({
+  instanceId: r.instanceId,
+  instanceCode: r.instanceCode,
+  instanceQuantity: Number(r.remainingQuantity) || 0,
+  originalQuantity: Number(r.originalQuantity) || 0
+})))
+
+function openInstEditor() {
+  if (!instRow.value?.materialStockId) return
+  instEditVisible.value = true
+}
+
+/** 保存实物件：后端按「各件剩余合计」校正库存桶并记 ADJUST 流水 */
+async function saveInstances(list: any[]) {
+  const stockId = instRow.value?.materialStockId
+  if (!stockId) return
+  instSaving.value = true
+  try {
+    await updateWmMaterialStock({
+      materialStockId: stockId,
+      instances: list.map((r: any) => ({
+        instanceId: r.instanceId,
+        instanceCode: r.instanceCode || undefined,
+        originalQuantity: Number(r.originalQuantity) || Number(r.instanceQuantity) || 0,
+        remainingQuantity: Number(r.instanceQuantity) || 0
+      }))
+    } as any)
+    proxy.$modal.msgSuccess('实物件已更新')
+    // 库存账（数量/件数）由后端回写，重新取一次保证台账口径一致
+    const fresh: any = await getWmMaterialStock(stockId)
+    if (fresh?.data) instRow.value = { ...instRow.value, ...fresh.data }
+    await refreshInstanceDetail()
+    getList()
+  } catch {
+    // 错误提示由 request 拦截器统一处理
+  } finally {
+    instSaving.value = false
+  }
 }
 
 const data = reactive({
@@ -314,6 +385,11 @@ function handleAdd() { editRow.value = null; editVisible.value = true }
 function handleEdit() {
   if (ids.value.length !== 1) return
   editRow.value = selectedRows.value[0]
+  editVisible.value = true
+}
+/** 点物料编码/名称直接进该行库存的编辑（不必先勾选） */
+function openStockEdit(row: WmMaterialStock) {
+  editRow.value = row
   editVisible.value = true
 }
 function handleDelete() {
@@ -396,5 +472,21 @@ getList()
 .inst-diff {
   color: var(--el-color-danger);
   font-weight: 600;
+}
+.inst-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.inst-tip {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+/* 物料名称用链接按钮展示，保持单行省略不撑高行 */
+.item-name-link {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 </style>

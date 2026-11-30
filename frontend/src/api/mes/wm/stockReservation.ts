@@ -1,5 +1,4 @@
 import request from '@/utils/request'
-import type { AxiosPromise } from 'axios'
 
 export interface StockReservation {
   reservationId?: number
@@ -30,7 +29,7 @@ export interface StockReservation {
 }
 
 /** 查询库存预占明细（锁定下钻） */
-export function listStockReservation(query?: Record<string, any>): AxiosPromise<any> {
+export function listStockReservation(query?: Record<string, any>): Promise<any> {
   return request({
     url: '/mes/wm/stock-reservation/list',
     method: 'get',

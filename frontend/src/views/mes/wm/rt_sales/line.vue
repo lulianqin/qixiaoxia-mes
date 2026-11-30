@@ -138,7 +138,7 @@ function handleSelectionChange(s: any[]) { ids.value = s.map(i => i.lineId); sin
 function handleAdd() { reset(); open.value = true; title.value = '新增行' }
 function handleUpdate(row: WmRtSalesLine) {
   reset()
-  getWmRtSalesLine(row.lineId).then(r => { form.value = r.data; open.value = true; title.value = '修改行' })
+  getWmRtSalesLine(row.lineId).then(r => { form.value = r.data!; open.value = true; title.value = '修改行' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

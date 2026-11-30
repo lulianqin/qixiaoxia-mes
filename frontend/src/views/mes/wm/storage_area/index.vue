@@ -185,7 +185,7 @@ function handleUpdate(row?: WmStorageArea) {
   reset()
   optType.value = 'edit'
   const _id = row?.areaId || ids.value[0]
-  getWmStorageArea(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改库位' })
+  getWmStorageArea(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改库位' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

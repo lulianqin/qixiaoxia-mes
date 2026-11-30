@@ -126,7 +126,7 @@ function emptySlittingDoc(vendor?: any) {
     docTitle: '分切单', sourceType: 'SLITTING', supplierType: 'OUTSIDE',
     vendorId: vendor?.vendorId ?? null, vendorCode: vendor?.vendorCode || '', vendorName: vendor?.vendorName || '',
     orderDate: today(), purchaser: '', deliveryAddress: '', remark: '',
-    lines: [], issueLines: []
+    lines: [] as any[], issueLines: [] as any[]
   }
 }
 

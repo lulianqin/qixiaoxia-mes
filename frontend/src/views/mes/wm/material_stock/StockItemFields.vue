@@ -9,6 +9,7 @@
                        :label="`${it.itemCode} ${it.itemName}`" :value="it.itemId" />
           </el-select>
         </el-form-item>
+        <div class="item-tip">选中已有物料后：改「主单位 / 辅助单位 / 装箱规格」会同步更新该物料档案；改「名称 / 分类 / 规格型号 / 产品尺寸 / 扩展属性」则按新物料建档，原物料不动</div>
       </el-col>
     </el-row>
     <el-row :gutter="12">
@@ -50,29 +51,6 @@
     </el-row>
     <el-row :gutter="12">
       <el-col :span="8">
-        <el-form-item label="主单位数量" prop="quantityOnhand">
-          <el-input-number v-model="form.quantityOnhand" :min="0" :precision="4" controls-position="right"
-                           :disabled="quantityLocked" style="width:100%">
-            <template #suffix><span class="unit-suffix">{{ form.unitName }}</span></template>
-          </el-input-number>
-        </el-form-item>
-      </el-col>
-      <el-col v-if="form.unit2" :span="8">
-        <el-form-item label="辅助单位数量">
-          <el-input-number v-model="form.quantityOnhand2" :min="0" :precision="4" controls-position="right"
-                           :disabled="quantityLocked" style="width:100%">
-            <template #suffix><span class="unit-suffix">{{ form.unit2Name || form.unit2 }}</span></template>
-          </el-input-number>
-        </el-form-item>
-      </el-col>
-    </el-row>
-    <el-row v-if="quantityLocked" :gutter="12">
-      <el-col :span="24">
-        <div class="qty-lock-tip">数量由实物件合计决定，请点下方「实物件 / 逐件录入」维护各件</div>
-      </el-col>
-    </el-row>
-    <el-row :gutter="12">
-      <el-col :span="8">
         <el-form-item label="规格型号">
           <el-input v-model="form.specification" placeholder="可空" :disabled="isEdit" />
         </el-form-item>
@@ -89,16 +67,17 @@
       </el-col>
     </el-row>
 
-    <template v-if="attrSchema.length">
+    <!-- 只渲染产品属性；该分类没配产品属性时整块不展示 -->
+    <template v-if="productAttrSchema.length">
       <el-divider content-position="left">扩展属性</el-divider>
       <ExtAttrForm :key="`${form.itemId ?? 'new'}-${form.itemTypeId ?? 0}`" ref="extAttrRef"
-                   v-model="form.extAttrs" :schema="attrSchema" :readonly="isEdit" :columns="2" />
+                   v-model="form.extAttrs" :schema="productAttrSchema" :readonly="isEdit" :columns="2" scope="PRODUCT" />
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { listItem } from '@/api/mes/md/item'
 import { treeselect } from '@/api/mes/md/itemtype'
 import { getEffAttrSchema } from '@/api/mes/md/attr'
@@ -109,8 +88,6 @@ import ExtAttrForm from '@/components/ExtAttrForm/index.vue'
 const props = defineProps<{
   form: any
   isEdit: boolean
-  /** 逐实物管理时数量由各件合计决定，数量输入锁死 */
-  quantityLocked?: boolean
 }>()
 
 const itemLoading = ref(false)
@@ -119,6 +96,10 @@ const itemTypeTree = ref<any[]>([])
 const unitOptions = ref<any[]>([])
 const attrSchema = ref<any[]>([])
 const extAttrRef = ref()
+
+/** 库存只管产品属性：生产属性/单据属性既不用展示，也不用参与必填校验 */
+const productAttrSchema = computed(() =>
+  (attrSchema.value || []).filter((a: any) => (a.attrScope || 'PRODUCT') === 'PRODUCT'))
 
 watch(() => props.form.itemTypeId, (id: number | null) => loadAttrSchema(id), { immediate: true })
 watch(() => props.form.itemId, (id: number | null) => {
@@ -202,14 +183,11 @@ defineExpose({ validate })
 </script>
 
 <style scoped>
-.unit-suffix {
-  color: #909399;
+/* 选中已有物料后的写回规则提示，避免误以为改什么都只影响本条库存 */
+.item-tip {
+  margin: -10px 0 10px 110px;
   font-size: 12px;
-  white-space: nowrap;
-}
-.qty-lock-tip {
-  margin: -6px 0 8px 110px;
-  font-size: 12px;
-  color: var(--el-color-warning);
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
 }
 </style>

@@ -146,7 +146,7 @@ function handleAdd() { reset(); open.value = true; title.value = '新增条码�
 function handleUpdate(row?: WmBarcode) {
   reset()
   const _id = row?.barcodeId || ids.value[0]
-  getWmBarcode(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改条码清单表' })
+  getWmBarcode(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改条码清单表' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

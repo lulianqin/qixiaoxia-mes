@@ -223,8 +223,8 @@ public class ProTaskServiceImpl implements IProTaskService
             // 外协工序：不占厂内工作站，打外协虚拟站 + 厂商标记（与排产 ScheduleServiceImpl 一致）；
             // 否则待报工列表只认 workstation_code='VENDOR' 排除外协，会把它当厂内任务推到手机端报工
             // 路线工序外发只是默认值；甘特弹窗已显式选厂内机台时以任务级选择为准
-            if ("1".equals(routeStep.getIsOutsource()) && !isExplicitInhouseTask(proTask)
-                    && !ProConstants.isNoWorkstationTask(proTask))
+            // 外协优先于免机台：外协工序即便同时标了免机台（口径上就是"外协不占机台"），也必须落 VENDOR 占位
+            if ("1".equals(routeStep.getIsOutsource()) && !isExplicitInhouseTask(proTask))
             {
                 proTask.setWorkstationId(ProConstants.WS_VIRTUAL_ID);
                 proTask.setWorkstationCode(ProConstants.WS_CODE_VENDOR);

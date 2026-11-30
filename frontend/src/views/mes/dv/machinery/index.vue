@@ -290,7 +290,7 @@ function handleUpdate(row?: DvMachinery) {
   ]).then(([treeRes, wsRes, mchRes]) => {
     typeTree.value = treeRes.data || []
     workshopList.value = wsRes.data || []
-    form.value = mchRes.data
+    form.value = mchRes.data!
     open.value = true
     title.value = '修改设备'
   })

@@ -134,7 +134,7 @@ function handleAdd() { reset(); open.value = true; title.value = '新增装箱�
 function handleUpdate(row?: WmPackageLine) {
   reset()
   const _id = row?.lineId || ids.value[0]
-  getWmPackageLine(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改装箱明细表' })
+  getWmPackageLine(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改装箱明细表' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

@@ -122,7 +122,8 @@ const plaintextKey = ref('')
 
 const data = reactive({
   queryParams: { pageNum: 1, pageSize: 10, name: undefined, enabled: undefined } as ApiKeyQueryParams,
-  genForm: { name: '', factoryId: undefined as number | undefined, expiresAt: '', remark: '' } as GenApiKeyParams & { expiresAt: string },
+  // 表单态：factoryId 允许为空（提交前由 rules 校验），提交时才收敛成 GenApiKeyParams
+  genForm: { name: '', factoryId: undefined as number | undefined, expiresAt: '', remark: '' } as Omit<GenApiKeyParams, 'factoryId'> & { factoryId?: number; expiresAt: string },
   genRules: {
     name: [{ required: true, message: '凭证名称不能为空', trigger: 'blur' }],
     factoryId: [{ required: true, message: '请选择绑定工厂', trigger: 'change' }]

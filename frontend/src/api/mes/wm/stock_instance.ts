@@ -2,7 +2,7 @@ import request from '@/utils/request'
 import type { WmStockInstanceQueryParams, WmStockInstance, AjaxResult, TableDataInfo } from '@/types'
 
 /** 分页查询实物实例 */
-export function listWmStockInstance(q: WmStockInstanceQueryParams): Promise<TableDataInfo<WmStockInstance[]>> {
+export function listWmStockInstance(q: WmStockInstanceQueryParams): Promise<TableDataInfo<WmStockInstance>> {
   return request({ url: '/mes/wm/stock_instance/list', method: 'get', params: q })
 }
 

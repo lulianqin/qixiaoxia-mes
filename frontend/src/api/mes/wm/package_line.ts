@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { WmPackageLineQueryParams, WmPackageLine, AjaxResult, TableDataInfo } from '@/types'
 
-export function listWmPackageLine(q: WmPackageLineQueryParams): Promise<TableDataInfo<WmPackageLine[]>> {
+export function listWmPackageLine(q: WmPackageLineQueryParams): Promise<TableDataInfo<WmPackageLine>> {
   return request({ url: '/mes/wm/package_line/list', method: 'get', params: q })
 }
 

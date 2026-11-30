@@ -168,14 +168,14 @@
           <el-col :span="12">
             <el-form-item label="岗位">
               <el-select v-model="form.postIds" multiple placeholder="请选择">
-                <el-option v-for="item in postOptions" :key="item.postId" :label="item.postName" :value="item.postId" :disabled="item.status == 1"></el-option>
+                <el-option v-for="item in postOptions" :key="item.postId" :label="item.postName" :value="item.postId" :disabled="item.status == '1'"></el-option>
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="角色">
               <el-select v-model="form.roleIds" multiple placeholder="请选择">
-                <el-option v-for="item in roleOptions" :key="item.roleId" :label="item.roleName" :value="item.roleId" :disabled="item.status == 1"></el-option>
+                <el-option v-for="item in roleOptions" :key="item.roleId" :label="item.roleName" :value="item.roleId" :disabled="item.status == '1'"></el-option>
               </el-select>
             </el-form-item>
           </el-col>
@@ -280,7 +280,7 @@ import type { SysPost } from '@/types/api/system/post'
 import type { TreeSelect, TableShowColumns, AjaxResult } from '@/types/api/common'
 
 const router = useRouter()
-const { proxy } = getCurrentInstance()
+const { proxy } = getCurrentInstance() as any
 const { pwdValidator, pwdPromptValidator } = usePasswordRule()
 const { sys_normal_disable, sys_user_sex } = useDict("sys_normal_disable", "sys_user_sex")
 const { mes_wage_type, mes_employee_type, mes_skill_level } = useDict("mes_wage_type", "mes_employee_type", "mes_skill_level")
@@ -345,7 +345,7 @@ const { queryParams, form, rules } = toRefs(data)
 const isVendorRoleSelected = computed(() => {
   const vendorRole = roleOptions.value.find((r: SysRole) => r.roleKey === 'vendor')
   if (!vendorRole) return false
-  return (form.value.roleIds || []).includes(vendorRole.roleId)
+  return !!vendorRole.roleId && (form.value.roleIds || []).includes(vendorRole.roleId)
 })
 
 // 取消厂商角色时清空 vendorId，防止残留值被提交
@@ -375,7 +375,7 @@ function getList() {
 /** 查询部门下拉树结构 */
 function getDeptTree() {
   deptTreeSelect().then(response => {
-    deptOptions.value = response.data
+    deptOptions.value = response.data!
     enabledDeptOptions.value = filterDisabledDept(JSON.parse(JSON.stringify(response.data)))
   })
 }

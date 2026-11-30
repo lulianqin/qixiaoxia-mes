@@ -240,9 +240,9 @@ const ganttTasks = ref<any[]>([])
 const ganttLoading = ref(false)
 const ganttRef = ref()
 
-const WO_STATUS = { PREPARE: '待生产', PRODUCING: '生产中', COMPLETED: '已完成', CANCEL: '已取消', CLOSED: '已关闭' }
-const WO_TAG = { PREPARE: 'info', PRODUCING: 'warning', COMPLETED: 'success', CANCEL: 'danger', CLOSED: 'info' }
-const FB_STATUS = { PREPARE: '待审核', CONFIRMED: '已确认', AUDITED: '已审核' }
+const WO_STATUS: Record<string, string> = { PREPARE: '待生产', PRODUCING: '生产中', COMPLETED: '已完成', CANCEL: '已取消', CLOSED: '已关闭' }
+const WO_TAG: Record<string, string> = { PREPARE: 'info', PRODUCING: 'warning', COMPLETED: 'success', CANCEL: 'danger', CLOSED: 'info' }
+const FB_STATUS: Record<string, string> = { PREPARE: '待审核', CONFIRMED: '已确认', AUDITED: '已审核' }
 
 const woStatusText = computed(() => WO_STATUS[wo.value.status] || wo.value.status || '')
 const woTagType = computed(() => WO_TAG[wo.value.status] || 'info')
@@ -301,7 +301,7 @@ function quickStatus(t: any, action: string) {
   else proxy.$modal.confirm(`确认${label}工序「${t.processName || ''}」？`).then(run).catch(() => {})
 }
 function fbStatusText(s: string) { return FB_STATUS[s] || s || '-' }
-function fbTagType(s: string) { return ({ AUDITED: 'success', CONFIRMED: 'warning', PREPARE: 'info' })[s] || 'info' }
+function fbTagType(s: string) { return ({ AUDITED: 'success', CONFIRMED: 'warning', PREPARE: 'info' } as Record<string, string>)[s] || 'info' }
 function fmtDate(v?: string) { return v ? proxy.parseTime(v, '{y}-{m}-{d}') : '-' }
 function goBack() { router.push('/mes/pro/workorder') }
 function goProcess(t: any) { router.push({ path: '/mes/pro/process_board', query: { taskId: t.taskId } }) }

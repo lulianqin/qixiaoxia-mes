@@ -1,6 +1,6 @@
 <template>
   <el-dialog :model-value="modelValue" title="生产流转单" width="1100px" append-to-body
-             @update:model-value="v => emit('update:modelValue', v)" @open="init">
+             @update:model-value="(v: any) => emit('update:modelValue', v)" @open="init">
     <div v-loading="loading" class="fs-wrap">
       <table class="fs-table">
         <colgroup>

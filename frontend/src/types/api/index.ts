@@ -32,8 +32,25 @@ export * from "./tool/gen";
 // MES 模块
 export * from "./mes/md/unitmeasure";
 export * from "./mes/md/attr";
+export * from "./mes/md/item";
+export * from "./mes/md/itemtype";
+export * from "./mes/md/bom";
+export * from "./mes/md/batchconfig";
+export * from "./mes/md/client";
+export * from "./mes/md/vendor";
+export * from "./mes/md/workshop";
+export * from "./mes/md/workstation";
 export * from "./mes/dv/machinerytype";
 export * from "./mes/dv/machinery";
+
+// MES PRO 模块（生产执行）
+export * from "./mes/pro/task";
+export * from "./mes/pro/feedback";
+export * from "./mes/pro/gantt";
+export * from "./mes/pro/procard";
+export * from "./mes/pro/workrecord";
+export * from "./mes/pro/changeover";
+export * from "./mes/pro/userworkstation";
 
 // MES PUR 模块
 export * from "./mes/pur/order";

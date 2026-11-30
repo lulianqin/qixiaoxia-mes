@@ -393,7 +393,7 @@ function handleUpdate(row: MdItemType) {
   reset()
   optType.value = 'edit'
   getItemtype(row.itemTypeId!).then(response => {
-    form.value = response.data
+    form.value = response.data!
     open.value = true
     title.value = '修改分类'
   })
@@ -583,7 +583,7 @@ function persistBinds(msg = '保存成功', showMsg = true) {
 }
 
 function saveAttrBindForm() {
-  persistBinds().then(() => { attrBindOpen.value = false })
+  persistBinds()?.then(() => { attrBindOpen.value = false })
 }
 
 // ==================== 全局属性字典管理 ====================

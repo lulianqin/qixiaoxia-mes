@@ -170,7 +170,7 @@ function handleUpdate(row?: WmStorageLocation) {
   reset()
   optType.value = 'edit'
   const id = row?.locationId || ids.value[0]
-  getWmStorageLocation(id).then(r => { form.value = r.data; open.value = true; title.value = '修改库区' })
+  getWmStorageLocation(id).then(r => { form.value = r.data!; open.value = true; title.value = '修改库区' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

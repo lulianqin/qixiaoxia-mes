@@ -344,7 +344,7 @@ watch(visible, (val) => {
 
 function loadData() {
     if (!props.workorderId) return
-    loadKitDashboard(props.workorderId).then(r => {
+    loadKitDashboard(props.workorderId).then((r: any) => {
       dashboard.value = r.data as KitDashboardData
       // 自动展开有内容的/有问题的面板
       const panels: string[] = ['material']
@@ -418,7 +418,7 @@ function handleGenerateAll() {
     generatePurOrder: genPurOrder,
     generateReturn: genReturn,
     generateReceipt: genReceipt
-  }).then(r => {
+  }).then((r: any) => {
     genMsg.value = r.data?.message || '生成完成'
     ElMessage.success('一键生成完成')
     loadData()
@@ -430,7 +430,7 @@ function handleGenerateIssue() {
   if (!props.workorderId) return
   genLoading.value = true
   genMsg.value = '正在生成领料单...'
-  generateDocs({ workorderId: props.workorderId, generateIssue: true, generatePurOrder: false, generateReturn: false, generateReceipt: false }).then(r => {
+  generateDocs({ workorderId: props.workorderId, generateIssue: true, generatePurOrder: false, generateReturn: false, generateReceipt: false }).then((r: any) => {
     genMsg.value = r.data?.message || '生成完成'
     ElMessage.success('领料单生成完成')
     loadData()
@@ -447,7 +447,7 @@ function handleGenerateReceipt() {
   if (!props.workorderId) return
   genLoading.value = true
   genMsg.value = '正在生成入库单...'
-  generateDocs({ workorderId: props.workorderId, generateIssue: false, generatePurOrder: false, generateReturn: false, generateReceipt: true }).then(r => {
+  generateDocs({ workorderId: props.workorderId, generateIssue: false, generatePurOrder: false, generateReturn: false, generateReceipt: true }).then((r: any) => {
     genMsg.value = r.data?.message || '生成完成'
     ElMessage.success('入库单生成完成')
     loadData()
@@ -459,7 +459,7 @@ function handleGenerateReturn() {
   if (!props.workorderId) return
   genLoading.value = true
   genMsg.value = '正在生成退料单...'
-  generateDocs({ workorderId: props.workorderId, generateIssue: false, generatePurOrder: false, generateReturn: true, generateReceipt: false }).then(r => {
+  generateDocs({ workorderId: props.workorderId, generateIssue: false, generatePurOrder: false, generateReturn: true, generateReceipt: false }).then((r: any) => {
     genMsg.value = r.data?.message || '生成完成'
     ElMessage.success('退料单生成完成')
     loadData()

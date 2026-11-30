@@ -145,7 +145,7 @@ function handleAdd() { reset(); open.value = true; title.value = '新增销售�
 function handleUpdate(row?: WmProductSalesDetail) {
   reset()
   const _id = row?.detailId || ids.value[0]
-  getWmProductSalesDetail(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改销售出库单明细表' })
+  getWmProductSalesDetail(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改销售出库单明细表' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

@@ -2,7 +2,7 @@ import request from '@/utils/request'
 import type { MessageQueryParams, SysMessage, AjaxResult, TableDataInfo } from '@/types'
 
 // 查询系统消息列表
-export function listMessage(query: MessageQueryParams): Promise<TableDataInfo<SysMessage[]>> {
+export function listMessage(query: MessageQueryParams): Promise<TableDataInfo<SysMessage>> {
   return request({ url: '/mes/sys/message/list', method: 'get', params: query })
 }
 

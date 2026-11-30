@@ -161,7 +161,7 @@ function handleAdd() { reset(); open.value = true; title.value = '新增物料�
 function handleUpdate(row?: WmItemRecptDetail) {
   reset()
   const _id = row?.detailId || ids.value[0]
-  getWmItemRecptDetail(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改物料入库单明细表' })
+  getWmItemRecptDetail(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改物料入库单明细表' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

@@ -177,7 +177,7 @@
               <template #default="scope">
                 <el-select v-if="!isView && form.status === 'DRAFT' && (scope.row.instanceOptions || []).length"
                   v-model="scope.row.instanceId" placeholder="退回原实例" size="small" clearable filterable style="width:210px"
-                  @change="(v) => onRtInstanceChange(scope.row, v)">
+                  @change="(v: any) => onRtInstanceChange(scope.row, v)">
                   <el-option v-for="i in scope.row.instanceOptions" :key="i.instanceId"
                     :label="`${i.instanceCode} · 已发${i.remainingQuantity}${i.quantityUom || ''}`" :value="i.instanceId" />
                 </el-select>

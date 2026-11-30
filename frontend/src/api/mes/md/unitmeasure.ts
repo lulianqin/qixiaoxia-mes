@@ -2,7 +2,7 @@ import request from '@/utils/request'
 import type { UnitMeasureQueryParams, MdUnitMeasure, AjaxResult, TableDataInfo } from '@/types'
 
 // 查询单位列表
-export function listUnitmeasure(query: UnitMeasureQueryParams): Promise<TableDataInfo<MdUnitMeasure[]>> {
+export function listUnitmeasure(query: UnitMeasureQueryParams): Promise<TableDataInfo<MdUnitMeasure>> {
   return request({
     url: '/mes/md/unitmeasure/list',
     method: 'get',

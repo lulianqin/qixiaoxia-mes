@@ -163,12 +163,12 @@ function handleSelectionChange(s: any[]) { ids.value = s.map(i => i.transferId);
 function handleAdd() { reset(); open.value = true; title.value = '新增调拨单' }
 function handleView(row: WmTransfer) {
   reset()
-  getWmTransfer(row.transferId).then(r => { form.value = r.data; open.value = true; title.value = '查看调拨单'; activeTab.value = 'lines' })
+  getWmTransfer(row.transferId).then(r => { form.value = r.data!; open.value = true; title.value = '查看调拨单'; activeTab.value = 'lines' })
 }
 function handleUpdate(row?: WmTransfer) {
   reset()
   const id = row?.transferId || ids.value[0]
-  getWmTransfer(id).then(r => { form.value = r.data; open.value = true; title.value = '修改调拨单' })
+  getWmTransfer(id).then(r => { form.value = r.data!; open.value = true; title.value = '修改调拨单' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

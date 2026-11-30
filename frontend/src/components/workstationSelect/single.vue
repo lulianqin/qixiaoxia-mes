@@ -81,7 +81,7 @@ const queryParams = reactive<Record<string, any>>({
 
 // 加载工序和车间下拉选项
 function loadOptions() {
-  listAllProcess().then(r => { processOptions.value = (r as any).data || [] })
+  listAllProcess().then((r: any) => { processOptions.value = (r as any).data || [] })
   listAllWorkshop().then(r => { workshopOptions.value = (r as any).data || [] })
 }
 onMounted(() => { loadOptions() })

@@ -2,7 +2,7 @@ import request from '@/utils/request'
 import type { MachineryQueryParams, DvMachinery, AjaxResult, TableDataInfo } from '@/types'
 
 // 查询设备台账列表（分页）
-export function listMachinery(query: MachineryQueryParams): Promise<TableDataInfo<DvMachinery[]>> {
+export function listMachinery(query: MachineryQueryParams): Promise<TableDataInfo<DvMachinery>> {
   return request({
     url: '/mes/dv/machinery/list',
     method: 'get',

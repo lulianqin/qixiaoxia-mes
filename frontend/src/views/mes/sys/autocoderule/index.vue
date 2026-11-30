@@ -321,7 +321,7 @@ function handleAdd() { reset(); open.value = true; title.value = '添加编码�
 function handleUpdate(row?: SysAutoCodeRule) {
   reset()
   const ruleId = row?.ruleId || ids.value[0]
-  getAutoCodeRule(ruleId).then(response => { form.value = response.data; open.value = true; title.value = '修改编码规则' })
+  getAutoCodeRule(ruleId).then(response => { form.value = response.data!; open.value = true; title.value = '修改编码规则' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((valid: boolean) => {

@@ -106,7 +106,7 @@ function fmtDateTime(v?: string): string {
 function loadDetail() {
   if (!orderId.value) return
   loading.value = true
-  getOrderDetail(orderId.value).then(r => {
+  getOrderDetail(orderId.value).then((r: any) => {
     if (r.data) {
       // 采购单 detail 返回 { order, lines }（PurOrderDetailVO）
       order.value = r.data.order || {}

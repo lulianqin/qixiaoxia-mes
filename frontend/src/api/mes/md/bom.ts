@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { MdProductBom, AjaxResult, TableDataInfo } from '@/types'
 
-export function listBom(q: any): Promise<TableDataInfo<MdProductBom[]>> {
+export function listBom(q: any): Promise<TableDataInfo<MdProductBom>> {
   return request({ url: '/mes/md/bom/list', method: 'get', params: q })
 }
 export function addBom(d: MdProductBom): Promise<AjaxResult> {

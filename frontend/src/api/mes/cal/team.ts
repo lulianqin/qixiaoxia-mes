@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 
 // 查询班组列表
-export function listTeam(query) {
+export function listTeam(query?: any) {
   return request({
     url: '/mes/cal/team/list',
     method: 'get',
@@ -10,7 +10,7 @@ export function listTeam(query) {
 }
 
 // 查询班组详细
-export function getTeam(teamId) {
+export function getTeam(teamId: any) {
   return request({
     url: '/mes/cal/team/' + teamId,
     method: 'get'
@@ -18,7 +18,7 @@ export function getTeam(teamId) {
 }
 
 // 新增班组
-export function addTeam(data) {
+export function addTeam(data: any) {
   return request({
     url: '/mes/cal/team',
     method: 'post',
@@ -27,7 +27,7 @@ export function addTeam(data) {
 }
 
 // 修改班组
-export function updateTeam(data) {
+export function updateTeam(data: any) {
   return request({
     url: '/mes/cal/team',
     method: 'put',
@@ -36,7 +36,7 @@ export function updateTeam(data) {
 }
 
 // 删除班组
-export function delTeam(teamId) {
+export function delTeam(teamId: any) {
   return request({
     url: '/mes/cal/team/' + teamId,
     method: 'delete'

@@ -120,7 +120,7 @@ function handleAdd() { reset(); open.value = true; title.value = '新增盘点�
 function handleUpdate(row?: WmStockTakingPlan) {
   reset()
   const _id = row?.planId || ids.value[0]
-  getWmStockTakingPlan(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改盘点方案表' })
+  getWmStockTakingPlan(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改盘点方案表' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

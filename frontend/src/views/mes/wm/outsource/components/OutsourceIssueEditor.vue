@@ -51,7 +51,7 @@
         发产品本身
       </el-button>
       <el-button plain icon="Document" size="small" @click="addProductBomLines">加入产品BOM</el-button>
-      <el-button plain icon="Document" size="small" :disabled="!processBomLines.length" @click="addProcessBomLines">
+      <el-button plain icon="Document" size="small" :disabled="!processBomLines?.length" @click="addProcessBomLines">
         加入选中工序BOM
       </el-button>
     </div>

@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { WmTransactionQueryParams, WmTransaction, AjaxResult, TableDataInfo } from '@/types'
 
-export function listWmTransaction(q: WmTransactionQueryParams): Promise<TableDataInfo<WmTransaction[]>> {
+export function listWmTransaction(q: WmTransactionQueryParams): Promise<TableDataInfo<WmTransaction>> {
   return request({ url: '/mes/wm/transaction/list', method: 'get', params: q })
 }
 

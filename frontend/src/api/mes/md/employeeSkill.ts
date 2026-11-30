@@ -42,7 +42,7 @@ export interface EmployeeSkillQueryParams {
 }
 
 // 查询员工技能列表
-export function listEmployeeSkill(query: EmployeeSkillQueryParams): Promise<TableDataInfo<MdEmployeeSkill[]>> {
+export function listEmployeeSkill(query: EmployeeSkillQueryParams): Promise<TableDataInfo<MdEmployeeSkill>> {
   return request({
     url: '/mes/md/employee-skill/list',
     method: 'get',

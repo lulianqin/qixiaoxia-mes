@@ -136,9 +136,9 @@
         <el-table-column label="批次" prop="batchCode" width="120"  :show-overflow-tooltip="true" />
         <el-table-column label="仓库" prop="warehouseName" width="100"  :show-overflow-tooltip="true" />
       </el-table>
-      <template v-if="detail?.recptLines?.length > 0">
+      <template v-if="(detail?.recptLines?.length ?? 0) > 0">
         <el-divider content-position="left">收货明细</el-divider>
-        <el-table :data="detail.recptLines" border size="small">
+        <el-table :data="detail?.recptLines || []" border size="small">
           <el-table-column label="物料编码" prop="itemCode" width="120"  :show-overflow-tooltip="true" />
           <el-table-column label="物料名称" prop="itemName" min-width="120" show-overflow-tooltip />
           <el-table-column label="数量" prop="quantity" width="90"  :show-overflow-tooltip="true" />
@@ -354,7 +354,7 @@ function handleChangeStatus(row: OutsourceOrderRow, status: string) {
   if (status === row.status) return
   ElMessageBox.prompt(`将加工单 ${row.orderCode} 状态改为「${status}」，请填写变更原因（可空）`, '改状态', {
     inputPlaceholder: '变更原因', confirmButtonText: '确定', cancelButtonText: '取消'
-  }).then(({ value }) => changeOutsourceStatus({ orderId: row.orderId, status, remark: value }))
+  }).then(({ value }: any) => changeOutsourceStatus({ orderId: row.orderId, status, remark: value }))
     .then(() => { ElMessage.success('状态已更新'); getList() })
     .catch(() => {})
 }

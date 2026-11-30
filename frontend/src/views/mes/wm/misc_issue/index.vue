@@ -138,7 +138,7 @@ function handleAdd() { reset(); open.value = true; title.value = '新增杂项�
 function handleUpdate(row?: WmMiscIssue) {
   reset()
   const _id = row?.issueId || ids.value[0]
-  getWmMiscIssue(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改杂项出库单表' })
+  getWmMiscIssue(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改杂项出库单表' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

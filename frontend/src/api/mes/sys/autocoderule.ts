@@ -2,7 +2,7 @@ import request from '@/utils/request'
 import type { AutoCodeRuleQueryParams, SysAutoCodeRule, AjaxResult, TableDataInfo } from '@/types'
 
 // 查询编码规则列表
-export function listAutoCodeRule(query: AutoCodeRuleQueryParams): Promise<TableDataInfo<SysAutoCodeRule[]>> {
+export function listAutoCodeRule(query: AutoCodeRuleQueryParams): Promise<TableDataInfo<SysAutoCodeRule>> {
   return request({ url: '/mes/sys/autocoderule/list', method: 'get', params: query })
 }
 

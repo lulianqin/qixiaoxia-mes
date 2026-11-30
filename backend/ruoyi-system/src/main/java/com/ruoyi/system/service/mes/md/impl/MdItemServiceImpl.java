@@ -167,8 +167,14 @@ public class MdItemServiceImpl implements IMdItemService
         {
             return;
         }
+        mdItemBatchConfigService.insertMdItemBatchConfig(newBatchConfig(mdItem.getItemId(), type.getInstanceFlag()));
+    }
+
+    /** 新建物料级批次配置行：批次属性开关全关，只落实例模式 */
+    private MdItemBatchConfig newBatchConfig(Long itemId, String instanceFlag)
+    {
         MdItemBatchConfig config = new MdItemBatchConfig();
-        config.setItemId(mdItem.getItemId());
+        config.setItemId(itemId);
         config.setProduceDateFlag("0");
         config.setExpireDateFlag("0");
         config.setRecptDateFlag("0");
@@ -176,9 +182,45 @@ public class MdItemServiceImpl implements IMdItemService
         config.setWorkorderFlag("0");
         config.setLotNumberFlag("0");
         config.setQualityStatusFlag("0");
-        config.setInstanceFlag(type.getInstanceFlag());
+        config.setInstanceFlag(instanceFlag);
         config.setEnableFlag("1");
-        mdItemBatchConfigService.insertMdItemBatchConfig(config);
+        return config;
+    }
+
+    /**
+     * 库存新增页选择「实物件管理方式」后，把选择同步到物料的批次配置。
+     * <p>由实例口径退回总量口径会让存量实物件与库存账脱钩，只允许在物料档案里改。
+     */
+    private void applyInstanceMode(Long itemId, String instanceFlag)
+    {
+        if (itemId == null || itemId <= 0 || StringUtils.isEmpty(instanceFlag))
+        {
+            return;
+        }
+        if (!"0".equals(instanceFlag) && !"1".equals(instanceFlag) && !"2".equals(instanceFlag))
+        {
+            return;
+        }
+        MdItemBatchConfig config = mdItemBatchConfigService.selectMdItemBatchConfigByItemId(itemId);
+        String current = config == null || StringUtils.isEmpty(config.getInstanceFlag())
+            ? "0" : config.getInstanceFlag();
+        if (instanceFlag.equals(current))
+        {
+            return;
+        }
+        if ("0".equals(instanceFlag))
+        {
+            throw new ServiceException("该物料已开启实物件管理，如需改为按总量入库，请到「物料档案-批次配置」调整");
+        }
+        if (config == null)
+        {
+            mdItemBatchConfigService.insertMdItemBatchConfig(newBatchConfig(itemId, instanceFlag));
+            return;
+        }
+        MdItemBatchConfig patch = new MdItemBatchConfig();
+        patch.setConfigId(config.getConfigId());
+        patch.setInstanceFlag(instanceFlag);
+        mdItemBatchConfigService.updateMdItemBatchConfig(patch);
     }
 
     @Override
@@ -227,7 +269,15 @@ public class MdItemServiceImpl implements IMdItemService
 
         // 手工新增：扩展属性严格比对（属性值或属性项变化即视为新物料）
         MdItem existed = matchItem(spec, true);
-        if (existed != null) return existed;
+        if (existed != null)
+        {
+            // 命中已有物料：只回写「不参与唯一性判断」的字段（单位/换算率/装箱规格），
+            // 唯一性字段（名称/分类/规格型号/产品尺寸/扩展属性）已参与匹配，命中即一致
+            syncStockItemFields(existed, spec);
+            // 仍按用户在本页选择的实物件管理方式同步批次配置
+            applyInstanceMode(existed.getItemId(), spec.getInstanceFlag());
+            return existed;
+        }
 
         if (StringUtils.isEmpty(spec.getUnitOfMeasure())) spec.setUnitOfMeasure("PCS");
         if (StringUtils.isEmpty(spec.getUnitName())) spec.setUnitName("个");
@@ -236,12 +286,74 @@ public class MdItemServiceImpl implements IMdItemService
         spec.setCreateBy(SecurityUtils.getUsername());
         spec.setRemark("库存新增自动建档");
         insertMdItem(spec);
+        // insertMdItem 已按分类默认值落配置，这里按本页选择覆盖（分类默认 0 且选了 0 时不动作）
+        applyInstanceMode(spec.getItemId(), spec.getInstanceFlag());
         return spec;
+    }
+
+    /**
+     * 库存新增命中已有物料时，把本页填写/修改的「非唯一性字段」回写到物料档案：
+     * 主单位、辅助单位、换算率、装箱规格。
+     * <p>只回写非空值，避免用户没填就把档案里的值清掉；
+     * 名称/分类/规格型号/产品尺寸/扩展属性属于唯一性判据，变了就匹配不上、走新建，原物料不动。
+     */
+    private void syncStockItemFields(MdItem existed, MdItem spec)
+    {
+        MdItem patch = new MdItem();
+        patch.setItemId(existed.getItemId());
+        boolean dirty = false;
+
+        if (StringUtils.isNotEmpty(spec.getUnitOfMeasure())
+            && !spec.getUnitOfMeasure().equals(existed.getUnitOfMeasure()))
+        {
+            patch.setUnitOfMeasure(spec.getUnitOfMeasure());
+            dirty = true;
+        }
+        if (StringUtils.isNotEmpty(spec.getUnitName()) && !spec.getUnitName().equals(existed.getUnitName()))
+        {
+            patch.setUnitName(spec.getUnitName());
+            dirty = true;
+        }
+        if (StringUtils.isNotEmpty(spec.getUnit2()) && !spec.getUnit2().equals(existed.getUnit2()))
+        {
+            patch.setUnit2(spec.getUnit2());
+            patch.setUnit2Name(spec.getUnit2Name());
+            dirty = true;
+        }
+        else if (StringUtils.isNotEmpty(spec.getUnit2Name())
+            && !spec.getUnit2Name().equals(existed.getUnit2Name()))
+        {
+            patch.setUnit2Name(spec.getUnit2Name());
+            dirty = true;
+        }
+        if (spec.getConversionRate() != null && (existed.getConversionRate() == null
+            || spec.getConversionRate().compareTo(existed.getConversionRate()) != 0))
+        {
+            patch.setConversionRate(spec.getConversionRate());
+            dirty = true;
+        }
+        if (StringUtils.isNotEmpty(spec.getPackageSpec())
+            && !normalize(spec.getPackageSpec()).equals(normalize(existed.getPackageSpec())))
+        {
+            patch.setPackageSpec(spec.getPackageSpec());
+            dirty = true;
+        }
+        if (!dirty) return;
+
+        patch.setUpdateBy(SecurityUtils.getUsername());
+        patch.setUpdateTime(DateUtils.getNowDate());
+        mdItemMapper.updateMdItem(patch);
+        // 返回值要带最新值：调用方会用它落库存记录的物料快照字段
+        if (patch.getUnitOfMeasure() != null) existed.setUnitOfMeasure(patch.getUnitOfMeasure());
+        if (patch.getUnitName() != null) existed.setUnitName(patch.getUnitName());
+        if (patch.getUnit2() != null) existed.setUnit2(patch.getUnit2());
+        if (patch.getUnit2Name() != null) existed.setUnit2Name(patch.getUnit2Name());
+        if (patch.getConversionRate() != null) existed.setConversionRate(patch.getConversionRate());
+        if (patch.getPackageSpec() != null) existed.setPackageSpec(patch.getPackageSpec());
     }
 
     @Override
     public boolean isSameItem(MdItem a, MdItem b) { return isSameItem(a, b, false); }
-
     @Override
     public boolean isSameItem(MdItem a, MdItem b, boolean strictAttrs)
     {

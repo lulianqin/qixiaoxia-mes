@@ -6,6 +6,8 @@ export interface WmTransferLineQueryParams extends PageDomain {
   specification?: string
   unitOfMeasure?: string
   unitName?: string
+  /** 调拨单ID */
+  transferId?: number
 }
 
 export interface WmTransferLine extends BaseEntity {

@@ -1,13 +1,13 @@
 <template>
   <div v-if="!item.hidden">
     <template v-if="hasOneShowingChild(item.children, item) && (!onlyOneChild.children || onlyOneChild.noShowingChildren) && !item.alwaysShow">
-      <app-link v-if="onlyOneChild.meta" :to="resolvePath(onlyOneChild.path, onlyOneChild.query)">
-        <el-menu-item :index="resolvePath(onlyOneChild.path)" :class="{ 'submenu-title-noDropdown': !isNest }">
+      <app-link v-if="onlyOneChild.meta" :to="resolvePath(onlyOneChild.path || '', onlyOneChild.query || '')">
+        <el-menu-item :index="resolvePath(onlyOneChild.path || '')" :class="{ 'submenu-title-noDropdown': !isNest }">
           <el-icon v-if="getElIcon(onlyOneChild.meta.icon || (item.meta && item.meta.icon))">
             <component :is="getElIcon(onlyOneChild.meta.icon || (item.meta && item.meta.icon))" />
           </el-icon>
           <svg-icon v-else :icon-class="onlyOneChild.meta.icon || (item.meta && item.meta.icon)"/>
-          <template #title><span class="menu-title" :title="hasTitle(onlyOneChild.meta.title)">{{ onlyOneChild.meta.title }}</span></template>
+          <template #title><span class="menu-title" :title="hasTitle(onlyOneChild.meta.title || '')">{{ onlyOneChild.meta.title }}</span></template>
         </el-menu-item>
       </app-link>
     </template>
@@ -93,7 +93,20 @@ const props = defineProps({
   }
 })
 
-const onlyOneChild = ref({})
+/** 侧边栏菜单节点（后端路由动态拼装，字段比 RouteRecordRaw 宽松） */
+interface SidebarMenu {
+  path?: string
+  /** 带参数跳转时后端返回的 query JSON 字符串 */
+  query?: string
+  meta?: { icon?: string; title?: string; [key: string]: any }
+  children?: SidebarMenu[]
+  hidden?: boolean
+  alwaysShow?: boolean
+  noShowingChildren?: boolean
+  [key: string]: any
+}
+
+const onlyOneChild = ref<SidebarMenu>({})
 
 function hasOneShowingChild(children: any[] = [], parent: any) {
   if (!children) {
@@ -121,6 +134,9 @@ function hasOneShowingChild(children: any[] = [], parent: any) {
   return false
 }
 
+// 单参数恒为字符串（给 base-path 用），带 query 时才可能是对象（给 app-link 的 to 用）
+function resolvePath(routePath: string): string
+function resolvePath(routePath: string, routeQuery: string): string | { path: string; query: Record<string, any> }
 function resolvePath(routePath: string, routeQuery?: string): string | { path: string; query: Record<string, any> } {
   if (isExternal(routePath)) {
     return routePath

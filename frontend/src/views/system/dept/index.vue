@@ -158,7 +158,7 @@ import { listDept, getDept, delDept, addDept, updateDept, updateDeptSort, listDe
 import type { SysDept, DeptQueryParams } from '@/types/api/system/dept'
 import type { TreeSelect } from '@/types/api/common'
 
-const { proxy } = getCurrentInstance()
+const { proxy } = getCurrentInstance() as any
 const { sys_normal_disable } = useDict("sys_normal_disable")
 
 const deptList = ref<any[]>([])
@@ -289,7 +289,7 @@ function submitForm() {
 /** 递归记录原始排序 */
 function recordOriginalOrders(list: SysDept[]) {
   list.forEach(item => {
-    originalOrders.value[item.deptId] = item.orderNum
+    if (item.deptId != null && item.orderNum != null) originalOrders.value[item.deptId] = item.orderNum
     if (item.children && item.children.length) {
       recordOriginalOrders(item.children)
     }

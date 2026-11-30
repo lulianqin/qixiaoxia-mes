@@ -154,7 +154,7 @@ function handleQuery() { queryParams.value.pageNum = 1; getList() }
 function resetQuery() { proxy.resetForm('queryRef'); handleQuery() }
 function handleSelectionChange(s: MdWorkstation[]) { ids.value = s.map(i => i.workstationId!); single.value = s.length !== 1; multiple.value = !s.length }
 function handleAdd() { reset(); optType.value = 'add'; listAllWorkshop().then(r => { workshopOptions.value = r.data || [] }); open.value = true; title.value = '新增工作站' }
-function handleUpdate(row?: MdWorkstation) { reset(); optType.value = 'edit'; const id = row?.workstationId || ids.value[0]; Promise.all([listAllWorkshop(), getWorkstation(id)]).then(([wsRes, gwRes]) => { workshopOptions.value = wsRes.data || []; form.value = gwRes.data; loadSubData(id); open.value = true; title.value = '修改工作站' }) }
+function handleUpdate(row?: MdWorkstation) { reset(); optType.value = 'edit'; const id = row?.workstationId || ids.value[0]; Promise.all([listAllWorkshop(), getWorkstation(id)]).then(([wsRes, gwRes]) => { workshopOptions.value = wsRes.data || []; form.value = gwRes.data!; loadSubData(id); open.value = true; title.value = '修改工作站' }) }
 function submitForm() { proxy.$refs['formRef'].validate((v: boolean) => { if (v) { (form.value.workstationId ? updateWorkstation(form.value) : addWorkstation(form.value)).then(() => { proxy.$modal.msgSuccess('操作成功'); open.value = false; getList() }).catch((err: any) => { proxy.$modal.msgError(err?.msg || '操作失败') }) } else { proxy.$modal.msgError('请完善表单信息') } }) }
 function handleEnableChange(row: any) {
   const newVal = row.enableFlag
@@ -227,7 +227,7 @@ async function confirmAddWorkers() {
 function handleDelWorker(row: MdWorkstationWorker) { delWorker(row.recordId!).then(() => { proxy.$modal.msgSuccess('删除成功'); loadSubData(form.value.workstationId!) }) }
 
 getList()
-listAllProcess().then(r => { processOptions.value = (r as any).data || [] })
+listAllProcess().then((r: any) => { processOptions.value = (r as any).data || [] })
 </script>
 
 <style scoped>

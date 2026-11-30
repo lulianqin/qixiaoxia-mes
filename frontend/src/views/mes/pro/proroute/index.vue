@@ -652,7 +652,12 @@ export default {
       this.loadVendorOptions()
       this.rpTitle = '添加工序'; this.rpOpen = true
     },
-    handleUpdateRouteProcess(row) { this.rpForm = { ...row }; this.loadVendorOptions(); this.rpTitle = '修改工序'; this.rpOpen = true },
+    handleUpdateRouteProcess(row) {
+      this.rpForm = { ...row }
+      // 口径归一：外发＝厂商加工，不占厂内机台（历史数据可能残留"需机台"）
+      if (this.rpForm.isOutsource === '1') this.rpForm.needWorkstation = '0'
+      this.loadVendorOptions(); this.rpTitle = '修改工序'; this.rpOpen = true
+    },
     handleDeleteRouteProcess(row) { this.$modal.confirm('确认删除该工序？').then(() => delRouteProcess(row.recordId)).then(() => { this.loadProcessList(this.form.routeId); this.$modal.msgSuccess('删除成功') }).catch(() => {}) },
     onProcessSelected(val) { const p = this.allProcessOptions.find(i => i.processId === val); if (p) { this.rpForm.processCode = p.processCode; this.rpForm.processName = p.processName; this.rpForm.needWorkstation = p.needWorkstation || '1' } },
     // 外协供应商：懒加载一次，仅取外协/整单外发类型
@@ -668,21 +673,28 @@ export default {
       else { this.rpForm.vendorCode = null; this.rpForm.vendorName = null }
     },
     onRpOutsourceChange(val) {
-      // 外发与免机台互斥：打开外发时恢复"需机台"口径
-      if (val === '1') { this.rpForm.needWorkstation = '1'; return }
+      // 外发＝厂商加工，不占厂内机台 ⇒ 一律免机台（反向不成立：免机台也可能是厂内无设备工序）
+      if (val === '1') { this.rpForm.needWorkstation = '0'; return }
       // 切回厂内工序时清空外协供应商
-      if (val === '0') { this.rpForm.vendorId = null; this.rpForm.vendorCode = null; this.rpForm.vendorName = null }
+      if (val === '0') { this.clearRpVendor() }
     },
     onRpNeedWorkstationChange(val) {
-      // 免机台不占厂内机台也不属于外协，清掉外发供应商避免走外协收货链路
-      if (val === '0') {
-        this.rpForm.isOutsource = '0'
-        this.rpForm.vendorId = null
-        this.rpForm.vendorCode = null
-        this.rpForm.vendorName = null
-      }
+      // 免机台只改机台口径，不动外发标记与供应商
+      if (val === '0') return
+      // 需机台＝厂内机台作业，不能再是外发工序
+      this.rpForm.isOutsource = '0'
+      this.clearRpVendor()
+    },
+    clearRpVendor() {
+      this.rpForm.vendorId = null
+      this.rpForm.vendorCode = null
+      this.rpForm.vendorName = null
     },
     submitRpForm() {
+      if (this.rpForm.isOutsource === '1' && !this.rpForm.vendorId) {
+        this.$modal.msgWarning('外发工序请选择外协供应商')
+        return
+      }
       this.$refs.rpForm.validate(valid => {
         if (!valid) return
         // 自动计算下一道工序（按序号+1匹配已添加的工序）

@@ -277,8 +277,13 @@ public class WmMaterialStockServiceImpl implements IWmMaterialStockService
             throw new ServiceException("库存记录不存在：" + entity.getMaterialStockId());
         }
         // 携带实例清单时，库存量由「各件剩余合计」决定：先同步实例并校正库存桶，再更新其它字段
+        boolean hasInstances = entity.getInstances() != null && !entity.getInstances().isEmpty();
         boolean instanceEdit = entity.getInstances() != null
                 && !MODE_NONE.equals(resolveInstanceMode(before.getItemId()));
+        if (hasInstances && !instanceEdit)
+        {
+            throw new ServiceException("该物料未开启实物件管理，请先到「物料档案-批次配置」开启后再按件维护");
+        }
         if (instanceEdit) {
             wmStockInstanceService.applyStockInstanceEdits(before.getMaterialStockId(),
                     buildInstanceTemplate(before), entity.getInstances());

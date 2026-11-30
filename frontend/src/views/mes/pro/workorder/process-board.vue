@@ -117,8 +117,8 @@ const dims = ref<any>({ feedback: {}, inspection: {}, outsource: {}, issue: {} }
 const activeDims = ref<string[]>([])
 const qrOpen = ref(false)
 
-const TASK_STATUS = { NORMAL: '待下发', PREPARE: '待排产', DISPATCHED: '已下发', PRODUCING: '生产中', PAUSED: '已停止', COMPLETED: '已完成', CANCEL: '已取消' }
-const FB_STATUS = { PREPARE: '待审核', CONFIRMED: '已确认', AUDITED: '已审核' }
+const TASK_STATUS: Record<string, string> = { NORMAL: '待下发', PREPARE: '待排产', DISPATCHED: '已下发', PRODUCING: '生产中', PAUSED: '已停止', COMPLETED: '已完成', CANCEL: '已取消' }
+const FB_STATUS: Record<string, string> = { PREPARE: '待审核', CONFIRMED: '已确认', AUDITED: '已审核' }
 
 const statusText = computed(() => {
   if (task.value.qcBlocked) return '不可开工'
@@ -127,7 +127,7 @@ const statusText = computed(() => {
 })
 const statusTagType = computed(() => {
   if (task.value.qcBlocked) return 'error'
-  return ({ COMPLETED: 'success', PRODUCING: 'warning', DISPATCHED: 'warning', CANCEL: 'error' })[task.value.status] || 'info'
+  return ({ COMPLETED: 'success', PRODUCING: 'warning', DISPATCHED: 'warning', CANCEL: 'error' } as Record<string, string>)[task.value.status] || 'info'
 })
 const dimCards = computed(() => [
   { key: 'feedback', label: '报工', total: dims.value.feedback.total ?? 0 },
@@ -137,7 +137,7 @@ const dimCards = computed(() => [
 ])
 
 function fbStatusText(s: string) { return FB_STATUS[s] || s || '-' }
-function fbTagType(s: string) { return ({ AUDITED: 'success', CONFIRMED: 'warning', PREPARE: 'info' })[s] || 'info' }
+function fbTagType(s: string) { return ({ AUDITED: 'success', CONFIRMED: 'warning', PREPARE: 'info' } as Record<string, string>)[s] || 'info' }
 function fmtTime(v?: string) { return v ? proxy.parseTime(v, '{m}-{d} {h}:{i}') : '-' }
 function goBack() { router.push('/mes/pro/workorder') }
 function goWorkorder() { router.push({ path: '/mes/pro/workorder_board', query: { workorderId: wo.value.workorderId } }) }
@@ -166,7 +166,7 @@ function quickStatus(action: string) {
 function load() {
   if (!taskId.value) return
   loading.value = true
-  getProcessBoard(taskId.value).then(r => {
+  getProcessBoard(taskId.value).then((r: any) => {
     if (r.data) {
       task.value = r.data.task || {}
       wo.value = r.data.workorder || {}

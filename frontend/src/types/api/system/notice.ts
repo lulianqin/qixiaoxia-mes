@@ -23,7 +23,8 @@ export interface SysNotice extends BaseEntity {
   /** 状态（0正常 1停用） */
   status?: '0' | '1';
   /** 是否已读 */
-  isRead: boolean;
+  /** 当前用户是否已读（列表/详情接口按用户维度返回，实体本身可缺省） */
+  isRead?: boolean;
 }
 
 export interface SysNoticeTopResult extends AjaxResult<SysNotice[]> {

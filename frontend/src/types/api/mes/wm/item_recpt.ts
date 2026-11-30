@@ -7,6 +7,10 @@ export interface WmItemRecptQueryParams extends PageDomain {
   purOrderCode?: string
   vendorCode?: string
   vendorName?: string
+  /** 供应商ID（列表按供应商筛选） */
+  vendorId?: number
+  /** 单据状态 */
+  status?: string
 }
 
 export interface WmItemRecpt extends BaseEntity {

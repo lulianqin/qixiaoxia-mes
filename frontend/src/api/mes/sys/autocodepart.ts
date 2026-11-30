@@ -2,7 +2,7 @@ import request from '@/utils/request'
 import type { AutoCodePartQueryParams, SysAutoCodePart, AjaxResult, TableDataInfo } from '@/types'
 
 // 查询编码分段列表
-export function listAutoCodePart(query: AutoCodePartQueryParams): Promise<TableDataInfo<SysAutoCodePart[]>> {
+export function listAutoCodePart(query: AutoCodePartQueryParams): Promise<TableDataInfo<SysAutoCodePart>> {
   return request({ url: '/mes/sys/autocodepart/list', method: 'get', params: query })
 }
 

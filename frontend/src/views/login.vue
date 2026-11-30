@@ -104,7 +104,7 @@ const footerContent = defaultSettings.footerContent
 const userStore = useUserStore()
 const route = useRoute()
 const router = useRouter()
-const { proxy } = getCurrentInstance()
+const { proxy } = getCurrentInstance() as any
 
 const loginForm = ref<LoginForm>({
   username: "",
@@ -177,9 +177,11 @@ function getCookie(): void {
   const username = Cookies.get("username")
   const password = Cookies.get("password")
   const rememberMe = Cookies.get("rememberMe")
+  // 用展开保留 code/uuid（验证码由验证码组件异步写入）
   loginForm.value = {
+    ...loginForm.value,
     username: username === undefined ? loginForm.value.username : username,
-    password: password === undefined ? loginForm.value.password : decrypt(password),
+    password: password === undefined ? loginForm.value.password : (decrypt(password) || ''),
     rememberMe: rememberMe === undefined ? false : Boolean(rememberMe)
   }
 }

@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { WmWarehouseQueryParams, WmWarehouse, AjaxResult, TableDataInfo } from '@/types'
 
-export function listWmWarehouse(q: WmWarehouseQueryParams): Promise<TableDataInfo<WmWarehouse[]>> {
+export function listWmWarehouse(q: WmWarehouseQueryParams): Promise<TableDataInfo<WmWarehouse>> {
   return request({ url: '/mes/wm/warehouse/list', method: 'get', params: q })
 }
 

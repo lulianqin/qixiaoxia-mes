@@ -161,7 +161,7 @@ function handleAdd() { reset(); open.value = true; title.value = '新增销售�
 function handleUpdate(row?: WmRtSales) {
   reset()
   const _id = row?.rtId || ids.value[0]
-  getWmRtSales(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改销售退货单表' })
+  getWmRtSales(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改销售退货单表' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

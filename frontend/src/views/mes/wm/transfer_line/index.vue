@@ -142,7 +142,7 @@ function handleAdd() { reset(); open.value = true; title.value = '新增调拨�
 function handleUpdate(row?: WmTransferLine) {
   reset()
   const _id = row?.lineId || ids.value[0]
-  getWmTransferLine(_id).then(r => { form.value = r.data; open.value = true; title.value = '修改调拨转移单行表' })
+  getWmTransferLine(_id).then(r => { form.value = r.data!; open.value = true; title.value = '修改调拨转移单行表' })
 }
 function submitForm() {
   proxy.$refs['formRef'].validate((v: boolean) => {

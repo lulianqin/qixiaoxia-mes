@@ -12,7 +12,7 @@
         :key="tag.path"
         :data-path="tag.path"
         :class="{ 'active': isActive(tag), 'has-icon': tagsIcon }"
-        :to="{ path: tag.path, query: tag.query, fullPath: tag.fullPath }"
+        :to="tagTo(tag)"
         class="tags-view-item"
         :style="tagActiveStyle(tag)"
         @click.middle="!isAffix(tag) ? closeSelectedTag(tag) : ''"
@@ -86,10 +86,15 @@ const canScrollRight = ref<boolean>(false)
 const isFullscreen = ref<boolean>(false)
 const hiddenElements = ref<any>([])
 
-const { proxy } = getCurrentInstance()
+const { proxy } = getCurrentInstance() as any
 const route = useRoute()
 const router = useRouter()
 const settingsStore = useSettingsStore()
+
+/** 标签跳转目标：保留 fullPath（含参数），避免 router-link 丢 query */
+function tagTo(tag: any) {
+  return { path: tag.path, query: tag.query, fullPath: tag.fullPath }
+}
 
 const visitedViews = computed(() => useTagsViewStore().visitedViews)
 const routes = computed(() => usePermissionStore().routes)

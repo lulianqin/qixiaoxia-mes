@@ -290,6 +290,7 @@ function loadExtAttrsByProduct(itemId: number, snapshot?: Record<string, any>, a
   getItem(itemId).then(r => {
     if (seq !== attrReqSeq || form.productId !== itemId || !showFlag.value) return
     const item = r.data
+    if (!item) return
     // 优先用传入快照（编辑已有行），否则用物料当前 extAttrs（新选料时快照）
     const hasSnapshot = !!(snapshot && Object.keys(snapshot).length)
     form.lineAttrs = hasSnapshot ? { ...snapshot } : { ...(item.extAttrs || {}) }

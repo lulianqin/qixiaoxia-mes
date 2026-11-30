@@ -112,7 +112,7 @@ function isFestival(slotData: any) {
 
 function solarDate2lunar(solarDate: string) {
   const solar = solarDate.split('-')
-  const ld = solar2lunar(solar[0], solar[1], solar[2])
+  const ld = solar2lunar(Number(solar[0]), Number(solar[1]), Number(solar[2]))
   const fest = [ld.festival, ld.lunarFestival, ld.Term].filter(Boolean).join('')
   return fest || (ld.IMonthCn + ld.IDayCn)
 }

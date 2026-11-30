@@ -6,6 +6,8 @@ export interface WmItemRecptLineQueryParams extends PageDomain {
   specification?: string
   unitOfMeasure?: string
   unitName?: string
+  /** 入库单ID（按单据查明细） */
+  recptId?: number
 }
 
 export interface WmItemRecptLine extends BaseEntity {
@@ -39,4 +41,8 @@ export interface WmItemRecptLine extends BaseEntity {
   quantityReceived?: number
   /** 逐件收货明细（开启实物流管理的物料：行=物料+批次，件=一卷/一根） */
   details?: any[]
+  /** 生产日期（纸质/食品类入库必填项之一） */
+  produceDate?: string
+  /** 批号 */
+  lotNumber?: string
 }
