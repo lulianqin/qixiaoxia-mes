@@ -211,10 +211,11 @@ import { treeselect } from '@/api/mes/md/itemtype'
 import { listAttrDef } from '@/api/mes/md/attr'
 import StockEditDialog from './StockEditDialog.vue'
 import StockImportDialog from './StockImportDialog.vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 
 const { proxy } = getCurrentInstance() as any
 const router = useRouter()
+const route = useRoute()
 
 const stockList = ref<WmMaterialStock[]>([])
 const warehouseOptions = ref<WmWarehouse[]>([])
@@ -360,6 +361,11 @@ onMounted(() => {
   loadWarehouseOptions()
   loadAttrMap()
   treeselect().then(r => { itemTypeTree.value = r.data || [] }).catch(() => {})
+  // 从「实物实例」页跳转过来：直接打开新增（逐件录入），并清掉 query 避免刷新重复弹窗
+  if (route.query.add === '1') {
+    handleAdd()
+    router.replace({ path: route.path })
+  }
 })
 getList()
 </script>

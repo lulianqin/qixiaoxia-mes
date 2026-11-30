@@ -13,6 +13,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="itemOrProduct" column="item_or_product" />
         <result property="orderNum"      column="order_num"       />
         <result property="enableFlag"    column="enable_flag"     />
+        <result property="instanceFlag"  column="instance_flag"   />
         <result property="remark"        column="remark"          />
         <result property="createBy"      column="create_by"       />
         <result property="createTime"    column="create_time"     />
@@ -22,7 +23,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <sql id="selectMdItemTypeVo">
         select item_type_id, factory_id, item_type_code, item_type_name, parent_type_id,
-               item_or_product, order_num, enable_flag, remark, create_by, create_time,
+               item_or_product, order_num, enable_flag, instance_flag, remark, create_by, create_time,
                update_by, update_time
         from qxx_md_item_type
     </sql>
@@ -73,6 +74,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="itemOrProduct != null and itemOrProduct != ''">item_or_product,</if>
             <if test="orderNum != null">order_num,</if>
             <if test="enableFlag != null and enableFlag != ''">enable_flag,</if>
+            <if test="instanceFlag != null and instanceFlag != ''">instance_flag,</if>
             <if test="remark != null">remark,</if>
             <if test="createBy != null">create_by,</if>
             <if test="createTime != null">create_time,</if>
@@ -85,6 +87,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="itemOrProduct != null and itemOrProduct != ''">#{itemOrProduct},</if>
             <if test="orderNum != null">#{orderNum},</if>
             <if test="enableFlag != null and enableFlag != ''">#{enableFlag},</if>
+            <if test="instanceFlag != null and instanceFlag != ''">#{instanceFlag},</if>
             <if test="remark != null">#{remark},</if>
             <if test="createBy != null">#{createBy},</if>
             <if test="createTime != null">#{createTime},</if>
@@ -101,6 +104,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="itemOrProduct != null and itemOrProduct != ''">item_or_product = #{itemOrProduct},</if>
             <if test="orderNum != null">order_num = #{orderNum},</if>
             <if test="enableFlag != null and enableFlag != ''">enable_flag = #{enableFlag},</if>
+            <if test="instanceFlag != null and instanceFlag != ''">instance_flag = #{instanceFlag},</if>
             <if test="remark != null">remark = #{remark},</if>
             <if test="createBy != null">create_by = #{createBy},</if>
             <if test="createTime != null">create_time = #{createTime},</if>

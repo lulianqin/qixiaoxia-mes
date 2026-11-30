@@ -130,6 +130,11 @@ public class WmItemRecptServiceImpl implements IWmItemRecptService
     private static final String LOCK_PREFIX = "wm:itemrecpt:";
     private static final long LOCK_WAIT_SEC = 10;
 
+    /** 实例模式：不建实例 */
+    private static final String INSTANCE_MODE_NONE = "0";
+    /** 实例模式：强制逐件（无逐件明细不允许过账） */
+    private static final String INSTANCE_MODE_MANUAL = "1";
+
     @PostConstruct
     void initTx() {
         this.txTemplate = new TransactionTemplate(transactionManager);
@@ -551,13 +556,23 @@ public class WmItemRecptServiceImpl implements IWmItemRecptService
         for (WmItemRecptLine line : lines) {
             if (line.getItemId() == null) continue;
             MdItemBatchConfig config = mdItemBatchConfigService.selectMdItemBatchConfigByItemId(line.getItemId());
-            if (config == null || !"1".equals(config.getInstanceFlag())) continue;
+            String instanceMode = config == null || config.getInstanceFlag() == null
+                    ? INSTANCE_MODE_NONE : config.getInstanceFlag();
+            if (INSTANCE_MODE_NONE.equals(instanceMode)) continue;
 
             WmItemRecptDetail query = new WmItemRecptDetail();
             query.setRecptId(header.getRecptId());
             query.setLineId(line.getLineId());
             List<WmItemRecptDetail> details = wmItemRecptDetailService.selectWmItemRecptDetailList(query);
-            if (details == null || details.isEmpty()) continue;
+            if (details == null || details.isEmpty()) {
+                // 强制逐件：没有逐件明细就不允许过账，否则库存量会对不上任何实物
+                if (INSTANCE_MODE_MANUAL.equals(instanceMode)) {
+                    throw new ServiceException("物料[" + line.getItemCode()
+                            + "]已开启强制逐件管理，请先在入库行录入实物实例，再确认收货");
+                }
+                // 自动单实例：不强制录件，按本行入库量生成一个实例
+                details = List.of(buildShadowDetail(line));
+            }
 
             WmTransaction txQuery = new WmTransaction();
             txQuery.setSourceDocType("wm_item_recpt");
@@ -608,13 +623,30 @@ public class WmItemRecptServiceImpl implements IWmItemRecptService
                 inst.setExtAttrs(d.getExtAttrs());
                 inst.setCreateBy(SecurityUtils.getUsername());
                 wmStockInstanceService.insertWmStockInstance(inst);
-                d.setInstanceId(inst.getInstanceId());
-                d.setMaterialStockId(tx.getMaterialStockId());
-                wmItemRecptDetailService.updateWmItemRecptDetail(d);
+                // 自动单实例场景没有真实的逐件明细行，跳过回写
+                if (d.getDetailId() != null) {
+                    d.setInstanceId(inst.getInstanceId());
+                    d.setMaterialStockId(tx.getMaterialStockId());
+                    wmItemRecptDetailService.updateWmItemRecptDetail(d);
+                }
                 seq++;
             }
             wmTransactionService.refreshInstanceAuxQuantity(tx.getMaterialStockId());
         }
+    }
+
+    /** 自动单实例模式下的临时明细：不落库，只用来承载本行的仓库/批次和数量 */
+    private WmItemRecptDetail buildShadowDetail(WmItemRecptLine line) {
+        WmItemRecptDetail d = new WmItemRecptDetail();
+        d.setBatchId(line.getBatchId());
+        d.setBatchCode(line.getBatchCode());
+        d.setWarehouseId(line.getWarehouseId());
+        d.setWarehouseCode(line.getWarehouseCode());
+        d.setWarehouseName(line.getWarehouseName());
+        d.setLocationId(line.getLocationId());
+        d.setAreaId(line.getAreaId());
+        d.setInstanceQuantity(line.getQuantityRecpt());
+        return d;
     }
 
     /** 构造批次匹配参数（供 getOrGenerateBatchCode） */

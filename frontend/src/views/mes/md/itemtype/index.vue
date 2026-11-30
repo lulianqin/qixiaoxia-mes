@@ -40,6 +40,11 @@
           <dict-tag :options="mes_item_type" :value="scope.row.itemOrProduct" />
         </template>
       </el-table-column>
+      <el-table-column label="实例模式" align="center" width="120">
+        <template #default="scope">
+          <el-tag size="small" :type="instTagType(scope.row.instanceFlag)">{{ instLabel(scope.row.instanceFlag) }}</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="创建时间" align="center" prop="createTime" width="180" :show-overflow-tooltip="true">
         <template #default="scope">
           <span>{{ scope.row.createTime }}</span>
@@ -102,7 +107,17 @@
               </el-radio-group>
             </el-form-item>
           </el-col>
+          <el-col :span="12">
+            <el-form-item label="实例模式">
+              <el-select v-model="form.instanceFlag" style="width:100%">
+                <el-option label="不建实例" value="0" />
+                <el-option label="强制逐件" value="1" />
+                <el-option label="自动单实例" value="2" />
+              </el-select>
+            </el-form-item>
+          </el-col>
         </el-row>
+        <div class="inst-hint">实例模式只作为新建物料时的默认值，运行时以物料自己的批次配置为准；改这里不影响已有物料。</div>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
@@ -294,6 +309,19 @@ const itemOrProductLabel = computed(() => {
   return found?.label || '—'
 })
 
+/** 实例模式：0-不建实例 1-强制逐件 2-自动单实例 */
+const INST_OPTIONS = [
+  { value: '0', label: '不建实例', type: 'info' },
+  { value: '1', label: '强制逐件', type: 'warning' },
+  { value: '2', label: '自动单实例', type: 'success' }
+]
+function instLabel(v?: string) {
+  return INST_OPTIONS.find(o => o.value === (v || '0'))?.label || '不建实例'
+}
+function instTagType(v?: string) {
+  return (INST_OPTIONS.find(o => o.value === (v || '0'))?.type || 'info') as any
+}
+
 const loading = ref(true)
 const showSearch = ref(true)
 const itemTypeList = ref<MdItemType[]>([])
@@ -338,7 +366,7 @@ function reset() {
   optType.value = undefined
   form.value = {
     itemTypeId: undefined, parentTypeId: undefined, itemTypeCode: '',
-    itemTypeName: undefined, orderNum: 1, itemOrProduct: '', enableFlag: '1'
+    itemTypeName: undefined, orderNum: 1, itemOrProduct: '', enableFlag: '1', instanceFlag: '0'
   }
   proxy.resetForm('formRef')
 }
@@ -680,4 +708,5 @@ getList()
 .attr-opt { display: flex; align-items: center; }
 .attr-opt-name { flex: 0 0 auto; }
 .ml6 { margin-left: 6px; }
+.inst-hint { margin: -6px 0 0 90px; font-size: 12px; color: var(--el-text-color-secondary); }
 </style>

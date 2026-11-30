@@ -108,41 +108,17 @@
     <PurOrderSelect ref="purOrderSelectRef" @onSelected="onPurOrderSelected" />
     <ItemSelect ref="itemSelectRef" @onSelected="onItemSelected" />
 
-    <!-- 逐件收货录入：一件一行，数量填该件实际重量/长度 -->
-    <el-dialog v-model="instEditorVisible" :title="`逐件录入 · ${instLine?.itemName || ''}`" width="780px" append-to-body>
-      <el-alert type="info" :closable="false" class="mb8"
-        title="按实际到货逐件登记：一卷/一根一行，数量填该件实际重量或长度；行的入库总量按各件合计自动回写。" />
-      <el-table :data="instRows" size="small" border max-height="380">
-        <el-table-column label="实例编号 / 供应商卷号" min-width="200">
-          <template #default="scope">
-            <el-input v-model="scope.row.instanceCode" size="small" placeholder="可留空，保存时自动生成" />
-          </template>
-        </el-table-column>
-        <el-table-column :label="`本件数量(${instLine?.unitName || instLine?.unitOfMeasure || ''})`" width="180" align="center">
-          <template #default="scope">
-            <el-input-number v-model="scope.row.instanceQuantity" :min="0" :precision="4" size="small" controls-position="right" style="width:160px" />
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="70" align="center">
-          <template #default="scope">
-            <el-button link type="danger" icon="Delete" @click="instRows.splice(scope.$index, 1)" />
-          </template>
-        </el-table-column>
-      </el-table>
-      <div class="inst-bar">
-        <el-button plain icon="Plus" size="small" @click="addInstanceRow">添加一件</el-button>
-        <span class="inst-total">合计：<b>{{ instTotal }}</b> {{ instLine?.unitName || '' }}</span>
-      </div>
-      <template #footer>
-        <el-button type="primary" @click="saveInstances">确 定</el-button>
-        <el-button @click="instEditorVisible = false">取 消</el-button>
-      </template>
-    </el-dialog>
+    <!-- 逐件收货录入：一件一行，数量填该件实际重量/长度（与库存新增共用组件） -->
+    <InstanceEditorDialog v-model="instEditorVisible" :item-name="instLine?.itemName"
+                          :unit-name="instLine?.unitName || instLine?.unitOfMeasure"
+                          :rows="instRows" :default-quantity="instLine?.quantityRecpt"
+                          tip="按实际到货逐件登记：一卷/一根一行，数量填该件实际重量或长度；行的入库总量按各件合计自动回写。"
+                          @confirm="saveInstances" />
   </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, getCurrentInstance } from 'vue'
+import { ref, reactive, getCurrentInstance } from 'vue'
 import type { WmItemRecpt } from '@/types/api/mes/wm/item_recpt'
 import type { WmItemRecptLine } from '@/types/api/mes/wm/item_recpt_line'
 import type { PurOrder } from '@/types/api/mes/pur/order'
@@ -155,6 +131,7 @@ import VendorSelect from '@/components/vendorSelect/single.vue'
 import WarehouseSelect from '@/components/warehouseSelect/single.vue'
 import PurOrderSelect from '@/components/purOrderSelect/single.vue'
 import ItemSelect from '@/components/itemSelect/single.vue'
+import InstanceEditorDialog from '../../components/InstanceEditorDialog.vue'
 
 const { proxy } = getCurrentInstance() as any
 
@@ -239,6 +216,7 @@ function reset() {
   lineList.value = []
   autoGenFlag.value = false
   submitting.value = false
+  instanceModeByItemId.clear()
 }
 
 function handleClose() { reset() }
@@ -293,44 +271,34 @@ function handleDelLine(idx: number) { lineList.value.splice(idx, 1) }
 const instEditorVisible = ref(false)
 const instLine = ref<any>(null)
 const instRows = ref<any[]>([])
-const instTotal = computed(() => Number(instRows.value.reduce((s: number, r: any) => s + (Number(r.instanceQuantity) || 0), 0).toFixed(4)))
 
-/** 打开逐件录入：先确认物料已开启「逐实物管理」，否则后端不会建实例 */
+/** 缓存行的实例模式（itemId → 0/1/2），避免保存时逐行回查 */
+const instanceModeByItemId = new Map<number, string>()
+
+/** 打开逐件录入：0 不建实例不允许录；1 强制逐件；2 自动单实例（可录可不录） */
 function openInstanceEditor(row: any) {
   if (!row?.itemId) { proxy.$modal.msgWarning('请先选择物料'); return }
   getBatchConfigByItemId(row.itemId).then((r: any) => {
-    const cfg = r.data
-    if (!cfg || cfg.instanceFlag !== '1') {
-      proxy.$modal.msgWarning('该物料未开启「逐实物管理」，请先到 物料管理-批次配置 开启后再逐件录入')
+    const mode = r?.data?.instanceFlag || '0'
+    if (mode === '0') {
+      proxy.$modal.msgWarning('该物料未开启实例管理，请先到 物料管理-批次配置 设为「强制逐件」或「自动单实例」')
       return
     }
+    instanceModeByItemId.set(row.itemId, mode)
     instLine.value = row
     instRows.value = (row.details && row.details.length)
       ? row.details.map((d: any) => ({ ...d }))
       : [{ instanceCode: '', instanceQuantity: row.quantityRecpt || null, batchId: row.batchId, batchCode: row.batchCode, warehouseId: row.warehouseId }]
     instEditorVisible.value = true
   }).catch(() => {
-    proxy.$modal.msgError('读取物料批次配置失败，无法判断是否逐件管理')
+    proxy.$modal.msgError('读取物料批次配置失败，无法判断实例模式')
   })
 }
 
-function addInstanceRow() {
-  instRows.value.push({
-    instanceCode: '',
-    instanceQuantity: null,
-    batchId: instLine.value?.batchId,
-    batchCode: instLine.value?.batchCode,
-    warehouseId: instLine.value?.warehouseId
-  })
-}
-
-/** 保存逐件明细：行入库量 = 各件合计 */
-function saveInstances() {
-  const rows = instRows.value.filter((r: any) => Number(r.instanceQuantity) > 0)
-  if (!rows.length) { proxy.$modal.msgWarning('请至少录入一件有效数量'); return }
+/** 逐件弹窗确定：行入库量 = 各件合计 */
+function saveInstances(rows: any[]) {
   instLine.value.details = rows
   instLine.value.quantityRecpt = Number(rows.reduce((s: number, r: any) => s + (Number(r.instanceQuantity) || 0), 0).toFixed(4))
-  instEditorVisible.value = false
 }
 
 function submitForm() {
@@ -351,16 +319,40 @@ function submitForm() {
         }
       }
     }
-    submitting.value = true
-    form.lines = lineList.value
-    const fn = form.recptId ? updateWmItemRecpt(form) : addWmItemRecpt(form)
-    fn.then(() => {
-      proxy.$modal.msgSuccess('保存成功')
-      show.value = false
-      emit('success')
-    }).finally(() => {
-      submitting.value = false
+    assertRequiredInstances().then(err => {
+      if (err) { proxy.$modal.msgError(err); return }
+      doSubmit()
     })
+  })
+}
+
+/** 强制逐件的物料必须有逐件明细；自动单实例允许不录，确认收货时后端按总量补 1 件 */
+async function assertRequiredInstances(): Promise<string | null> {
+  for (const l of lineList.value) {
+    if (!l.itemId) continue
+    let mode = instanceModeByItemId.get(l.itemId)
+    if (mode === undefined) {
+      const res: any = await getBatchConfigByItemId(l.itemId).catch(() => null)
+      mode = res?.data?.instanceFlag || '0'
+      instanceModeByItemId.set(l.itemId, mode as string)
+    }
+    if (mode === '1' && !(Array.isArray(l.details) && l.details.length)) {
+      return `物料[${l.itemCode}]已开启强制逐件管理，请先录入实物实例`
+    }
+  }
+  return null
+}
+
+function doSubmit() {
+  submitting.value = true
+  form.lines = lineList.value
+  const fn = form.recptId ? updateWmItemRecpt(form) : addWmItemRecpt(form)
+  fn.then(() => {
+    proxy.$modal.msgSuccess('保存成功')
+    show.value = false
+    emit('success')
+  }).finally(() => {
+    submitting.value = false
   })
 }
 

@@ -16,9 +16,11 @@ import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.domain.mes.md.MdItem;
+import com.ruoyi.system.domain.mes.md.MdItemBatchConfig;
 import com.ruoyi.system.domain.mes.md.MdItemType;
 import com.ruoyi.system.mapper.mes.md.MdItemMapper;
 import com.ruoyi.system.mapper.mes.md.MdItemTypeMapper;
+import com.ruoyi.system.service.mes.md.IMdItemBatchConfigService;
 import com.ruoyi.system.service.mes.md.IMdItemService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +47,8 @@ public class MdItemServiceImpl implements IMdItemService
     private MdItemMapper mdItemMapper;
     @Autowired
     private MdItemTypeMapper itemTypeMapper;
+    @Autowired
+    private IMdItemBatchConfigService mdItemBatchConfigService;
 
     @Override
     public List<MdItem> selectMdItemAllEnabled()
@@ -136,7 +140,45 @@ public class MdItemServiceImpl implements IMdItemService
             }
         }
 
-        return mdItemMapper.insertMdItem(mdItem);
+        int rows = mdItemMapper.insertMdItem(mdItem);
+        inheritInstanceMode(mdItem);
+        return rows;
+    }
+
+    /**
+     * 按分类「默认实例模式」初始化物料级批次配置（仅新建时）。
+     * 分类默认为 0 时不落配置行，保持「无配置 = 不建实例」的既有语义；
+     * 之后运行时只认物料级 instance_flag，改分类不影响已有物料的库存语义。
+     */
+    private void inheritInstanceMode(MdItem mdItem)
+    {
+        if (mdItem.getItemId() == null || mdItem.getItemTypeId() == null
+            || mdItem.getItemTypeId() <= 0)
+        {
+            return;
+        }
+        MdItemType type = itemTypeMapper.selectMdItemTypeById(mdItem.getItemTypeId());
+        if (type == null || StringUtils.isEmpty(type.getInstanceFlag())
+            || "0".equals(type.getInstanceFlag()))
+        {
+            return;
+        }
+        if (mdItemBatchConfigService.selectMdItemBatchConfigByItemId(mdItem.getItemId()) != null)
+        {
+            return;
+        }
+        MdItemBatchConfig config = new MdItemBatchConfig();
+        config.setItemId(mdItem.getItemId());
+        config.setProduceDateFlag("0");
+        config.setExpireDateFlag("0");
+        config.setRecptDateFlag("0");
+        config.setVendorFlag("0");
+        config.setWorkorderFlag("0");
+        config.setLotNumberFlag("0");
+        config.setQualityStatusFlag("0");
+        config.setInstanceFlag(type.getInstanceFlag());
+        config.setEnableFlag("1");
+        mdItemBatchConfigService.insertMdItemBatchConfig(config);
     }
 
     @Override

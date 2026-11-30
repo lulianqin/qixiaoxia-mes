@@ -13,10 +13,14 @@
       </el-row>
       <el-row>
         <el-col :span="8"><el-form-item label="质量状态"><el-switch v-model="form.qualityStatusFlag" active-value="1" inactive-value="0" /></el-form-item></el-col>
-        <el-col :span="10">
-          <el-form-item label="逐实物管理">
-            <el-switch v-model="form.instanceFlag" active-value="1" inactive-value="0" />
-            <span class="inst-tip">开启后按辅助单位（卷/根/桶）逐件登记收发，库存辅助数量=在库件数</span>
+        <el-col :span="14">
+          <el-form-item label="实例管理">
+            <el-select v-model="form.instanceFlag" style="width:220px">
+              <el-option label="不建实例（只记总量）" value="0" />
+              <el-option label="强制逐件（必须录卷/件）" value="1" />
+              <el-option label="自动单实例（不录则生成1件）" value="2" />
+            </el-select>
+            <span class="inst-tip">{{ instTip }}</span>
           </el-form-item>
         </el-col>
       </el-row>
@@ -27,8 +31,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, toRefs } from 'vue'
-import { getCurrentInstance } from 'vue'
+import { ref, reactive, toRefs, computed, getCurrentInstance } from 'vue'
 import type { MdItemBatchConfig } from '@/types/api/mes/md/batchconfig'
 import { getBatchConfigByItemId, addBatchConfig, updateBatchConfig } from '@/api/mes/md/batchconfig'
 
@@ -50,6 +53,13 @@ const data = reactive({
 })
 
 const { form } = toRefs(data)
+
+/** 三种实例模式的落地效果提示 */
+const instTip = computed(() => {
+  if (form.value.instanceFlag === '1') return '按辅助单位（卷/根/桶）逐件登记收发，库存辅助数量=在库件数'
+  if (form.value.instanceFlag === '2') return '允许逐件录入；未录件时按总量自动生成 1 个实例，避免库存对不上实物'
+  return '不生成实物实例，库存只按主单位记总量'
+})
 
 async function load(itemId: number) {
   try {

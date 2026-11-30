@@ -5,6 +5,17 @@
       <StockItemFields ref="itemRef" :form="form" :is-edit="isEdit" />
 
       <el-divider content-position="left">库存信息</el-divider>
+      <!-- 逐实物管理物料（纸张卷/钢管/油桶）：按件录入，库存量=各件合计 -->
+      <el-row v-if="instTracked" :gutter="12">
+        <el-col :span="24">
+          <el-form-item label="逐件录入">
+            <el-button type="primary" plain size="small" icon="List" @click="instVisible = true">
+              {{ instRows.length ? `已录 ${instRows.length} 件` : '按卷/件录入' }}
+            </el-button>
+            <span class="inst-hint">{{ instHint }}</span>
+          </el-form-item>
+        </el-col>
+      </el-row>
       <el-row :gutter="12">
         <el-col :span="8">
           <el-form-item label="仓库" prop="warehouseId">
@@ -69,6 +80,8 @@
         </el-col>
       </el-row>
     </el-form>
+    <InstanceEditorDialog v-model="instVisible" :item-name="form.itemName" :unit-name="form.unitName"
+                          :rows="instRows" :default-quantity="form.quantityOnhand" @confirm="onInstanceConfirm" />
     <template #footer>
       <el-button @click="emit('update:modelValue', false)">取消</el-button>
       <el-button type="primary" :loading="saving" @click="submit">保存</el-button>
@@ -87,6 +100,8 @@ import { listAllClient } from '@/api/mes/md/client'
 import { getItem } from '@/api/mes/md/item'
 import type { WmMaterialStock } from '@/types/api/mes/wm/material_stock'
 import StockItemFields from './StockItemFields.vue'
+import InstanceEditorDialog from '../components/InstanceEditorDialog.vue'
+import { useInstanceEntry } from './useInstanceEntry'
 
 const props = defineProps<{
   modelValue: boolean
@@ -105,6 +120,16 @@ const areaOptions = ref<any[]>([])
 const vendorOptions = ref<any[]>([])
 const clientOptions = ref<any[]>([])
 const form = reactive<any>({})
+const {
+  visible: instVisible, rows: instRows, mode: instMode, tracked: instTracked, total: instTotal,
+  onConfirm: onInstanceConfirm, validate: validateInstances, toPayload: toInstancePayload,
+  load: loadInstances
+} = useInstanceEntry(form, () => isEdit.value)
+
+/** 逐件提示：强制逐件必须录；自动单实例不录则后端按总量补 1 件 */
+const instHint = computed(() => instMode.value === '1'
+  ? `强制逐件：库存量按各件合计写入（${instTotal.value} ${form.unitName || ''}），不录无法保存`
+  : `整件管理：不录件时按总量自动生成 1 个实例（${instTotal.value || form.quantityOnhand || 0} ${form.unitName || ''}）`)
 
 const rules = computed(() => isEdit.value
   ? {
@@ -164,6 +189,8 @@ function init() {
   loadLocationOptions()
   loadVendorOptions()
   loadClientOptions()
+  // 重置并重新判定逐实物管理（同物料连续新增时 watch 不会触发，必须显式加载）
+  loadInstances(form.itemId)
   // 编辑态：补全物料档案里的产品尺寸/扩展属性/辅单位
   if (isEdit.value && r.itemId) {
     getItem(r.itemId).then((res: any) => {
@@ -222,11 +249,21 @@ async function submit() {
     ElMessage.warning(e?.message || '请完善扩展属性')
     return
   }
+  const instError = validateInstances()
+  if (instError) { ElMessage.warning(instError); return }
   saving.value = true
   try {
     const payload: any = { ...form }
     payload.itemExtAttrs = form.extAttrs || {}
     delete payload.extAttrs
+    if (instTracked.value && instRows.value.length) {
+      const instList = toInstancePayload()
+      if (instList.length) {
+        payload.instances = instList
+        payload.quantityOnhand = instTotal.value
+        payload.quantityOnhand2 = instList.length
+      }
+    }
     payload.quantityAvailable = payload.quantityOnhand
     payload.quantityAvailable2 = payload.quantityOnhand2
     const area = areaOptions.value.find((x: any) => x.areaId === payload.areaId)
@@ -278,3 +315,11 @@ async function submit() {
   }
 }
 </script>
+
+<style scoped>
+.inst-hint {
+  margin-left: 10px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+</style>

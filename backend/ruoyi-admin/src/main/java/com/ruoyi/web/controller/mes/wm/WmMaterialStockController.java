@@ -104,12 +104,16 @@ public class WmMaterialStockController extends BaseController
         return AjaxResult.success(mdItemService.findOrCreateForStock(spec));
     }
 
+    /**
+     * 新增库存：请求体可携带 instances（逐实物实例：一卷/一根/一桶）。
+     * 物料开启「逐实物管理」时按件录入，库存量取各件合计；未开启时按总量录入。
+     */
     @PreAuthorize("@ss.hasPermi('mes:wm:material_stock:add')")
     @Log(title = "库存记录表", businessType = BusinessType.INSERT)
     @PostMapping
     public AjaxResult add(@RequestBody WmMaterialStock entity)
     {
-        return toAjax(wmMaterialStockService.insertWmMaterialStock(entity));
+        return toAjax(wmMaterialStockService.addStockEntry(entity));
     }
 
     @PreAuthorize("@ss.hasPermi('mes:wm:material_stock:edit')")

@@ -9,6 +9,13 @@ public interface IWmMaterialStockService
     public List<WmMaterialStock> selectWmMaterialStockAll();
     public WmMaterialStock selectWmMaterialStockByMaterialStockId(Long materialStockId);
     public int insertWmMaterialStock(WmMaterialStock entity);
+
+    /**
+     * 新增库存（统一入口）：走库存事务服务 processTransaction 做桶定位/累加，
+     * 不再直插（避免同 uk_stock 重复新增触发唯一键冲突）。
+     * 物料开启「逐实物管理」时，instances 必填且库存量取各件合计，写桶后逐件建实例并刷新辅助数量。
+     */
+    public int addStockEntry(WmMaterialStock entity);
     public int updateWmMaterialStock(WmMaterialStock entity);
     public int deleteWmMaterialStockByMaterialStockId(Long materialStockId);
     public int deleteWmMaterialStockByMaterialStockIds(Long[] materialStockIds);

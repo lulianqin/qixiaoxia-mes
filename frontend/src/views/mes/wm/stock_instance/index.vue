@@ -26,7 +26,7 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['mes:wm:stock_instance:add']">期初建件</el-button>
+        <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['mes:wm:stock_instance:add']">新增实物</el-button>
       </el-col>
       <el-col :span="1.5">
         <el-button type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()" v-hasPermi="['mes:wm:stock_instance:remove']">删除</el-button>
@@ -80,7 +80,7 @@
     <!-- 期初建件 / 修改 -->
     <el-dialog :title="title" v-model="open" width="680px" append-to-body>
       <el-alert type="info" :closable="false" class="mb8"
-        title="一件实物一行：一卷纸 / 一根钢管 / 一桶油墨。入库数量填该件按主单位计量的实际数量，剩余数量默认等于入库数量。" />
+        title="一件实物一行：一卷纸 / 一根钢管 / 一桶油墨。入库数量填该件按主单位计量的实际数量，剩余数量默认等于入库数量。修改数量会自动同步调整所属库存，保证账实一致。" />
       <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
         <el-row>
           <el-col :span="12">
@@ -185,6 +185,7 @@
 
 <script setup lang="ts" name="WmStockInstance">
 import { ref, reactive, toRefs, getCurrentInstance } from 'vue'
+import { useRouter } from 'vue-router'
 import type { WmStockInstance, WmStockInstanceQueryParams } from '@/types/api/mes/wm/stock_instance'
 import { listWmStockInstance, getWmStockInstance, addWmStockInstance, updateWmStockInstance, delWmStockInstance } from '@/api/mes/wm/stock_instance'
 import QrCode from '@/components/QrCode/index.vue'
@@ -194,6 +195,7 @@ import ItemSelect from '@/components/itemSelect/single.vue'
 import WarehouseSelect from '@/components/warehouseSelect/single.vue'
 
 const { proxy } = getCurrentInstance() as any
+const router = useRouter()
 
 const STATUS_OPTIONS = [
   { value: 'IN_STOCK', label: '在库' },
@@ -312,10 +314,12 @@ function resetForm() {
   proxy.resetForm('formRef')
 }
 
+/**
+ * 实物实例必须挂在库存桶上，才有数量来源。
+ * 统一走「库存现有量 → 新增（逐件录入）」，避免建出没有库存的孤立实例。
+ */
 function handleAdd() {
-  resetForm()
-  title.value = '期初建件'
-  open.value = true
+  router.push({ path: '/mes/wm/material_stock', query: { add: '1' } })
 }
 
 function handleUpdate(row: WmStockInstance) {
@@ -342,7 +346,7 @@ function submitForm() {
 
 function handleDelete(row?: WmStockInstance) {
   const delIds = row?.instanceId ? [row.instanceId] : ids.value
-  proxy.$modal.confirm('确认删除选中的实物实例？删除后该件的收发痕迹将无法追溯。').then(() => {
+  proxy.$modal.confirm('确认删除选中的实物实例？删除后该件的剩余量会从所属库存中扣减，收发痕迹也无法追溯。').then(() => {
     return delWmStockInstance(delIds)
   }).then(() => {
     getList()

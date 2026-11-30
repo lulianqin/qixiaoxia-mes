@@ -35,6 +35,17 @@ public interface IWmStockInstanceService
 
     public int insertWmStockInstance(WmStockInstance entity);
 
+    /**
+     * 按实物实例批量建件（库存新增 / 期初建件共用）。
+     * template 携带物料、批次、仓库、供应商等身份字段；每件各自数量写入 original/remaining。
+     * instanceCode 为空时自动生成「物料编码-时间戳-序号」，重号自动顺延；手填编号重复则报错。
+     * 调用方负责在写完后刷新库存桶辅助数量（= 在库件数）。
+     *
+     * @return 实际写入的实例（已回填 instanceId），跳过的无效行不返回
+     */
+    public List<WmStockInstance> createInstancesForStock(Long materialStockId, WmStockInstance template,
+                                                         List<WmStockInstance> instances);
+
     public int updateWmStockInstance(WmStockInstance entity);
 
     public int deleteWmStockInstanceById(Long instanceId);

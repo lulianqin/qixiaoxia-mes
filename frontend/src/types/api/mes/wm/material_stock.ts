@@ -67,4 +67,6 @@ export interface WmMaterialStock extends BaseEntity {
   itemTypeName?: string
   packageSpec?: string
   itemExtAttrs?: Record<string, any>
+  /** 新增入参：逐实物实例明细（物料开启「逐实物管理」时必填，库存量取各件合计） */
+  instances?: { instanceCode?: string; originalQuantity?: number }[]
 }

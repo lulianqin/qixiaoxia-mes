@@ -161,6 +161,12 @@ public class WmMaterialStock extends BaseEntity
     /** 物料分类扩展属性（门幅/克重/材质等，物料档案） */
     private java.util.Map<String, Object> itemExtAttrs;
 
+    /**
+     * 新增入参专用（非表字段）：逐实物实例明细（一卷/一根/一桶）。
+     * 物料开启「逐实物管理」(instance_flag=1) 时必填，数量按各件合计写入库存桶。
+     */
+    private java.util.List<WmStockInstance> instances;
+
     public Long getMaterialStockId() { return materialStockId; }
     public void setMaterialStockId(Long v) { this.materialStockId = v; }
 
@@ -303,6 +309,9 @@ public class WmMaterialStock extends BaseEntity
 
     public java.util.Map<String, Object> getItemExtAttrs() { return itemExtAttrs; }
     public void setItemExtAttrs(java.util.Map<String, Object> v) { this.itemExtAttrs = v; }
+
+    public java.util.List<WmStockInstance> getInstances() { return instances; }
+    public void setInstances(java.util.List<WmStockInstance> v) { this.instances = v; }
 
     @Override
     public String toString() {

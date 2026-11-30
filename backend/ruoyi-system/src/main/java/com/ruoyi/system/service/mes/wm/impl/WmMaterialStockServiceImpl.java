@@ -1,30 +1,65 @@
 package com.ruoyi.system.service.mes.wm.impl;
 
 import java.math.BigDecimal;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.SecurityUtils;
+import com.ruoyi.system.domain.mes.md.MdItemBatchConfig;
 import com.ruoyi.system.domain.mes.wm.WmMaterialStock;
+import com.ruoyi.system.domain.mes.wm.WmStockInstance;
 import com.ruoyi.system.domain.mes.wm.WmTransaction;
 import com.ruoyi.system.mapper.mes.wm.WmMaterialStockMapper;
 import com.ruoyi.system.mapper.mes.wm.WmTransactionMapper;
+import com.ruoyi.system.service.mes.md.IMdItemBatchConfigService;
 import com.ruoyi.system.service.mes.wm.IWmMaterialStockService;
+import com.ruoyi.system.service.mes.wm.IWmStockInstanceService;
+import com.ruoyi.system.service.mes.wm.IWmTransactionService;
 
 @Service
 public class WmMaterialStockServiceImpl implements IWmMaterialStockService
 {
+    private static final Logger log = LoggerFactory.getLogger(WmMaterialStockServiceImpl.class);
+
     /** 库存手工维护的来源单类型 */
     private static final String SOURCE_DOC_TYPE = "wm_material_stock";
+
+    /** 手工新增流水单号序号（同一秒内多次新增时保证单号不同） */
+    private static final AtomicInteger MANUAL_SEQ = new AtomicInteger();
+
+    private static final String CODE_TIME_PATTERN = "yyyyMMddHHmmss";
+
+    /** 实例模式：不建实例（只记总量） */
+    private static final String MODE_NONE = "0";
+    /** 实例模式：强制逐件（必须录 N 件） */
+    private static final String MODE_MANUAL = "1";
+    /** 实例模式：自动单实例（允许逐件，未录件时按总量生成 1 件） */
+    private static final String MODE_AUTO = "2";
 
     @Autowired
     private WmMaterialStockMapper wmMaterialStockMapper;
 
     @Autowired
     private WmTransactionMapper wmTransactionMapper;
+
+    @Autowired
+    private IWmTransactionService wmTransactionService;
+
+    @Autowired
+    private IWmStockInstanceService wmStockInstanceService;
+
+    @Autowired
+    private IMdItemBatchConfigService mdItemBatchConfigService;
 
     @Override
     public List<WmMaterialStock> selectWmMaterialStockList(WmMaterialStock entity) {
@@ -42,15 +77,195 @@ public class WmMaterialStockServiceImpl implements IWmMaterialStockService
     }
 
     @Override
-    @Transactional
     public int insertWmMaterialStock(WmMaterialStock entity) {
-        entity.setCreateTime(DateUtils.getNowDate());
-        if (entity.getCreateBy() == null) entity.setCreateBy(SecurityUtils.getUsername());
-        int rows = wmMaterialStockMapper.insertWmMaterialStock(entity);
-        // 手工新增留痕：前值 0 → 后值
-        writeTxn(entity, "MANUAL_IN", BigDecimal.ZERO,
-                nvl(entity.getQuantityOnhand()), "MANUAL", null, "手工新增库存");
-        return rows;
+        return addStockEntry(entity);
+    }
+
+    /**
+     * 新增库存统一入口：库存桶交给 processTransaction（锁 + 事务 + uk_stock 定位/累加）。
+     * 不在此方法上加 @Transactional —— 保证「先锁后事务」，与库存事务服务的并发模型一致。
+     */
+    @Override
+    public int addStockEntry(WmMaterialStock entity) {
+        if (entity == null || entity.getItemId() == null) {
+            throw new ServiceException("请先选择物料");
+        }
+        if (entity.getWarehouseId() == null) {
+            throw new ServiceException("请选择入库仓库");
+        }
+        String instanceMode = resolveInstanceMode(entity.getItemId());
+        List<WmStockInstance> instances = entity.getInstances();
+        if (MODE_NONE.equals(instanceMode)) {
+            if (instances != null && !instances.isEmpty()) {
+                throw new ServiceException("物料未开启实物实例管理，不能按件录入；请先在物料档案-批次配置中设置");
+            }
+        } else if (MODE_MANUAL.equals(instanceMode)) {
+            assertInstances(instances);
+        } else if (instances == null || instances.isEmpty()) {
+            // 自动单实例：不强制逐件，按本次总量补一个实例，避免出现无法对应到件/卷的库存量
+            instances = autoSingleInstance(nvl(entity.getQuantityOnhand()));
+        }
+        boolean instanceTracked = !MODE_NONE.equals(instanceMode);
+        BigDecimal total = instanceTracked ? sumInstances(instances) : nvl(entity.getQuantityOnhand());
+        if (total.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ServiceException("库存数量必须大于 0");
+        }
+
+        WmTransaction done = wmTransactionService.processTransaction(buildManualInTxn(entity, total));
+        Long stockId = done.getMaterialStockId();
+        if (stockId == null) {
+            throw new ServiceException("库存写入失败，请重试");
+        }
+        if (instanceTracked) {
+            try {
+                wmStockInstanceService.createInstancesForStock(stockId, buildInstanceTemplate(entity), instances);
+                wmTransactionService.refreshInstanceAuxQuantity(stockId);
+            } catch (RuntimeException e) {
+                // 建件失败时冲销已加上的库存量，避免账实不符
+                rollbackManualIn(entity, stockId, total);
+                throw e;
+            }
+        }
+        applyStockExtras(stockId, entity);
+        return 1;
+    }
+
+    /** 物料级实例模式（0 不建 / 1 强制逐件 / 2 自动单实例），未配置视为 0 */
+    private String resolveInstanceMode(Long itemId) {
+        MdItemBatchConfig config = mdItemBatchConfigService.selectMdItemBatchConfigByItemId(itemId);
+        if (config == null || config.getInstanceFlag() == null || config.getInstanceFlag().isEmpty()) {
+            return MODE_NONE;
+        }
+        return config.getInstanceFlag();
+    }
+
+    /** 自动单实例：整件语义，一个实例承载本次全部数量 */
+    private List<WmStockInstance> autoSingleInstance(BigDecimal total) {
+        WmStockInstance one = new WmStockInstance();
+        one.setOriginalQuantity(total);
+        one.setRemainingQuantity(total);
+        return List.of(one);
+    }
+
+    /** 逐件录入非空、每件数量 > 0、手填编号不重复 */
+    private void assertInstances(List<WmStockInstance> instances) {
+        if (instances == null || instances.isEmpty()) {
+            throw new ServiceException("该物料已开启强制逐件管理，请按卷/件录入至少一件");
+        }
+        Set<String> codes = new HashSet<>();
+        for (WmStockInstance inst : instances) {
+            if (instanceQty(inst).compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ServiceException("每件数量必须大于 0");
+            }
+            String code = inst.getInstanceCode() == null ? "" : inst.getInstanceCode().trim();
+            if (!code.isEmpty() && !codes.add(code)) {
+                throw new ServiceException("实例编号[" + code + "]在本次录入中重复");
+            }
+        }
+    }
+
+    private BigDecimal sumInstances(List<WmStockInstance> instances) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (WmStockInstance inst : instances) {
+            total = total.add(instanceQty(inst));
+        }
+        return total;
+    }
+
+    private BigDecimal instanceQty(WmStockInstance inst) {
+        return inst == null ? BigDecimal.ZERO
+                : nvl(inst.getOriginalQuantity() != null ? inst.getOriginalQuantity() : inst.getRemainingQuantity());
+    }
+
+    /**
+     * 构造手工入库事务。source_doc_id 用毫秒时间戳占位（该列 NOT NULL）：
+     * 幂等判定还要求 source_line_id 相等，手工录入不填行号，因此不会被当成重复单据。
+     * sourceDocCode 每次生成唯一单号，便于流水追溯。
+     */
+    private WmTransaction buildManualInTxn(WmMaterialStock stock, BigDecimal quantity) {
+        WmTransaction tx = new WmTransaction();
+        tx.setTransactionType("MANUAL_IN");
+        tx.setSourceDocType(SOURCE_DOC_TYPE);
+        tx.setSourceDocId(System.currentTimeMillis());
+        tx.setSourceDocCode(manualDocCode());
+        tx.setItemId(stock.getItemId());
+        tx.setItemCode(stock.getItemCode());
+        tx.setItemName(stock.getItemName());
+        tx.setSpecification(stock.getSpecification());
+        tx.setUnitOfMeasure(stock.getUnitOfMeasure());
+        tx.setUnitName(stock.getUnitName());
+        tx.setQuantity(quantity);
+        tx.setBatchId(stock.getBatchId());
+        tx.setBatchCode(stock.getBatchCode());
+        tx.setWarehouseId(stock.getWarehouseId());
+        tx.setWarehouseCode(stock.getWarehouseCode());
+        tx.setWarehouseName(stock.getWarehouseName());
+        tx.setLocationId(stock.getLocationId());
+        tx.setAreaId(stock.getAreaId());
+        tx.setVendorId(stock.getVendorId());
+        tx.setClientId(stock.getClientId());
+        tx.setTransactionTime(DateUtils.getNowDate());
+        tx.setOperationSource("MANUAL");
+        tx.setRemark("手工新增库存");
+        return tx;
+    }
+
+    private String manualDocCode() {
+        String ts = new SimpleDateFormat(CODE_TIME_PATTERN).format(new Date());
+        return "MI" + ts + String.format("%04d", MANUAL_SEQ.incrementAndGet() % 10000);
+    }
+
+    /** 实例身份字段模板：物料 / 批次 / 供应商 / 仓库 / 库位 / 主单位 / 实例类型 */
+    private WmStockInstance buildInstanceTemplate(WmMaterialStock stock) {
+        WmStockInstance t = new WmStockInstance();
+        t.setItemId(stock.getItemId());
+        t.setItemCode(stock.getItemCode());
+        t.setItemName(stock.getItemName());
+        t.setSpecification(stock.getSpecification());
+        t.setBatchId(stock.getBatchId());
+        t.setBatchCode(stock.getBatchCode());
+        t.setVendorId(stock.getVendorId());
+        t.setVendorCode(stock.getVendorCode());
+        t.setVendorName(stock.getVendorName());
+        t.setWarehouseId(stock.getWarehouseId());
+        t.setWarehouseCode(stock.getWarehouseCode());
+        t.setWarehouseName(stock.getWarehouseName());
+        t.setLocationId(stock.getLocationId());
+        t.setAreaId(stock.getAreaId());
+        t.setQuantityUom(stock.getUnitOfMeasure());
+        t.setInstanceType(stock.getUnit2());
+        return t;
+    }
+
+    /** processTransaction 不携带展示类字段（客户/PO/备注/库区名等），写桶后单独回写；直接走 mapper 不产生流水 */
+    private void applyStockExtras(Long stockId, WmMaterialStock entity) {
+        WmMaterialStock patch = new WmMaterialStock();
+        patch.setMaterialStockId(stockId);
+        patch.setLocationCode(entity.getLocationCode());
+        patch.setLocationName(entity.getLocationName());
+        patch.setAreaCode(entity.getAreaCode());
+        patch.setAreaName(entity.getAreaName());
+        patch.setClientId(entity.getClientId());
+        patch.setClientName(entity.getClientName());
+        patch.setPoNo(entity.getPoNo());
+        patch.setSourceOrderCode(entity.getSourceOrderCode());
+        patch.setExpireDate(entity.getExpireDate());
+        patch.setLotNumber(entity.getLotNumber());
+        patch.setStocktakeDate(entity.getStocktakeDate());
+        patch.setRemark(entity.getRemark());
+        patch.setUpdateTime(DateUtils.getNowDate());
+        wmMaterialStockMapper.updateWmMaterialStock(patch);
+    }
+
+    /** 建件失败后的补偿：按同口径写一笔负数入库，把库存桶数量退回 */
+    private void rollbackManualIn(WmMaterialStock entity, Long stockId, BigDecimal total) {
+        try {
+            WmTransaction undo = buildManualInTxn(entity, total.negate());
+            undo.setRemark("手工新增库存失败回滚");
+            wmTransactionService.processTransaction(undo);
+        } catch (RuntimeException ex) {
+            log.error("手工新增库存回滚失败，materialStockId={}，数量={}", stockId, total, ex);
+        }
     }
 
     @Override

@@ -47,6 +47,13 @@ public class MdItemType extends BaseEntity
     @Excel(name = "是否启用", readConverterExp = "1=是,0=否")
     private String enableFlag;
 
+    /**
+     * 默认实例模式（只作为物料建档时的初始值，运行时以物料级批次配置为准）：
+     * 0-不建实例，1-强制逐件，2-自动单实例
+     */
+    @Excel(name = "默认实例模式", readConverterExp = "0=不建实例,1=强制逐件,2=自动单实例")
+    private String instanceFlag;
+
     /** 子分类列表（内存树结构） */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private List<MdItemType> children = new ArrayList<>();
@@ -129,6 +136,16 @@ public class MdItemType extends BaseEntity
     public void setEnableFlag(String enableFlag)
     {
         this.enableFlag = enableFlag;
+    }
+
+    public String getInstanceFlag()
+    {
+        return instanceFlag;
+    }
+
+    public void setInstanceFlag(String instanceFlag)
+    {
+        this.instanceFlag = instanceFlag;
     }
 
     public List<MdItemType> getChildren()
