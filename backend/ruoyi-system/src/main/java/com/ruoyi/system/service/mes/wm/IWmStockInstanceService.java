@@ -48,6 +48,16 @@ public interface IWmStockInstanceService
 
     public int updateWmStockInstance(WmStockInstance entity);
 
+    /**
+     * 按清单编辑某库存桶下的实物实例（库存现有量-编辑弹窗）。
+     * 带 instanceId 的按剩余量更新（数量 0 或不在清单中的现有在库实例会被删除），
+     * 不带 instanceId 的新增一件；最后按实例剩余合计校正库存桶数量与件数。
+     *
+     * @param template 新建件时使用的身份字段（物料/批次/仓库/供应商等），一般取库存记录
+     */
+    public void applyStockInstanceEdits(Long materialStockId, WmStockInstance template,
+                                        List<WmStockInstance> instances);
+
     public int deleteWmStockInstanceById(Long instanceId);
 
     public int deleteWmStockInstanceByIds(Long[] instanceIds);

@@ -4,8 +4,11 @@ import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -257,6 +260,77 @@ public class WmStockInstanceServiceImpl implements IWmStockInstanceService
             syncStockWithInstances(stockId, "删除实物实例", null, lastCode);
         }
         return rows;
+    }
+
+    @Override
+    @Transactional
+    public void applyStockInstanceEdits(Long materialStockId, WmStockInstance template,
+                                        List<WmStockInstance> instances) {
+        if (materialStockId == null) {
+            throw new ServiceException("库存记录不存在");
+        }
+        Map<Long, WmStockInstance> existing = new LinkedHashMap<>();
+        for (WmStockInstance inst : wmStockInstanceMapper.selectActiveByStockId(materialStockId)) {
+            existing.put(inst.getInstanceId(), inst);
+        }
+        Set<Long> kept = new HashSet<>();
+        for (WmStockInstance row : instances == null ? List.<WmStockInstance>of() : instances) {
+            BigDecimal qty = editedQuantity(row);
+            if (qty.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;   // 数量清 0 / 空行：视为删除该件
+            }
+            if (row.getInstanceId() == null) {
+                createInstancesForStock(materialStockId, template, List.of(row));
+                continue;
+            }
+            WmStockInstance old = existing.get(row.getInstanceId());
+            if (old == null) {
+                continue;   // 不属于该库存桶，或已用完不在在库清单，忽略
+            }
+            updateInstanceQuantity(old, row, qty);
+            kept.add(old.getInstanceId());
+        }
+        List<Long> removed = new ArrayList<>();
+        for (Long id : existing.keySet()) {
+            if (!kept.contains(id)) {
+                removed.add(id);
+            }
+        }
+        if (!removed.isEmpty()) {
+            wmStockInstanceMapper.deleteWmStockInstanceByIds(removed.toArray(new Long[0]));
+        }
+        // 统一按「剩余合计」校正库存桶，只写一笔调整流水
+        syncStockWithInstances(materialStockId, "手工编辑库存实例", null, null);
+    }
+
+    /** 编辑清单里代表现有库存量的字段：优先 remaining，其次 original */
+    private BigDecimal editedQuantity(WmStockInstance row) {
+        if (row == null) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal qty = row.getRemainingQuantity() != null
+                ? row.getRemainingQuantity() : row.getOriginalQuantity();
+        return nvl(qty);
+    }
+
+    /** 改单件：编号变更要查重，原始数量只增不减，状态按剩余量推导 */
+    private void updateInstanceQuantity(WmStockInstance old, WmStockInstance row, BigDecimal qty) {
+        WmStockInstance patch = new WmStockInstance();
+        patch.setInstanceId(old.getInstanceId());
+        String code = row.getInstanceCode() == null ? "" : row.getInstanceCode().trim();
+        if (!code.isEmpty() && !code.equals(old.getInstanceCode())) {
+            if (wmStockInstanceMapper.selectWmStockInstanceByCode(code) != null) {
+                throw new ServiceException("实例编号[" + code + "]已存在，请更换");
+            }
+            patch.setInstanceCode(code);
+        }
+        BigDecimal original = old.getOriginalQuantity() == null ? qty : old.getOriginalQuantity();
+        patch.setOriginalQuantity(qty.compareTo(original) > 0 ? qty : original);
+        patch.setRemainingQuantity(qty);
+        patch.setStatus(deriveStatus(qty, patch.getOriginalQuantity()));
+        patch.setUpdateBy(currentUsername());
+        patch.setUpdateTime(DateUtils.getNowDate());
+        wmStockInstanceMapper.updateWmStockInstance(patch);
     }
 
     /**

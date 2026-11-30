@@ -1,14 +1,17 @@
 <template>
-  <el-dialog :model-value="modelValue" :title="`逐件录入 · ${itemName || ''}`" width="780px" append-to-body
+  <el-dialog :model-value="modelValue" :title="dialogTitle" width="820px" append-to-body
              @update:model-value="(v: boolean) => emit('update:modelValue', v)" @open="reset">
-    <el-alert type="info" :closable="false" class="mb8" :title="tip" />
-    <el-table :data="rows" size="small" border max-height="380">
+    <el-alert type="info" :closable="false" class="mb8" :title="tipText" />
+    <el-table :data="rows" size="small" border max-height="380" v-loading="loading">
       <el-table-column label="实例编号 / 供应商卷号" min-width="220">
         <template #default="scope">
           <el-input v-model="scope.row.instanceCode" size="small" placeholder="可留空，保存时自动生成" />
         </template>
       </el-table-column>
-      <el-table-column :label="`本件数量(${unitName || ''})`" width="180" align="center">
+      <el-table-column v-if="isEdit" label="原始数量" width="100" align="right">
+        <template #default="scope">{{ scope.row.originalQuantity ?? '-' }}</template>
+      </el-table-column>
+      <el-table-column :label="quantityLabel" width="180" align="center">
         <template #default="scope">
           <el-input-number v-model="scope.row.instanceQuantity" :min="0" :precision="4" size="small"
                            controls-position="right" style="width:160px" />
@@ -22,7 +25,7 @@
     </el-table>
     <div class="inst-bar">
       <el-button plain icon="Plus" size="small" @click="addRow">添加一件</el-button>
-      <span class="inst-total">合计：<b>{{ total }}</b> {{ unitName || '' }}</span>
+      <span class="inst-total">{{ isEdit ? '剩余合计' : '合计' }}：<b>{{ total }}</b> {{ unitName || '' }}</span>
     </div>
     <template #footer>
       <el-button type="primary" @click="confirm">确 定</el-button>
@@ -37,7 +40,8 @@ import { ElMessage } from 'element-plus'
 
 /**
  * 逐实物实例录入（一卷纸 / 一根钢管 / 一桶油墨）：
- * 采购入库、库存新增共用。父组件只负责把结果挂到自己的单据/库存上。
+ * 采购入库、库存新增、库存编辑共用。父组件只负责把结果挂到自己的单据/库存上。
+ * mode=edit 时行内数量代表「剩余数量」（现有库存量），改 0 或删行即删除该件。
  */
 const props = withDefaults(defineProps<{
   modelValue: boolean
@@ -46,22 +50,36 @@ const props = withDefaults(defineProps<{
   tip?: string
   rows?: any[]
   defaultQuantity?: number | null
+  mode?: 'create' | 'edit'
+  loading?: boolean
 }>(), {
   itemName: '',
   unitName: '',
-  tip: '按实际逐件登记：一卷/一根一行，数量填该件实际重量或长度。',
+  tip: '',
   rows: () => [],
-  defaultQuantity: null
+  defaultQuantity: null,
+  mode: 'create',
+  loading: false
 })
 const emit = defineEmits<{ 'update:modelValue': [boolean]; confirm: [any[]] }>()
+
+const isEdit = computed(() => props.mode === 'edit')
+const dialogTitle = computed(() => `${isEdit.value ? '管理实物件' : '逐件录入'} · ${props.itemName || ''}`)
+const quantityLabel = computed(() => `${isEdit.value ? '剩余数量' : '本件数量'}(${props.unitName || ''})`)
+const tipText = computed(() => props.tip || (isEdit.value
+  ? '改各件的「剩余数量」即为该件现有库存量；改为 0 或删行＝删除这一件，库存量按各件合计回写。'
+  : '按实际逐件登记：一卷/一根一行，数量填该件实际重量或长度。'))
 
 const rows = ref<any[]>([])
 const total = computed(() => Number(rows.value.reduce((s: number, r: any) => s + (Number(r.instanceQuantity) || 0), 0).toFixed(4)))
 
 function reset() {
-  rows.value = props.rows?.length
-    ? props.rows.map((r: any) => ({ ...r }))
-    : [newRow(props.defaultQuantity)]
+  if (props.rows?.length) {
+    rows.value = props.rows.map((r: any) => ({ ...r }))
+    return
+  }
+  // 编辑态本就没有实物件时留空，避免凭空多出一行；新增态带一行当前总量方便拆件
+  rows.value = isEdit.value ? [] : [newRow(props.defaultQuantity)]
 }
 
 function newRow(qty: number | null = null) {
@@ -75,10 +93,16 @@ function addRow() {
 function confirm() {
   const valid = rows.value.filter((r: any) => Number(r.instanceQuantity) > 0)
   if (!valid.length) {
-    ElMessage.warning('请至少录入一件有效数量')
+    ElMessage.warning(isEdit.value
+      ? '请至少保留一件；如需清零库存，请直接删除整条库存记录'
+      : '请至少录入一件有效数量')
     return
   }
-  emit('confirm', valid)
+  // 编辑态把「改为 0 的已有件」也提交，后端据此移除对应实物
+  const payload = isEdit.value
+    ? rows.value.filter((r: any) => r.instanceId || Number(r.instanceQuantity) > 0)
+    : valid
+  emit('confirm', payload)
   emit('update:modelValue', false)
 }
 </script>

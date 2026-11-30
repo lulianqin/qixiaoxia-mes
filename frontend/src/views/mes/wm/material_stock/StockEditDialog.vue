@@ -2,38 +2,49 @@
   <el-dialog :model-value="modelValue" :title="isEdit ? '编辑库存' : '新增库存'" width="1040px" append-to-body
              @update:model-value="(v: boolean) => emit('update:modelValue', v)" @open="init">
     <el-form ref="formRef" :model="form" :rules="rules" label-width="110px" size="small">
-      <StockItemFields ref="itemRef" :form="form" :is-edit="isEdit" />
+      <StockItemFields ref="itemRef" :form="form" :is-edit="isEdit" :quantity-locked="instQtyLocked" />
 
       <el-divider content-position="left">库存信息</el-divider>
       <!-- 逐实物管理物料（纸张卷/钢管/油桶）：按件录入，库存量=各件合计 -->
       <el-row v-if="instTracked" :gutter="12">
         <el-col :span="24">
-          <el-form-item label="逐件录入">
+          <el-form-item :label="isEdit ? '实物件' : '逐件录入'">
             <el-button type="primary" plain size="small" icon="List" @click="instVisible = true">
-              {{ instRows.length ? `已录 ${instRows.length} 件` : '按卷/件录入' }}
+              {{ instRows.length
+                ? (isEdit ? `管理实物件（${instRows.length} 件）` : `已录 ${instRows.length} 件`)
+                : (isEdit ? '添加实物件' : '按卷/件录入') }}
             </el-button>
             <span class="inst-hint">{{ instHint }}</span>
+          </el-form-item>
+        </el-col>
+      </el-row>
+      <el-row v-else-if="form.itemId" :gutter="12">
+        <el-col :span="24">
+          <el-form-item label="实物件">
+            <span class="inst-hint inst-hint-warn">该物料未开启实物实例管理，库存只按总量记账；如需按卷/件管理，请到「物料档案 - 批次配置」开启逐件或自动单实例</span>
           </el-form-item>
         </el-col>
       </el-row>
       <el-row :gutter="12">
         <el-col :span="8">
           <el-form-item label="仓库" prop="warehouseId">
-            <el-select v-model="form.warehouseId" filterable style="width:100%" placeholder="请选择" @change="onWarehouseChange">
+            <el-select v-model="form.warehouseId" filterable style="width:100%" placeholder="请选择"
+                       :disabled="instQtyLocked" @change="onWarehouseChange">
               <el-option v-for="w in warehouseOptions" :key="w.warehouseId" :label="w.warehouseName" :value="w.warehouseId" />
             </el-select>
           </el-form-item>
         </el-col>
         <el-col :span="8">
           <el-form-item label="库区">
-            <el-select v-model="form.locationId" filterable clearable style="width:100%" placeholder="可空" @change="onLocationChange">
+            <el-select v-model="form.locationId" filterable clearable style="width:100%" placeholder="可空"
+                       :disabled="instQtyLocked" @change="onLocationChange">
               <el-option v-for="l in locationOptions" :key="l.locationId" :label="l.locationName" :value="l.locationId" />
             </el-select>
           </el-form-item>
         </el-col>
         <el-col :span="8">
           <el-form-item label="库位">
-            <el-select v-model="form.areaId" filterable clearable style="width:100%" placeholder="可空">
+            <el-select v-model="form.areaId" filterable clearable style="width:100%" placeholder="可空" :disabled="instQtyLocked">
               <el-option v-for="a in areaOptions" :key="a.areaId" :label="a.areaName" :value="a.areaId" />
             </el-select>
           </el-form-item>
@@ -55,7 +66,9 @@
           </el-form-item>
         </el-col>
         <el-col :span="8">
-          <el-form-item label="批次号"><el-input v-model="form.batchCode" placeholder="可空" /></el-form-item>
+          <el-form-item label="批次号">
+            <el-input v-model="form.batchCode" placeholder="可空" :disabled="instQtyLocked" />
+          </el-form-item>
         </el-col>
       </el-row>
       <el-row :gutter="12">
@@ -81,7 +94,8 @@
       </el-row>
     </el-form>
     <InstanceEditorDialog v-model="instVisible" :item-name="form.itemName" :unit-name="form.unitName"
-                          :rows="instRows" :default-quantity="form.quantityOnhand" @confirm="onInstanceConfirm" />
+                          :rows="instRows" :default-quantity="form.quantityOnhand" :loading="instLoading"
+                          :mode="isEdit ? 'edit' : 'create'" @confirm="onInstanceConfirm" />
     <template #footer>
       <el-button @click="emit('update:modelValue', false)">取消</el-button>
       <el-button type="primary" :loading="saving" @click="submit">保存</el-button>
@@ -122,14 +136,23 @@ const clientOptions = ref<any[]>([])
 const form = reactive<any>({})
 const {
   visible: instVisible, rows: instRows, mode: instMode, tracked: instTracked, total: instTotal,
+  pieceCount: instPieceCount, loading: instLoading,
   onConfirm: onInstanceConfirm, validate: validateInstances, toPayload: toInstancePayload,
   load: loadInstances
 } = useInstanceEntry(form, () => isEdit.value)
 
-/** 逐件提示：强制逐件必须录；自动单实例不录则后端按总量补 1 件 */
-const instHint = computed(() => instMode.value === '1'
-  ? `强制逐件：库存量按各件合计写入（${instTotal.value} ${form.unitName || ''}），不录无法保存`
-  : `整件管理：不录件时按总量自动生成 1 个实例（${instTotal.value || form.quantityOnhand || 0} ${form.unitName || ''}）`)
+/** 逐件提示：编辑态说明改件口径；新增态说明强制/自动两种模式 */
+const instHint = computed(() => {
+  if (isEdit.value) {
+    return '改各件剩余量即为现有库存量，数量清 0 或删行＝删除该件；换仓/换库位请走库存调拨'
+  }
+  return instMode.value === '1'
+    ? `强制逐件：库存量按各件合计写入（${instTotal.value} ${form.unitName || ''}），不录无法保存`
+    : `整件管理：不录件时按总量自动生成 1 个实例（${instTotal.value || form.quantityOnhand || 0} ${form.unitName || ''}）`
+})
+
+/** 已录实物件时数量由各件合计决定，主/辅数量输入锁死 */
+const instQtyLocked = computed(() => instTracked.value && instRows.value.length > 0)
 
 const rules = computed(() => isEdit.value
   ? {
@@ -256,16 +279,16 @@ async function submit() {
     const payload: any = { ...form }
     payload.itemExtAttrs = form.extAttrs || {}
     delete payload.extAttrs
-    if (instTracked.value && instRows.value.length) {
-      const instList = toInstancePayload()
-      if (instList.length) {
-        payload.instances = instList
-        payload.quantityOnhand = instTotal.value
-        payload.quantityOnhand2 = instList.length
-      }
+    // 逐实物管理：新增传建件清单，编辑传「期望保留的完整清单」（数量 0 的件由后端删除）
+    const instList = instTracked.value ? toInstancePayload() : []
+    if (instList.length) {
+      payload.instances = instList
+      payload.quantityOnhand = instTotal.value
+      payload.quantityOnhand2 = instPieceCount.value
+    } else {
+      payload.quantityAvailable = payload.quantityOnhand
+      payload.quantityAvailable2 = payload.quantityOnhand2
     }
-    payload.quantityAvailable = payload.quantityOnhand
-    payload.quantityAvailable2 = payload.quantityOnhand2
     const area = areaOptions.value.find((x: any) => x.areaId === payload.areaId)
     if (area) { payload.areaCode = area.areaCode; payload.areaName = area.areaName }
 
@@ -321,5 +344,9 @@ async function submit() {
   margin-left: 10px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+.inst-hint-warn {
+  margin-left: 0;
+  color: var(--el-color-warning);
 }
 </style>

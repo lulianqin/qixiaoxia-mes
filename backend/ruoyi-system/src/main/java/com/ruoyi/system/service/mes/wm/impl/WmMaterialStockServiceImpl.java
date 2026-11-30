@@ -273,13 +273,33 @@ public class WmMaterialStockServiceImpl implements IWmMaterialStockService
     public int updateWmMaterialStock(WmMaterialStock entity) {
         WmMaterialStock before = wmMaterialStockMapper
                 .selectWmMaterialStockByMaterialStockId(entity.getMaterialStockId());
+        if (before == null) {
+            throw new ServiceException("库存记录不存在：" + entity.getMaterialStockId());
+        }
+        // 携带实例清单时，库存量由「各件剩余合计」决定：先同步实例并校正库存桶，再更新其它字段
+        boolean instanceEdit = entity.getInstances() != null
+                && !MODE_NONE.equals(resolveInstanceMode(before.getItemId()));
+        if (instanceEdit) {
+            wmStockInstanceService.applyStockInstanceEdits(before.getMaterialStockId(),
+                    buildInstanceTemplate(before), entity.getInstances());
+            // 数量相关字段交给实例同步口径，避免前端传值把合计覆盖掉
+            entity.setQuantityOnhand(null);
+            entity.setQuantityAvailable(null);
+            entity.setQuantityOnhand2(null);
+            entity.setQuantityAvailable2(null);
+        }
         entity.setUpdateTime(DateUtils.getNowDate());
         if (entity.getUpdateBy() == null) entity.setUpdateBy(SecurityUtils.getUsername());
         int rows = wmMaterialStockMapper.updateWmMaterialStock(entity);
-        WmMaterialStock after = before == null ? entity : merge(before, entity);
-        writeTxn(after, "MANUAL_ADJUST",
-                before == null ? null : nvl(before.getQuantityOnhand()),
-                nvl(after.getQuantityOnhand()), "MANUAL", null, "手工编辑库存");
+        if (instanceEdit) {
+            // 数量差额已由实例同步记 ADJUST 流水，不再重复记汇总流水
+            return rows;
+        }
+        WmMaterialStock after = wmMaterialStockMapper
+                .selectWmMaterialStockByMaterialStockId(entity.getMaterialStockId());
+        WmMaterialStock snapshot = after == null ? merge(before, entity) : after;
+        writeTxn(snapshot, "MANUAL_ADJUST", nvl(before.getQuantityOnhand()),
+                nvl(snapshot.getQuantityOnhand()), "MANUAL", null, "手工编辑库存");
         return rows;
     }
 

@@ -96,9 +96,9 @@
       <el-table-column label="系统订单号" align="center" prop="sourceOrderCode" width="130" :show-overflow-tooltip="true">
         <template #default="scope">{{ scope.row.sourceOrderCode || '-' }}</template>
       </el-table-column>
-      <el-table-column label="物料属性" align="center" min-width="180">
+      <el-table-column label="物料属性" align="left" min-width="200" class-name="attr-cell">
         <template #default="scope">
-          <span>{{ attrText(scope.row.itemExtAttrs) }}</span>
+          <span>{{ attrText(scope.row.itemExtAttrs, '\n') }}</span>
         </template>
       </el-table-column>
       <el-table-column label="批次号" align="center" prop="batchCode" width="130">
@@ -321,8 +321,8 @@ function handleDelete() {
     return delWmMaterialStock(ids.value)
   }).then(() => { getList(); proxy.$modal.msgSuccess('删除成功') }).catch(() => {})
 }
-/** 物料属性一行展示：中文名+单位:值（属性来自物料档案） */
-function attrText(attrs?: Record<string, any>) {
+/** 物料属性展示：中文名+单位:值（属性来自物料档案）；sep 控制分隔方式，表格列用换行逐条展示 */
+function attrText(attrs?: Record<string, any>, sep = ' / ') {
   if (!attrs) return '-'
   const parts = Object.keys(attrs)
     .filter(k => attrs[k] !== null && attrs[k] !== undefined && attrs[k] !== '')
@@ -332,7 +332,7 @@ function attrText(attrs?: Record<string, any>) {
       const unit = def?.attrUnit ? def.attrUnit : ''
       return `${name}:${attrs[k]}${unit}`
     })
-  return parts.length ? parts.join(' / ') : '-'
+  return parts.length ? parts.join(sep) : '-'
 }
 function loadAttrMap() {
   listAttrDef({ enableFlag: '1' } as any).then((res: any) => {
@@ -371,6 +371,16 @@ getList()
 </script>
 
 <style lang="scss" scoped>
+/* 物料属性列：允许换行，逐条完整展示（全局样式对普通单元格做了 nowrap 截断） */
+:deep(.attr-cell .cell) {
+  white-space: pre-wrap !important;
+  word-break: break-word;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.4;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
 .occu-pending {
   color: #e6a23c;
   font-weight: 600;

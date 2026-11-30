@@ -25,6 +25,8 @@ export interface WmBatch extends BaseEntity {
   vendorName?: string
   workorderId?: number
   workorderCode?: string
+  /** 生产批号 */
+  lotNumber?: string
   qualityStatus?: string
   status?: string
 }

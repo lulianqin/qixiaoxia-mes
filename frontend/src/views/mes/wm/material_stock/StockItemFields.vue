@@ -51,17 +51,24 @@
     <el-row :gutter="12">
       <el-col :span="8">
         <el-form-item label="主单位数量" prop="quantityOnhand">
-          <el-input-number v-model="form.quantityOnhand" :min="0" :precision="4" controls-position="right" style="width:100%">
+          <el-input-number v-model="form.quantityOnhand" :min="0" :precision="4" controls-position="right"
+                           :disabled="quantityLocked" style="width:100%">
             <template #suffix><span class="unit-suffix">{{ form.unitName }}</span></template>
           </el-input-number>
         </el-form-item>
       </el-col>
       <el-col v-if="form.unit2" :span="8">
         <el-form-item label="辅助单位数量">
-          <el-input-number v-model="form.quantityOnhand2" :min="0" :precision="4" controls-position="right" style="width:100%">
+          <el-input-number v-model="form.quantityOnhand2" :min="0" :precision="4" controls-position="right"
+                           :disabled="quantityLocked" style="width:100%">
             <template #suffix><span class="unit-suffix">{{ form.unit2Name || form.unit2 }}</span></template>
           </el-input-number>
         </el-form-item>
+      </el-col>
+    </el-row>
+    <el-row v-if="quantityLocked" :gutter="12">
+      <el-col :span="24">
+        <div class="qty-lock-tip">数量由实物件合计决定，请点下方「实物件 / 逐件录入」维护各件</div>
       </el-col>
     </el-row>
     <el-row :gutter="12">
@@ -102,6 +109,8 @@ import ExtAttrForm from '@/components/ExtAttrForm/index.vue'
 const props = defineProps<{
   form: any
   isEdit: boolean
+  /** 逐实物管理时数量由各件合计决定，数量输入锁死 */
+  quantityLocked?: boolean
 }>()
 
 const itemLoading = ref(false)
@@ -197,5 +206,10 @@ defineExpose({ validate })
   color: #909399;
   font-size: 12px;
   white-space: nowrap;
+}
+.qty-lock-tip {
+  margin: -6px 0 8px 110px;
+  font-size: 12px;
+  color: var(--el-color-warning);
 }
 </style>
