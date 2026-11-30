@@ -281,7 +281,7 @@ function openInstanceEditor(row: any) {
   getBatchConfigByItemId(row.itemId).then((r: any) => {
     const mode = r?.data?.instanceFlag || '0'
     if (mode === '0') {
-      proxy.$modal.msgWarning('该物料未开启实例管理，请先到 物料管理-批次配置 设为「强制逐件」或「自动单实例」')
+      proxy.$modal.msgWarning('该物料未开启实例管理，请先到 物料档案 - 基本信息 - 实物件管理 设为「强制逐件」或「自动单实例」')
       return
     }
     instanceModeByItemId.set(row.itemId, mode)

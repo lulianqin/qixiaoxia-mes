@@ -162,9 +162,12 @@
             <el-row v-if="form.unit2">
               <el-col :span="12">
                 <el-form-item label="换算率">
-                  <el-input-number v-model="form.conversionRate" :precision="4" :step="1" :min="0" style="width: 100%" placeholder="1本=多少辅" />
+                  <el-input-number v-model="form.conversionRate" :precision="4" :step="1" :min="0" style="width: 100%" placeholder="1本=多少辅" @change="unitTouched = true" />
                 </el-form-item>
               </el-col>
+            </el-row>
+            <el-row v-if="unitDefaultHint">
+              <el-col :span="24"><div class="field-hint">{{ unitDefaultHint }}</div></el-col>
             </el-row>
             <el-row>
               <el-col :span="12">
@@ -192,8 +195,15 @@
             </el-row>
             <el-row>
               <el-col :span="12"><el-form-item label="启用批次管理"><el-switch v-model="form.batchFlag" active-value="1" inactive-value="0" /></el-form-item></el-col>
-              <!-- 高价值物资暂无业务消费，先隐藏（保留字段默认值，启用后改开关即可恢复） -->
-              <el-col v-if="HIGH_VALUE_ENABLED" :span="12"><el-form-item label="高价值物资"><el-switch v-model="form.highValue" active-value="1" inactive-value="0" /></el-form-item></el-col>
+              <el-col :span="12">
+                <el-form-item label="实物件管理">
+                  <el-select v-model="form.instanceFlag" style="width:100%" @change="instTouched = true">
+                    <el-option label="只记总量（不建实物件）" value="0" />
+                    <el-option label="强制逐件（必须录卷/件）" value="1" />
+                    <el-option label="自动单实例（不录则生成 1 件）" value="2" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
             </el-row>
             <el-row>
               <el-col :span="12"><el-form-item label="安全库存"><el-switch v-model="form.safeStockFlag" active-value="1" inactive-value="0" /></el-form-item></el-col>
@@ -204,6 +214,15 @@
                     <el-radio value="0">否</el-radio>
                   </el-radio-group>
                 </el-form-item>
+              </el-col>
+            </el-row>
+            <!-- 高价值物资暂无业务消费，先隐藏（保留字段默认值，启用后改开关即可恢复） -->
+            <el-row v-if="HIGH_VALUE_ENABLED">
+              <el-col :span="12"><el-form-item label="高价值物资"><el-switch v-model="form.highValue" active-value="1" inactive-value="0" /></el-form-item></el-col>
+            </el-row>
+            <el-row>
+              <el-col :span="24">
+                <div class="field-hint">「启用批次管理」标识该物料按批次管理；「实物件管理」决定是否按卷/件登记实物，两者互不影响。分类的实例模式只是新建默认值。</div>
               </el-col>
             </el-row>
             <el-row v-if="form.safeStockFlag === '1'">
@@ -227,10 +246,6 @@
         <!-- BOM组成 tab (编辑时显示) -->
         <el-tab-pane label="BOM组成" name="bom" v-if="form.itemId != null">
           <ItemBom ref="itemBomRef" :itemId="form.itemId" />
-        </el-tab-pane>
-        <!-- 批次配置 tab (暂隐藏：配置项暂无业务消费，待启用后由 BATCH_CONFIG_ENABLED 打开) -->
-        <el-tab-pane label="批次配置" name="batch" v-if="BATCH_CONFIG_ENABLED && form.itemId != null">
-          <BatchConfig ref="batchConfigRef" :itemId="form.itemId" />
         </el-tab-pane>
       </el-tabs>
       <template #footer>
@@ -300,10 +315,10 @@ import type { MdItem, ItemQueryParams } from '@/types/api/mes/md/item'
 import type { MdItemTypeAttr } from '@/types/api/mes/md/attr'
 import type { TreeSelect } from '@/types/api/common'
 import { listItem, getItem, delItem, addItem, updateItem, specVariantItem } from '@/api/mes/md/item'
-import { treeselect, getItemtype } from '@/api/mes/md/itemtype'
+import { treeselect, getItemtype, getEffUnitDefaults } from '@/api/mes/md/itemtype'
+import { getBatchConfigByItemId } from '@/api/mes/md/batchconfig'
 import { getEffAttrSchema, listAttrDef } from '@/api/mes/md/attr'
 import { listAllUnitmeasure } from '@/api/mes/md/unitmeasure'
-import BatchConfig from './components/BatchConfig.vue'
 import ItemBom from './components/ItemBom.vue'
 import ExtAttrForm from '@/components/ExtAttrForm/index.vue'
 
@@ -338,14 +353,21 @@ const itemTypeTree = ref<TreeSelect[]>([])
 const unitOptions = ref<any[]>([])
 const filterText = ref<string>('')
 const treeRef = ref<any>(null)
-const batchConfigRef = ref<any>(null)
 const itemBomRef = ref<any>(null)
-// 批次配置页签开关：当前批次配置仅存储、无业务消费，先隐藏避免误导
-const BATCH_CONFIG_ENABLED = false
 // 高价值物资暂无业务消费，先隐藏（字段默认值保留，后续启用只需打开开关）
 const HIGH_VALUE_ENABLED = false
 const effAttrSchema = ref<MdItemTypeAttr[]>([])
 const skuAttrSchema = ref<MdItemTypeAttr[]>([])
+
+/** 新增态：用户手改过单位/实例模式后，切换分类不再用分类默认值覆盖 */
+const unitTouched = ref(false)
+const instTouched = ref(false)
+const unitDefaultSource = ref('')
+let defaultReqSeq = 0
+const unitDefaultHint = computed(() => {
+  if (optType.value !== 'add' || !unitDefaultSource.value) return ''
+  return `已按分类「${unitDefaultSource.value}」（含上级分类继承）带出默认单位，可直接修改；修改分类默认值不影响已有物料。`
+})
 const attrMap = ref<Record<string, { attrName: string; attrUnit?: string }>>({})
 const extAttrFormRef = ref<any>(null)
 const skuExtAttrFormRef = ref<any>(null)
@@ -416,7 +438,40 @@ function syncItemTypeName() {
     }
     // 拉取该分类的有效属性 schema（含继承），供扩展属性 tab 动态渲染
     loadEffAttrSchema(form.value.itemTypeId)
+    // 带出分类默认单位（含父链继承）与建档默认实例模式
+    applyTypeDefaults(form.value.itemTypeId, node?.label)
   }
+}
+
+/** 选分类时带出默认单位/实例模式；仅新增态生效，用户手改过单位后不再覆盖 */
+function applyTypeDefaults(typeId: number, typeName?: string) {
+  if (optType.value !== 'add') return
+  const seq = ++defaultReqSeq
+  getEffUnitDefaults(typeId).then(res => {
+    if (seq !== defaultReqSeq) return // 快速连续切换分类，丢弃过期响应
+    const d = res.data || {}
+    if (d.instanceFlag && !instTouched.value) form.value.instanceFlag = d.instanceFlag
+    if (unitTouched.value) return
+    let hit = false
+    if (d.defaultUnitOfMeasure) {
+      form.value.unitOfMeasure = d.defaultUnitOfMeasure
+      form.value.unitName = d.defaultUnitName || d.defaultUnitOfMeasure
+      hit = true
+    }
+    if (d.defaultUnit2) {
+      form.value.unit2 = d.defaultUnit2
+      form.value.unit2Name = d.defaultUnit2Name || d.defaultUnit2
+      hit = true
+    } else {
+      form.value.unit2 = undefined
+      form.value.unit2Name = undefined
+    }
+    if (d.defaultConversionRate != null) {
+      form.value.conversionRate = Number(d.defaultConversionRate)
+      hit = true
+    }
+    unitDefaultSource.value = hit ? (typeName || '当前分类') : ''
+  }).catch(() => { unitDefaultSource.value = '' })
 }
 
 /** 获取分类有效属性 schema（含继承） */
@@ -472,10 +527,12 @@ function handleNodeClick(data: any) {
 }
 
 function onUnitChange(code: string) {
+  unitTouched.value = true
   const found = unitOptions.value.find((u: any) => u.unitCode === code)
   if (found) form.value.unitName = found.unitName
 }
 function onUnit2Change(code: string) {
+  unitTouched.value = true
   const found = unitOptions.value.find((u: any) => u.unitCode === code)
   if (found) form.value.unit2Name = found.unitName
 }
@@ -524,8 +581,12 @@ function reset() {
   optType.value = undefined
   autoGenFlag.value = false
   form.value = { enableFlag: '1', batchFlag: '1', safeStockFlag: '0', highValue: '0', conversionRate: 1.0, parentId: 0,
-    extAttrs: {} } as MdItem
+    instanceFlag: '0', extAttrs: {} } as MdItem
   effAttrSchema.value = []
+  unitTouched.value = false
+  instTouched.value = false
+  unitDefaultSource.value = ''
+  defaultReqSeq++
   activeTab.value = 'basic'
   proxy?.resetForm('formRef')
 }
@@ -564,7 +625,13 @@ function handleUpdate(row?: MdItem) {
       // 编辑时按物料分类拉取有效属性 schema（含继承）
       if (form.value.itemTypeId) loadEffAttrSchema(form.value.itemTypeId)
       open.value = true; title.value = '修改物料'
-      nextTick(() => { if (batchConfigRef.value) batchConfigRef.value.load(itemId); if (itemBomRef.value) itemBomRef.value.load() })
+      nextTick(() => {
+        if (itemBomRef.value) itemBomRef.value.load()
+        // 基本信息展示当前实例模式：运行时判据在物料级批次配置，不在物料主表
+        getBatchConfigByItemId(itemId)
+          .then(r => { form.value.instanceFlag = r.data?.instanceFlag || '0' })
+          .catch(() => { form.value.instanceFlag = '0' })
+      })
     })
   })
 }
@@ -627,10 +694,6 @@ async function submitForm() {
   }
   syncItemTypeName()
   if (form.value.itemId != undefined) {
-    try {
-      // 批次配置随物料编辑【确认】一并保存（tab 仅编辑态显示，静默保存不重复提示）
-      await batchConfigRef.value?.save?.(true)
-    } catch { /* 批次配置保存失败不阻断物料保存 */ }
     updateItem(form.value).then(() => { proxy.$modal.msgSuccess('修改成功'); open.value = false; getList() })
   } else {
     addItem(form.value).then(() => { proxy.$modal.msgSuccess('新增成功'); open.value = false; getList() })
@@ -687,4 +750,5 @@ getList()
 :deep(.el-form-item__label) { padding-right: 16px !important; }
 /* SKU 弹窗扩展属性：占满内容区，避免 label 与多行控件垂直居中错位 */
 :deep(.sku-ext-attr-item .el-form-item__content) { display: block; line-height: normal; }
+.field-hint { font-size: 12px; color: var(--el-text-color-secondary); line-height: 1.5; padding: 2px 0 8px; }
 </style>

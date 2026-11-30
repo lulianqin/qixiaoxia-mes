@@ -22,6 +22,7 @@ import com.ruoyi.system.mapper.mes.md.MdItemMapper;
 import com.ruoyi.system.mapper.mes.md.MdItemTypeMapper;
 import com.ruoyi.system.service.mes.md.IMdItemBatchConfigService;
 import com.ruoyi.system.service.mes.md.IMdItemService;
+import com.ruoyi.system.service.mes.md.IMdItemTypeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +48,8 @@ public class MdItemServiceImpl implements IMdItemService
     private MdItemMapper mdItemMapper;
     @Autowired
     private MdItemTypeMapper itemTypeMapper;
+    @Autowired
+    private IMdItemTypeService mdItemTypeService;
     @Autowired
     private IMdItemBatchConfigService mdItemBatchConfigService;
 
@@ -140,15 +143,61 @@ public class MdItemServiceImpl implements IMdItemService
             }
         }
 
+        // 分类默认单位兜底：变体优先继承父物料，仍为空的字段才按分类（含父链继承）补默认值
+        applyTypeUnitDefaults(mdItem);
+
         int rows = mdItemMapper.insertMdItem(mdItem);
         inheritInstanceMode(mdItem);
         return rows;
     }
 
     /**
+     * 把分类有效默认单位（含父链继承）回填到新建物料；物料上显式填写的值优先。
+     * 只影响新建，改分类默认值不会回写已有物料（与实例模式默认值口径一致）。
+     */
+    private void applyTypeUnitDefaults(MdItem mdItem)
+    {
+        if (mdItemTypeService == null || mdItem.getItemTypeId() == null
+            || mdItem.getItemTypeId() <= 0)
+        {
+            return;
+        }
+        MdItemType defaults = mdItemTypeService.selectEffUnitDefaults(mdItem.getItemTypeId());
+        fillUnitDefaults(mdItem, defaults);
+    }
+
+    /** 用分类默认值补齐物料上仍为空的单位字段，名称缺失时用编码兜底（unit_name 非空约束） */
+    private void fillUnitDefaults(MdItem mdItem, MdItemType defaults)
+    {
+        if (defaults == null)
+        {
+            return;
+        }
+        if (StringUtils.isEmpty(mdItem.getUnitOfMeasure())
+            && StringUtils.isNotEmpty(defaults.getDefaultUnitOfMeasure()))
+        {
+            mdItem.setUnitOfMeasure(defaults.getDefaultUnitOfMeasure());
+            mdItem.setUnitName(StringUtils.isNotEmpty(defaults.getDefaultUnitName())
+                ? defaults.getDefaultUnitName() : defaults.getDefaultUnitOfMeasure());
+        }
+        if (StringUtils.isEmpty(mdItem.getUnit2())
+            && StringUtils.isNotEmpty(defaults.getDefaultUnit2()))
+        {
+            mdItem.setUnit2(defaults.getDefaultUnit2());
+            mdItem.setUnit2Name(StringUtils.isNotEmpty(defaults.getDefaultUnit2Name())
+                ? defaults.getDefaultUnit2Name() : defaults.getDefaultUnit2());
+        }
+        if (mdItem.getConversionRate() == null && defaults.getDefaultConversionRate() != null)
+        {
+            mdItem.setConversionRate(defaults.getDefaultConversionRate());
+        }
+    }
+
+    /**
      * 按分类「默认实例模式」初始化物料级批次配置（仅新建时）。
      * 分类默认为 0 时不落配置行，保持「无配置 = 不建实例」的既有语义；
      * 之后运行时只认物料级 instance_flag，改分类不影响已有物料的库存语义。
+     * <p>物料表单/库存新增页显式选择的模式优先于分类默认（含显式 0 覆盖分类的 1/2）。
      */
     private void inheritInstanceMode(MdItem mdItem)
     {
@@ -158,8 +207,9 @@ public class MdItemServiceImpl implements IMdItemService
             return;
         }
         MdItemType type = itemTypeMapper.selectMdItemTypeById(mdItem.getItemTypeId());
-        if (type == null || StringUtils.isEmpty(type.getInstanceFlag())
-            || "0".equals(type.getInstanceFlag()))
+        String flag = StringUtils.isNotEmpty(mdItem.getInstanceFlag())
+            ? mdItem.getInstanceFlag() : (type == null ? null : type.getInstanceFlag());
+        if (StringUtils.isEmpty(flag) || "0".equals(flag))
         {
             return;
         }
@@ -167,7 +217,7 @@ public class MdItemServiceImpl implements IMdItemService
         {
             return;
         }
-        mdItemBatchConfigService.insertMdItemBatchConfig(newBatchConfig(mdItem.getItemId(), type.getInstanceFlag()));
+        mdItemBatchConfigService.insertMdItemBatchConfig(newBatchConfig(mdItem.getItemId(), flag));
     }
 
     /** 新建物料级批次配置行：批次属性开关全关，只落实例模式 */
@@ -210,7 +260,7 @@ public class MdItemServiceImpl implements IMdItemService
         }
         if ("0".equals(instanceFlag))
         {
-            throw new ServiceException("该物料已开启实物件管理，如需改为按总量入库，请到「物料档案-批次配置」调整");
+            throw new ServiceException("该物料已开启实物件管理，如需改为按总量入库，请到「物料档案 - 基本信息 - 实物件管理」调整");
         }
         if (config == null)
         {
@@ -279,6 +329,11 @@ public class MdItemServiceImpl implements IMdItemService
             return existed;
         }
 
+        // 分类默认单位优先（含父链继承），整棵分类链都没配时才退回 PCS/个
+        if (StringUtils.isEmpty(spec.getUnitOfMeasure()) && mdItemTypeService != null)
+        {
+            fillUnitDefaults(spec, mdItemTypeService.selectEffUnitDefaults(type.getItemTypeId()));
+        }
         if (StringUtils.isEmpty(spec.getUnitOfMeasure())) spec.setUnitOfMeasure("PCS");
         if (StringUtils.isEmpty(spec.getUnitName())) spec.setUnitName("个");
         spec.setItemCode(generateStockItemCode(type));
@@ -545,7 +600,45 @@ public class MdItemServiceImpl implements IMdItemService
     {
         resolveItemTypeId(mdItem);
         mdItem.setUpdateTime(DateUtils.getNowDate());
-        return mdItemMapper.updateMdItem(mdItem);
+        int rows = mdItemMapper.updateMdItem(mdItem);
+        // 物料档案里调整实物件管理方式：直接落物料级批次配置（允许任意方向切换）
+        syncItemInstanceMode(mdItem.getItemId(), mdItem.getInstanceFlag());
+        return rows;
+    }
+
+    /**
+     * 物料档案修改时同步实例模式到物料级批次配置。
+     * <p>仅在携带 instanceFlag 时处理，不影响仅更新其他字段的调用；
+     * 无配置行且选择总量口径时保持「无配置 = 不建实例」的既有语义。
+     */
+    private void syncItemInstanceMode(Long itemId, String instanceFlag)
+    {
+        if (itemId == null || itemId <= 0 || StringUtils.isEmpty(instanceFlag))
+        {
+            return;
+        }
+        if (!"0".equals(instanceFlag) && !"1".equals(instanceFlag) && !"2".equals(instanceFlag))
+        {
+            return;
+        }
+        MdItemBatchConfig config = mdItemBatchConfigService.selectMdItemBatchConfigByItemId(itemId);
+        if (config == null)
+        {
+            if (!"0".equals(instanceFlag))
+            {
+                mdItemBatchConfigService.insertMdItemBatchConfig(newBatchConfig(itemId, instanceFlag));
+            }
+            return;
+        }
+        String current = StringUtils.isEmpty(config.getInstanceFlag()) ? "0" : config.getInstanceFlag();
+        if (instanceFlag.equals(current))
+        {
+            return;
+        }
+        MdItemBatchConfig patch = new MdItemBatchConfig();
+        patch.setConfigId(config.getConfigId());
+        patch.setInstanceFlag(instanceFlag);
+        mdItemBatchConfigService.updateMdItemBatchConfig(patch);
     }
 
     @Override

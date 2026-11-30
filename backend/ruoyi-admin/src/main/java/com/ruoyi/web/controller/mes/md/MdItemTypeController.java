@@ -137,6 +137,17 @@ public class MdItemTypeController extends BaseController
     }
 
     /**
+     * 查询某分类的有效默认单位（含父链继承，逐字段取最近的非空祖先值）。
+     * 供物料档案选分类时带出主/辅单位与换算率，用户仍可覆盖。
+     */
+    @PreAuthorize("@ss.hasPermi('mes:md:itemtype:query')")
+    @GetMapping("/effUnitDefaults/{typeId}")
+    public AjaxResult effUnitDefaults(@PathVariable("typeId") Long typeId)
+    {
+        return AjaxResult.success(mdItemTypeService.selectEffUnitDefaults(typeId));
+    }
+
+    /**
      * 查询某分类直接绑定的属性（不含继承，配置页展示用）。
      */
     @PreAuthorize("@ss.hasPermi('mes:md:itemtype:attr')")

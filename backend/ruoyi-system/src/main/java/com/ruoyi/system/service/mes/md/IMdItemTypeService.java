@@ -16,6 +16,13 @@ public interface IMdItemTypeService
 
     public MdItemType selectMdItemTypeById(Long itemTypeId);
 
+    /**
+     * 查分类有效默认单位（含父链继承）：每个字段取最近的非空祖先值。
+     * factoryId 由本分类记录取得，不依赖登录上下文（定时任务/内部建档也可调用）。
+     * 返回值里的 instanceFlag 只是本类的建档默认值（实例模式不参与继承，口径保持不变）。
+     */
+    public MdItemType selectEffUnitDefaults(Long typeId);
+
     public boolean checkItemTypeCodeUnique(MdItemType mdItemType);
 
     /** 构建树形选择（前端 treeselect 用） */

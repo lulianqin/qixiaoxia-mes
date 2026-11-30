@@ -18,6 +18,14 @@ export function treeselect(): Promise<AjaxResult<TreeSelect[]>> {
   })
 }
 
+// 查询分类有效默认单位（含父链继承，逐字段取最近的非空祖先值）
+export function getEffUnitDefaults(itemTypeId: number): Promise<AjaxResult<MdItemType>> {
+  return request({
+    url: '/mes/md/itemtype/effUnitDefaults/' + itemTypeId,
+    method: 'get'
+  })
+}
+
 // 查询分类列表（排除自身及子孙节点）
 export function listExcludeChild(itemTypeId: number): Promise<AjaxResult<MdItemType[]>> {
   return request({

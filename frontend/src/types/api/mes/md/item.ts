@@ -53,6 +53,11 @@ export interface MdItem extends BaseEntity {
   defaultTaxRate?: number;
   /** 扩展属性(扁平JSON {attrCode:value})，分类驱动的动态属性 */
   extAttrs?: Record<string, any>;
+  /**
+   * 实物件管理模式（非物料表字段，建档时传给后端写入 qxx_md_item_batch_config.instance_flag）：
+   * 0 只记总量 / 1 强制逐件 / 2 自动单实例。不传则用分类默认实例模式。
+   */
+  instanceFlag?: string;
   /** 子规格数量（SPU 行返回） */
   variantCount?: number;
   /** 是否还有子节点（前端树形懒加载标记） */

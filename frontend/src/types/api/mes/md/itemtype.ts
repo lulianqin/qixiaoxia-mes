@@ -36,4 +36,14 @@ export interface MdItemType extends BaseEntity {
   children?: MdItemType[];
   /** 建档默认实例模式：0 不建实例 / 1 强制逐件 / 2 自动单实例 */
   instanceFlag?: string;
+  /** 建档默认主单位编码（留空则继承上级分类） */
+  defaultUnitOfMeasure?: string;
+  /** 建档默认主单位名称 */
+  defaultUnitName?: string;
+  /** 建档默认辅助单位编码（留空则继承上级分类） */
+  defaultUnit2?: string;
+  /** 建档默认辅助单位名称 */
+  defaultUnit2Name?: string;
+  /** 建档默认主→辅换算率（留空则继承上级分类） */
+  defaultConversionRate?: number;
 }

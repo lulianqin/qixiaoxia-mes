@@ -45,6 +45,11 @@
           <el-tag size="small" :type="instTagType(scope.row.instanceFlag)">{{ instLabel(scope.row.instanceFlag) }}</el-tag>
         </template>
       </el-table-column>
+      <el-table-column label="默认单位" min-width="160" align="center">
+        <template #default="scope">
+          <span>{{ unitDefaultsText(scope.row) }}</span>
+        </template>
+      </el-table-column>
       <el-table-column label="创建时间" align="center" prop="createTime" width="180" :show-overflow-tooltip="true">
         <template #default="scope">
           <span>{{ scope.row.createTime }}</span>
@@ -117,7 +122,38 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <div class="inst-hint">实例模式只作为新建物料时的默认值，运行时以物料自己的批次配置为准；改这里不影响已有物料。</div>
+        <div class="inst-hint">默认单位与实例模式只在新建物料时带出，改这里不影响已有物料；单位留空会继承父级直至顶级分类，物料上仍可单独覆盖。</div>
+        <el-divider content-position="left">建档默认单位</el-divider>
+        <el-row>
+          <el-col :span="12">
+            <el-form-item label="默认主单位">
+              <el-select v-model="form.defaultUnitOfMeasure" placeholder="留空则继承上级" clearable filterable
+                         style="width:100%" @change="onDefaultUnitChange">
+                <el-option v-for="u in unitOptions" :key="u.unitCode" :label="u.unitName + ' (' + u.unitCode + ')'" :value="u.unitCode" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="默认辅助单位">
+              <el-select v-model="form.defaultUnit2" placeholder="留空则继承上级" clearable filterable
+                         style="width:100%" @change="onDefaultUnit2Change">
+                <el-option v-for="u in unitOptions" :key="u.unitCode" :label="u.unitName + ' (' + u.unitCode + ')'" :value="u.unitCode" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row>
+          <el-col :span="12">
+            <el-form-item label="默认换算率">
+              <el-input-number v-model="form.defaultConversionRate" :precision="4" :min="0" :step="1"
+                               :value-on-clear="CLEAR_RATE" controls-position="right" style="width:100%"
+                               placeholder="1主单位=多少辅单位" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <div class="unit-tip">换算率留空同样继承上级；只在设置了辅助单位时生效。</div>
+          </el-col>
+        </el-row>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
@@ -297,6 +333,7 @@ import type { MdItemType, ItemTypeQueryParams } from '@/types/api/mes/md/itemtyp
 import type { TreeSelect } from '@/types/api/common'
 import type { MdAttrDef, MdItemTypeAttr } from '@/types/api/mes/md/attr'
 import { listItemtype, treeselect, listExcludeChild, getItemtype, delItemtype, addItemtype, updateItemtype } from '@/api/mes/md/itemtype'
+import { listAllUnitmeasure } from '@/api/mes/md/unitmeasure'
 import { listAttrDef, getAttrBind, saveAttrBind, getEffAttrSchema, createAttrAndBind, delAttrDef, getAttrUsage } from '@/api/mes/md/attr'
 import { handleTree } from '@/utils/ruoyi'
 
@@ -320,6 +357,30 @@ function instLabel(v?: string) {
 }
 function instTagType(v?: string) {
   return (INST_OPTIONS.find(o => o.value === (v || '0'))?.type || 'info') as any
+}
+
+/** 分类默认单位：留空表示继承上级，显示「继承上级 / 未设置」 */
+function unitDefaultsText(row: MdItemType) {
+  const main = row.defaultUnitName || row.defaultUnitOfMeasure
+  const aux = row.defaultUnit2Name || row.defaultUnit2
+  if (!main && !aux) return '继承上级 / 未设置'
+  return [main, aux].filter(Boolean).join(' / ')
+}
+
+const unitOptions = ref<any[]>([])
+/** el-input-number 清空后写 undefined，让后端把该列更新为 NULL（=恢复继承） */
+const CLEAR_RATE: any = undefined
+
+function loadUnitOptions() {
+  if (unitOptions.value.length) return
+  listAllUnitmeasure().then(r => { unitOptions.value = r.data || [] })
+}
+
+function onDefaultUnitChange(code?: string) {
+  form.value.defaultUnitName = unitOptions.value.find(u => u.unitCode === code)?.unitName || ''
+}
+function onDefaultUnit2Change(code?: string) {
+  form.value.defaultUnit2Name = unitOptions.value.find(u => u.unitCode === code)?.unitName || ''
 }
 
 const loading = ref(true)
@@ -366,7 +427,9 @@ function reset() {
   optType.value = undefined
   form.value = {
     itemTypeId: undefined, parentTypeId: undefined, itemTypeCode: '',
-    itemTypeName: undefined, orderNum: 1, itemOrProduct: '', enableFlag: '1', instanceFlag: '0'
+    itemTypeName: undefined, orderNum: 1, itemOrProduct: '', enableFlag: '1', instanceFlag: '0',
+    defaultUnitOfMeasure: '', defaultUnitName: '', defaultUnit2: '', defaultUnit2Name: '',
+    defaultConversionRate: undefined
   }
   proxy.resetForm('formRef')
 }
@@ -378,6 +441,7 @@ function resetQuery() { proxy.resetForm('queryRef'); handleQuery() }
 /** 新增 — 父行自动填入 parentTypeId，itemOrProduct 从父分类继承 */
 function handleAdd(row?: MdItemType) {
   reset()
+  loadUnitOptions()
   optType.value = 'add'
   if (row) {
     form.value.parentTypeId = row.itemTypeId
@@ -391,6 +455,7 @@ function handleAdd(row?: MdItemType) {
 /** 修改 — 排除自身及子孙作为可选的父分类 */
 function handleUpdate(row: MdItemType) {
   reset()
+  loadUnitOptions()
   optType.value = 'edit'
   getItemtype(row.itemTypeId!).then(response => {
     form.value = response.data!
@@ -406,10 +471,20 @@ function handleUpdate(row: MdItemType) {
 function submitForm() {
   proxy.$refs['formRef'].validate((valid: boolean) => {
     if (valid) {
+      // 默认单位 4 个字段始终以字符串提交（清空为 ''），后端据此成组覆盖并写 NULL，
+      // 否则动态 SQL 会把「用户清空」当成「字段没传」而保留旧值。
+      const payload: MdItemType = {
+        ...form.value,
+        defaultUnitOfMeasure: form.value.defaultUnitOfMeasure ?? '',
+        defaultUnitName: form.value.defaultUnitName ?? '',
+        defaultUnit2: form.value.defaultUnit2 ?? '',
+        defaultUnit2Name: form.value.defaultUnit2Name ?? '',
+        defaultConversionRate: (form.value.defaultConversionRate as any) ?? undefined
+      }
       if (form.value.itemTypeId != undefined) {
-        updateItemtype(form.value).then(() => { proxy.$modal.msgSuccess('修改成功'); open.value = false; getList() })
+        updateItemtype(payload).then(() => { proxy.$modal.msgSuccess('修改成功'); open.value = false; getList() })
       } else {
-        addItemtype(form.value).then(() => { proxy.$modal.msgSuccess('新增成功'); open.value = false; getList() })
+        addItemtype(payload).then(() => { proxy.$modal.msgSuccess('新增成功'); open.value = false; getList() })
       }
     }
   })
@@ -708,5 +783,6 @@ getList()
 .attr-opt { display: flex; align-items: center; }
 .attr-opt-name { flex: 0 0 auto; }
 .ml6 { margin-left: 6px; }
-.inst-hint { margin: -6px 0 0 90px; font-size: 12px; color: var(--el-text-color-secondary); }
+.inst-hint { margin: -6px 0 12px 90px; font-size: 12px; color: var(--el-text-color-secondary); }
+.unit-tip { padding: 6px 0 0 8px; font-size: 12px; color: var(--el-text-color-secondary); line-height: 1.5; }
 </style>

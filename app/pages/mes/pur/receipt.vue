@@ -262,7 +262,7 @@ function openInstanceEditor(idx) {
     setTimeout(() => proxy.$modal.closeLoading(), 0)
     const cfg = res.data
     if (!cfg || cfg.instanceFlag !== '1') {
-      setTimeout(() => proxy.$modal.msgWarning('该物料未开启「逐实物管理」，请先到 物料管理-批次配置 开启后再逐件录入'), 60)
+      setTimeout(() => proxy.$modal.msgWarning('该物料未开启「逐实物管理」，请先到 物料档案 - 基本信息 - 实物件管理 开启后再逐件录入'), 60)
       return
     }
     instLineIdx.value = idx

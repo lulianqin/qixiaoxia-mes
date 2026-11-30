@@ -1,5 +1,6 @@
 package com.ruoyi.system.domain.mes.md;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.commons.lang3.builder.ToStringBuilder;
@@ -53,6 +54,26 @@ public class MdItemType extends BaseEntity
      */
     @Excel(name = "默认实例模式", readConverterExp = "0=不建实例,1=强制逐件,2=自动单实例")
     private String instanceFlag;
+
+    /**
+     * 建档默认单位（只作为新建物料的初始值，留空则沿父链继承上级分类）：
+     * 物料上显式填写的值优先；改分类不影响已有物料。
+     */
+    @Excel(name = "默认主单位编码")
+    private String defaultUnitOfMeasure;
+
+    @Excel(name = "默认主单位名称")
+    private String defaultUnitName;
+
+    @Excel(name = "默认辅助单位编码")
+    private String defaultUnit2;
+
+    @Excel(name = "默认辅助单位名称")
+    private String defaultUnit2Name;
+
+    /** 默认主单位→辅助单位换算率 */
+    @Excel(name = "默认换算率")
+    private BigDecimal defaultConversionRate;
 
     /** 子分类列表（内存树结构） */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
@@ -146,6 +167,56 @@ public class MdItemType extends BaseEntity
     public void setInstanceFlag(String instanceFlag)
     {
         this.instanceFlag = instanceFlag;
+    }
+
+    public String getDefaultUnitOfMeasure()
+    {
+        return defaultUnitOfMeasure;
+    }
+
+    public void setDefaultUnitOfMeasure(String defaultUnitOfMeasure)
+    {
+        this.defaultUnitOfMeasure = defaultUnitOfMeasure;
+    }
+
+    public String getDefaultUnitName()
+    {
+        return defaultUnitName;
+    }
+
+    public void setDefaultUnitName(String defaultUnitName)
+    {
+        this.defaultUnitName = defaultUnitName;
+    }
+
+    public String getDefaultUnit2()
+    {
+        return defaultUnit2;
+    }
+
+    public void setDefaultUnit2(String defaultUnit2)
+    {
+        this.defaultUnit2 = defaultUnit2;
+    }
+
+    public String getDefaultUnit2Name()
+    {
+        return defaultUnit2Name;
+    }
+
+    public void setDefaultUnit2Name(String defaultUnit2Name)
+    {
+        this.defaultUnit2Name = defaultUnit2Name;
+    }
+
+    public BigDecimal getDefaultConversionRate()
+    {
+        return defaultConversionRate;
+    }
+
+    public void setDefaultConversionRate(BigDecimal defaultConversionRate)
+    {
+        this.defaultConversionRate = defaultConversionRate;
     }
 
     public List<MdItemType> getChildren()

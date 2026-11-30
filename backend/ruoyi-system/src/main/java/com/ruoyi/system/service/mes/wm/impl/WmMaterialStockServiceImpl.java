@@ -97,7 +97,7 @@ public class WmMaterialStockServiceImpl implements IWmMaterialStockService
         List<WmStockInstance> instances = entity.getInstances();
         if (MODE_NONE.equals(instanceMode)) {
             if (instances != null && !instances.isEmpty()) {
-                throw new ServiceException("物料未开启实物实例管理，不能按件录入；请先在物料档案-批次配置中设置");
+                throw new ServiceException("物料未开启实物实例管理，不能按件录入；请先在「物料档案 - 基本信息 - 实物件管理」设置");
             }
         } else if (MODE_MANUAL.equals(instanceMode)) {
             assertInstances(instances);
@@ -282,7 +282,7 @@ public class WmMaterialStockServiceImpl implements IWmMaterialStockService
                 && !MODE_NONE.equals(resolveInstanceMode(before.getItemId()));
         if (hasInstances && !instanceEdit)
         {
-            throw new ServiceException("该物料未开启实物件管理，请先到「物料档案-批次配置」开启后再按件维护");
+            throw new ServiceException("该物料未开启实物件管理，请先到「物料档案 - 基本信息 - 实物件管理」设置后再按件维护");
         }
         if (instanceEdit) {
             wmStockInstanceService.applyStockInstanceEdits(before.getMaterialStockId(),

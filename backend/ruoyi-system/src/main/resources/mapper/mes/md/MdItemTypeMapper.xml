@@ -14,6 +14,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="orderNum"      column="order_num"       />
         <result property="enableFlag"    column="enable_flag"     />
         <result property="instanceFlag"  column="instance_flag"   />
+        <result property="defaultUnitOfMeasure"    column="default_unit_of_measure"    />
+        <result property="defaultUnitName"         column="default_unit_name"         />
+        <result property="defaultUnit2"            column="default_unit2"             />
+        <result property="defaultUnit2Name"        column="default_unit2_name"        />
+        <result property="defaultConversionRate"   column="default_conversion_rate"   />
         <result property="remark"        column="remark"          />
         <result property="createBy"      column="create_by"       />
         <result property="createTime"    column="create_time"     />
@@ -23,7 +28,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <sql id="selectMdItemTypeVo">
         select item_type_id, factory_id, item_type_code, item_type_name, parent_type_id,
-               item_or_product, order_num, enable_flag, instance_flag, remark, create_by, create_time,
+               item_or_product, order_num, enable_flag, instance_flag,
+               default_unit_of_measure, default_unit_name, default_unit2, default_unit2_name,
+               default_conversion_rate,
+               remark, create_by, create_time,
                update_by, update_time
         from qxx_md_item_type
     </sql>
@@ -61,6 +69,42 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         SELECT item_type_id FROM cte
     </select>
 
+    <!--
+      分类默认单位的有效值（含继承）：沿 parent_type_id 递归向上返回祖先链，按 depth 升序。
+      由 Service 逐字段取「最近的非空值」，子类留空即继承父级/顶级（与扩展属性继承同思路）。
+      方法标注 @SkipFactoryId，SQL 内部两处显式 factory_id 自行隔离（参考设计文档 6.3）。
+      nullif 把用户清空后写入的空串按 NULL 处理，使「清空」等价于「恢复继承」。
+    -->
+    <select id="selectAncestorUnitDefaults" resultMap="MdItemTypeResult">
+        with recursive ancestor_types as (
+            select item_type_id, parent_type_id, 0 as depth,
+                   nullif(default_unit_of_measure, '') as default_unit_of_measure,
+                   nullif(default_unit_name, '') as default_unit_name,
+                   nullif(default_unit2, '') as default_unit2,
+                   nullif(default_unit2_name, '') as default_unit2_name,
+                   default_conversion_rate, instance_flag
+              from qxx_md_item_type
+             where item_type_id = #{typeId}
+               and factory_id = #{factoryId}
+               and del_flag = '0'
+            union all
+            select t.item_type_id, t.parent_type_id, a.depth + 1,
+                   nullif(t.default_unit_of_measure, ''),
+                   nullif(t.default_unit_name, ''),
+                   nullif(t.default_unit2, ''),
+                   nullif(t.default_unit2_name, ''),
+                   t.default_conversion_rate, t.instance_flag
+              from qxx_md_item_type t
+              join ancestor_types a on t.item_type_id = a.parent_type_id
+             where t.factory_id = #{factoryId}
+               and t.del_flag = '0'
+        )
+        select item_type_id, parent_type_id, default_unit_of_measure, default_unit_name,
+               default_unit2, default_unit2_name, default_conversion_rate, instance_flag
+          from ancestor_types
+         order by depth asc
+    </select>
+
     <select id="checkItemTypeCodeUnique" parameterType="com.ruoyi.system.domain.mes.md.MdItemType" resultMap="MdItemTypeResult">
         <include refid="selectMdItemTypeVo"/>
         where item_type_code = #{itemTypeCode} limit 1
@@ -75,6 +119,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="orderNum != null">order_num,</if>
             <if test="enableFlag != null and enableFlag != ''">enable_flag,</if>
             <if test="instanceFlag != null and instanceFlag != ''">instance_flag,</if>
+            <!-- 分类编辑表单总会带上这 5 个字段（留空为 ''），故成组写入；
+                 局部更新（如启停开关）5 个字段全为 null，整组跳过不误清 -->
+            <if test="defaultUnitOfMeasure != null or defaultUnitName != null or defaultUnit2 != null or defaultUnit2Name != null or defaultConversionRate != null">
+                default_unit_of_measure, default_unit_name, default_unit2, default_unit2_name, default_conversion_rate,
+            </if>
             <if test="remark != null">remark,</if>
             <if test="createBy != null">create_by,</if>
             <if test="createTime != null">create_time,</if>
@@ -88,6 +137,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="orderNum != null">#{orderNum},</if>
             <if test="enableFlag != null and enableFlag != ''">#{enableFlag},</if>
             <if test="instanceFlag != null and instanceFlag != ''">#{instanceFlag},</if>
+            <if test="defaultUnitOfMeasure != null or defaultUnitName != null or defaultUnit2 != null or defaultUnit2Name != null or defaultConversionRate != null">
+                nullif(#{defaultUnitOfMeasure,jdbcType=VARCHAR}, ''),
+                nullif(#{defaultUnitName,jdbcType=VARCHAR}, ''),
+                nullif(#{defaultUnit2,jdbcType=VARCHAR}, ''),
+                nullif(#{defaultUnit2Name,jdbcType=VARCHAR}, ''),
+                #{defaultConversionRate,jdbcType=DECIMAL},
+            </if>
             <if test="remark != null">#{remark},</if>
             <if test="createBy != null">#{createBy},</if>
             <if test="createTime != null">#{createTime},</if>
@@ -105,6 +161,15 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="orderNum != null">order_num = #{orderNum},</if>
             <if test="enableFlag != null and enableFlag != ''">enable_flag = #{enableFlag},</if>
             <if test="instanceFlag != null and instanceFlag != ''">instance_flag = #{instanceFlag},</if>
+            <!-- 默认单位允许清空：成组写入 + nullif，把空串写成 NULL（=恢复继承上级）。
+                 只要分类编辑表单带了任一默认单位字段就整组覆盖；局部更新时不带则整组跳过 -->
+            <if test="defaultUnitOfMeasure != null or defaultUnitName != null or defaultUnit2 != null or defaultUnit2Name != null or defaultConversionRate != null">
+                default_unit_of_measure = nullif(#{defaultUnitOfMeasure,jdbcType=VARCHAR}, ''),
+                default_unit_name = nullif(#{defaultUnitName,jdbcType=VARCHAR}, ''),
+                default_unit2 = nullif(#{defaultUnit2,jdbcType=VARCHAR}, ''),
+                default_unit2_name = nullif(#{defaultUnit2Name,jdbcType=VARCHAR}, ''),
+                default_conversion_rate = #{defaultConversionRate,jdbcType=DECIMAL},
+            </if>
             <if test="remark != null">remark = #{remark},</if>
             <if test="createBy != null">create_by = #{createBy},</if>
             <if test="createTime != null">create_time = #{createTime},</if>

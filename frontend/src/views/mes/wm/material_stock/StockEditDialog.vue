@@ -34,7 +34,7 @@
       <el-row v-else-if="isEdit && form.itemId" :gutter="12">
         <el-col :span="24">
           <el-form-item label="实物件">
-            <span class="inst-hint inst-hint-warn">该物料未开启实物实例管理，库存只按总量记账；如需按卷/件管理，请到「物料档案 - 批次配置」开启逐件或自动单实例</span>
+            <span class="inst-hint inst-hint-warn">该物料未开启实物实例管理，库存只按总量记账；如需按卷/件管理，请到「物料档案 - 基本信息 - 实物件管理」开启逐件或自动单实例（物料分类的实例模式只作新建默认值）</span>
           </el-form-item>
         </el-col>
       </el-row>
@@ -185,7 +185,7 @@ function onModeChange(v: string | number | boolean | undefined) { setInstMode(St
 const modeHint = computed(() => {
   if (instModeValue.value === '1') return '每卷/每件单独登记，库存量＝各件合计，不录件无法保存'
   if (instModeValue.value === '2') return '可不录件：按总量自动生成 1 件，也可以点「按卷/件录入」逐件登记'
-  return '只记总量，不建实物件；已有实物件的物料请到「物料档案-批次配置」调整'
+  return '只记总量，不建实物件；如需按卷/件管理，请在「新增物料」时选实例模式，或到「物料档案 - 基本信息 - 实物件管理」调整（分类的实例模式只是新建默认值）'
 })
 
 /** 逐件提示：编辑态说明改件口径；新增态说明强制/自动两种模式 */

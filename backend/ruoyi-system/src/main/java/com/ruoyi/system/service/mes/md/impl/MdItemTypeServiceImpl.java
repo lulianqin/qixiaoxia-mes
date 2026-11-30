@@ -44,6 +44,55 @@ public class MdItemTypeServiceImpl implements IMdItemTypeService
         return mdItemTypeMapper.selectMdItemTypeById(itemTypeId);
     }
 
+    /**
+     * 沿父链合并默认单位：子类留空的字段继承最近一级祖先的值（与扩展属性继承同思路）。
+     * 实例模式不参与继承，只取本类（chain 第一行 depth=0），避免改变既有建档口径。
+     */
+    @Override
+    public MdItemType selectEffUnitDefaults(Long typeId)
+    {
+        MdItemType eff = new MdItemType();
+        if (typeId == null || typeId <= 0)
+        {
+            return eff;
+        }
+        // 从分类自身取 factory_id 做 CTE 隔离，避免依赖 SecurityUtils（无登录上下文场景）
+        MdItemType self = mdItemTypeMapper.selectMdItemTypeById(typeId);
+        if (self == null || self.getFactoryId() == null)
+        {
+            return eff;
+        }
+        List<MdItemType> chain = mdItemTypeMapper.selectAncestorUnitDefaults(self.getFactoryId(), typeId);
+        boolean first = true;
+        for (MdItemType node : chain)
+        {
+            if (node == null)
+            {
+                continue;
+            }
+            if (first)
+            {
+                eff.setInstanceFlag(node.getInstanceFlag());
+                first = false;
+            }
+            if (eff.getDefaultUnitOfMeasure() == null && StringUtils.isNotEmpty(node.getDefaultUnitOfMeasure()))
+            {
+                eff.setDefaultUnitOfMeasure(node.getDefaultUnitOfMeasure());
+                eff.setDefaultUnitName(node.getDefaultUnitName());
+            }
+            if (eff.getDefaultUnit2() == null && StringUtils.isNotEmpty(node.getDefaultUnit2()))
+            {
+                eff.setDefaultUnit2(node.getDefaultUnit2());
+                eff.setDefaultUnit2Name(node.getDefaultUnit2Name());
+            }
+            if (eff.getDefaultConversionRate() == null && node.getDefaultConversionRate() != null)
+            {
+                eff.setDefaultConversionRate(node.getDefaultConversionRate());
+            }
+        }
+        return eff;
+    }
+
     @Override
     public boolean checkItemTypeCodeUnique(MdItemType mdItemType)
     {
