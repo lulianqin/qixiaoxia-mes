@@ -37,7 +37,7 @@
       </el-col>
       <el-col :span="8">
         <el-form-item label="辅助单位">
-          <el-select v-model="form.unit2" filterable clearable style="width:100%" placeholder="可空" :disabled="isEdit" @change="onUnit2Change">
+          <el-select v-model="unit2Display" filterable clearable style="width:100%" placeholder="可空" :disabled="isEdit" @change="onUnit2Change">
             <el-option v-for="u in unitOptions" :key="u.unitCode" :label="`${u.unitName} (${u.unitCode})`" :value="u.unitCode" />
           </el-select>
         </el-form-item>
@@ -88,6 +88,8 @@ import ExtAttrForm from '@/components/ExtAttrForm/index.vue'
 const props = defineProps<{
   form: any
   isEdit: boolean
+  /** 物料档案没配辅助单位时，编辑态仅用于展示分类默认辅助单位（不写回表单） */
+  unit2Fallback?: string
 }>()
 
 const itemLoading = ref(false)
@@ -96,6 +98,12 @@ const itemTypeTree = ref<any[]>([])
 const unitOptions = ref<any[]>([])
 const attrSchema = ref<any[]>([])
 const extAttrRef = ref()
+
+/** 辅助单位：物料自身优先；编辑态缺失时展示分类默认值，避免只读字段空白 */
+const unit2Display = computed({
+  get: () => props.form.unit2 || (props.isEdit ? (props.unit2Fallback || '') : ''),
+  set: (v: string) => { props.form.unit2 = v }
+})
 
 /** 库存只管产品属性：生产属性/单据属性既不用展示，也不用参与必填校验 */
 const productAttrSchema = computed(() =>

@@ -112,7 +112,11 @@
             </el-col>
           </el-row>
           <template v-if="productionAttrs.length">
-            <el-divider content-position="left">生产属性</el-divider>
+            <el-divider content-position="left">
+              生产属性
+              <el-button v-if="!pageReadonly" type="primary" size="small" icon="MagicStick"
+                :loading="aiExtractLoading" style="margin-left:8px" @click="aiExtractAttrs(false)">AI 智能提取</el-button>
+            </el-divider>
             <ExtAttrForm :schema="attrSchema" v-model="form.lineAttrs" :readonly="pageReadonly" scope="PRODUCTION" :columns="3" sortable />
           </template>
           <el-row :gutter="12">
@@ -251,7 +255,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   createWorkorderFull, updateWorkorderFull, getWorkorderFullDetail, getWorkorderCopyTemplate,
-  genWorkorderCode, listWorkorderBom
+  genWorkorderCode, listWorkorderBom, extractProductionAttrs
 } from '@/api/mes/pro/workorderFull'
 import { listOrder, getOrderDetail } from '@/api/mes/sal/order'
 import { listRouteProduct, getRouteProduct, resolveRouteProduct } from '@/api/mes/pro/routeproduct'
@@ -409,6 +413,77 @@ const productionAttrItems = computed(() => {
   })
 })
 
+// ─────────── 生产属性 AI 抽取 ───────────
+
+/** AI 抽取中 */
+const aiExtractLoading = ref(false)
+/** 销售订单预填完成后，等生产属性 schema 就绪再自动抽取一次 */
+const pendingAutoExtract = ref(false)
+
+/** 抽取来源：印刷/包装/发货/备注原文 */
+function aiExtractSources() {
+  return {
+    printingReq: form.printingReq || '',
+    packageReq: form.packageReq || '',
+    shippingReq: form.shippingReq || '',
+    remark: form.remark || ''
+  }
+}
+
+/** 调后端 AI 从要求原文提取生产属性；auto=true 时不弹错误/空结果提示 */
+async function aiExtractAttrs(auto = false) {
+  if (pageReadonly.value || !productionAttrs.value.length || aiExtractLoading.value) return
+  const sources = aiExtractSources()
+  if (!Object.values(sources).some((v: any) => String(v || '').trim())) {
+    if (!auto) ElMessage.warning('请先填写印刷要求、包装要求、发货要求或备注')
+    return
+  }
+  aiExtractLoading.value = true
+  try {
+    const res: any = await extractProductionAttrs({
+      ...sources,
+      attrs: productionAttrs.value.map((a: any) => ({
+        attrCode: a.attrCode,
+        attrName: a.attrName,
+        attrUnit: a.attrUnit,
+        widgetType: a.widgetType || a.attrType,
+        optionsJson: a.optionsJson
+      }))
+    })
+    const extracted = res.data || {}
+    const codes = Object.keys(extracted).filter((k: string) => {
+      const v = extracted[k]
+      return v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)
+    })
+    if (!codes.length) {
+      if (!auto) ElMessage.info('未从要求文本中提取到匹配的生产属性')
+      return
+    }
+    form.lineAttrs = { ...(form.lineAttrs || {}) }
+    codes.forEach((k: string) => { form.lineAttrs[k] = extracted[k] })
+    ElMessage.success(`已提取 ${codes.length} 项生产属性，请核对`)
+  } catch {
+    // 错误提示由 request 响应拦截器统一弹出，这里只结束 loading
+  } finally {
+    aiExtractLoading.value = false
+  }
+}
+
+/** 标记待自动抽取：schema 已就绪则立即执行，否则等 productionAttrs 出现再执行 */
+function markPendingAutoExtract() {
+  pendingAutoExtract.value = true
+  if (productionAttrs.value.length) runPendingAutoExtract()
+}
+
+function runPendingAutoExtract() {
+  pendingAutoExtract.value = false
+  nextTick(() => aiExtractAttrs(true))
+}
+
+watch(productionAttrs, (list: any[]) => {
+  if (pendingAutoExtract.value && list.length) runPendingAutoExtract()
+})
+
 /** 工艺流程：由工序节点自动生成（新增/编辑一致）；切换工艺路线、增删工序都会刷新，页面只读 */
 function syncProcessFlow() {
   form.processFlow = routeProcesses.value.map((p: any) => p.processName).filter(Boolean).join('-')
@@ -517,7 +592,8 @@ async function loadSalesOrderPrefill(orderCode: string, lineId: number | null) {
     // 订单类型取销售订单的源订单类型（ERP 采购单原类型：新单/翻单/异常单/打样）
     form.orderType = order.sourceOrderType || form.orderType || null
     form.salesOrderLineId = line.lineId
-    form.quantity = Number(line.quantityConvertible ?? line.quantity) || 1
+    // 计划数量默认取销售订单该产品的数量（可转数量不足时仍以订单数量为准，保存时再按可转量校验）
+    form.quantity = Number(line.quantity ?? line.quantityConvertible) || 1
     form.requestDate = normalizeDateTime(line.requestDate || order.requestDate)
     form.productSize = line.productSize || line.productSpc || null
     form.printingReq = line.printingReq || null
@@ -540,6 +616,8 @@ async function loadSalesOrderPrefill(orderCode: string, lineId: number | null) {
       }, true)
     }
     await prefillRouteFromLine(line, order)
+    // 销售订单预填完成：等生产属性 schema 就绪后自动做一次 AI 提取
+    markPendingAutoExtract()
   } catch (e) {
     // 预填失败不阻塞手工开单
   }

@@ -30,6 +30,12 @@ export function getWorkorderCopyTemplate(workorderId: number) {
   return request({ url: '/mes/pro/workorder/copyTemplate/' + workorderId, method: 'get' })
 }
 
+// AI 从印刷/包装/发货/备注原文抽取生产属性（纯计算，不落库）
+export function extractProductionAttrs(data: any): Promise<any> {
+  // 大模型调用耗时可能超过默认 10s，单独放宽超时
+  return request({ url: '/mes/pro/workorder/extractAttrs', method: 'post', data, timeout: 60000 })
+}
+
 // ─────────── 单据导出 / 打印 ───────────
 
 function fetchBlob(url: string, data: any) {

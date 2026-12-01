@@ -2,7 +2,7 @@
   <el-dialog :model-value="modelValue" :title="isEdit ? '编辑库存' : '新增库存'" width="1040px" append-to-body
              @update:model-value="(v: boolean) => emit('update:modelValue', v)" @open="init">
     <el-form ref="formRef" :model="form" :rules="rules" label-width="110px" size="small">
-      <StockItemFields ref="itemRef" :form="form" :is-edit="isEdit" />
+      <StockItemFields ref="itemRef" :form="form" :is-edit="isEdit" :unit2-fallback="typeUnitDefaults.defaultUnit2" />
 
       <el-divider content-position="left">库存信息</el-divider>
       <!-- 新增态先选实物件管理方式：新增物料时物料档案还没有批次配置，必须在这里定 -->
@@ -48,11 +48,11 @@
             </el-input-number>
           </el-form-item>
         </el-col>
-        <el-col v-if="form.unit2" :span="8">
+        <el-col v-if="auxUnit2" :span="8">
           <el-form-item label="辅助单位数量">
             <el-input-number v-model="form.quantityOnhand2" :min="0" :precision="4" controls-position="right"
                              :disabled="instQtyLocked" style="width:100%">
-              <template #suffix><span class="unit-suffix">{{ form.unit2Name || form.unit2 }}</span></template>
+              <template #suffix><span class="unit-suffix">{{ auxUnit2Name }}</span></template>
             </el-input-number>
           </el-form-item>
         </el-col>
@@ -143,12 +143,9 @@
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import { addWmMaterialStock, updateWmMaterialStock, resolveStockItem } from '@/api/mes/wm/material_stock'
-import { listAllWmStorageLocation } from '@/api/mes/wm/storage_location'
-import { listAllWmStorageArea } from '@/api/mes/wm/storage_area'
-import { listAllVendor } from '@/api/mes/md/vendor'
-import { listAllClient } from '@/api/mes/md/client'
+import { addWmMaterialStock, updateWmMaterialStock, resolveStockItem, getStockFormOptions } from '@/api/mes/wm/material_stock'
 import { getItem } from '@/api/mes/md/item'
+import { getEffUnitDefaults } from '@/api/mes/md/itemtype'
 import type { WmMaterialStock } from '@/types/api/mes/wm/material_stock'
 import StockItemFields from './StockItemFields.vue'
 import InstanceEditorDialog from '../components/InstanceEditorDialog.vue'
@@ -168,9 +165,14 @@ const itemRef = ref()
 const saving = ref(false)
 const locationOptions = ref<any[]>([])
 const areaOptions = ref<any[]>([])
+const allAreaOptions = ref<any[]>([])
 const vendorOptions = ref<any[]>([])
 const clientOptions = ref<any[]>([])
 const form = reactive<any>({})
+/** 分类（含父级继承）的默认辅助单位：物料档案没配辅助单位时仅用于展示兜底，不写回表单 */
+const typeUnitDefaults = ref<any>({})
+const auxUnit2 = computed(() => form.unit2 || typeUnitDefaults.value.defaultUnit2)
+const auxUnit2Name = computed(() => form.unit2Name || typeUnitDefaults.value.defaultUnit2Name || typeUnitDefaults.value.defaultUnit2 || '')
 const {
   visible: instVisible, rows: instRows, mode: instMode, tracked: instTracked, total: instTotal,
   pieceCount: instPieceCount, loading: instLoading, setMode: setInstMode, resetTouched: resetInstMode,
@@ -225,6 +227,7 @@ const rules = computed(() => isEdit.value
 
 function init() {
   const r: any = props.row || {}
+  typeUnitDefaults.value = {}
   Object.keys(form).forEach(k => delete form[k])
   Object.assign(form, {
     materialStockId: r.materialStockId,
@@ -254,20 +257,18 @@ function init() {
     areaId: r.areaId,
     areaCode: r.areaCode,
     areaName: r.areaName,
-    vendorId: r.vendorId,
-    vendorCode: r.vendorCode,
-    vendorName: r.vendorName,
-    clientId: r.clientId,
-    clientName: r.clientName,
+    vendorId: Number(r.vendorId) || null,
+    vendorCode: r.vendorCode || '',
+    vendorName: r.vendorName || '',
+    clientId: Number(r.clientId) || null,
+    clientName: r.clientName || '',
     batchCode: r.batchCode,
     poNo: r.poNo,
     sourceOrderCode: r.sourceOrderCode,
     stocktakeDate: r.stocktakeDate,
     remark: r.remark
   })
-  loadLocationOptions()
-  loadVendorOptions()
-  loadClientOptions()
+  loadFormOptions().then(() => loadAreaOptions(form.locationId))
   // 重置并重新判定逐实物管理（同物料连续新增时 watch 不会触发，必须显式加载）
   resetInstMode()
   loadInstances(form.itemId)
@@ -282,24 +283,30 @@ function init() {
       form.unit2 = it.unit2
       form.unit2Name = it.unit2Name
       form.conversionRate = it.conversionRate
+      // 物料档案没配辅助单位时，按分类默认辅助单位兜底展示（只展示，不落库）
+      if (!it.unit2 && form.itemTypeId) {
+        getEffUnitDefaults(form.itemTypeId)
+          .then((d: any) => { typeUnitDefaults.value = d?.data || {} })
+          .catch(() => { typeUnitDefaults.value = {} })
+      }
     }).catch(() => {})
   }
 }
 
-function loadLocationOptions() {
-  listAllWmStorageLocation().then((r: any) => { locationOptions.value = r.data || r.rows || [] }).catch(() => {})
-}
-function loadVendorOptions() {
-  listAllVendor().then((r: any) => { vendorOptions.value = r.data || r.rows || [] }).catch(() => {})
-}
-function loadClientOptions() {
-  listAllClient().then((r: any) => { clientOptions.value = r.data || r.rows || [] }).catch(() => {})
+/** 一次拉取库存编辑页所需的基础下拉（库区/库位/供应商/客户），避免依赖各管理页的查询权限 */
+function loadFormOptions() {
+  return getStockFormOptions().then((r: any) => {
+    const d = r.data || {}
+    locationOptions.value = d.locations || []
+    allAreaOptions.value = d.areas || []
+    vendorOptions.value = d.vendors || []
+    clientOptions.value = d.clients || []
+  }).catch(() => {})
 }
 function loadAreaOptions(locationId?: number) {
-  listAllWmStorageArea().then((r: any) => {
-    const all = r.data || r.rows || []
-    areaOptions.value = locationId ? all.filter((a: any) => a.locationId === locationId) : all
-  }).catch(() => {})
+  areaOptions.value = locationId
+    ? allAreaOptions.value.filter((a: any) => a.locationId === locationId)
+    : allAreaOptions.value
 }
 
 function onWarehouseChange(id: number) {
@@ -312,13 +319,14 @@ function onLocationChange(id: number) {
   form.areaId = null
   loadAreaOptions(id)
 }
-function onVendorChange(id: number) {
-  const v = vendorOptions.value.find((x: any) => x.vendorId === id)
-  if (v) { form.vendorCode = v.vendorCode; form.vendorName = v.vendorName }
+function onVendorChange(id?: number) {
+  const v = id ? vendorOptions.value.find((x: any) => x.vendorId === id) : undefined
+  form.vendorCode = v?.vendorCode || ''
+  form.vendorName = v?.vendorName || ''
 }
-function onClientChange(id: number) {
-  const c = clientOptions.value.find((x: any) => x.clientId === id)
-  if (c) { form.clientName = c.clientName }
+function onClientChange(id?: number) {
+  const c = id ? clientOptions.value.find((x: any) => x.clientId === id) : undefined
+  form.clientName = c?.clientName || ''
 }
 
 async function submit() {
@@ -335,6 +343,14 @@ async function submit() {
   saving.value = true
   try {
     const payload: any = { ...form }
+    // 供应商/客户可空：编辑态清空时传 0，后端 nullif 置空；新增态保持 null 走默认值
+    if (isEdit.value) {
+      payload.vendorId = payload.vendorId || 0
+      payload.clientId = payload.clientId || 0
+    } else {
+      payload.vendorId = payload.vendorId || null
+      payload.clientId = payload.clientId || null
+    }
     payload.itemExtAttrs = form.extAttrs || {}
     delete payload.extAttrs
     // 逐实物管理：新增传建件清单，编辑传「期望保留的完整清单」（数量 0 的件由后端删除）

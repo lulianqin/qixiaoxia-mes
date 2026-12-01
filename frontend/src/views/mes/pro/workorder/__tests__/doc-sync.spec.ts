@@ -150,28 +150,30 @@ describe('docSync', () => {
     expect(plan.removals).toHaveLength(0)
   })
 
-  it('同步补的明细数量默认 0，不沿用工序/工单数量', () => {
+  it('同步补的明细数量/单价取自工序设置', () => {
     // 采购单明细
     const purPlan = buildDocSyncPlan({
-      routeProcesses: [routeRow({ planQty: 100, docType: 'PURCHASE' })],
+      routeProcesses: [routeRow({ planQty: 100, unitPrice: 5, docType: 'PURCHASE' })],
       purchaseDocs: [],
       processDocs: [],
       loadedProcessIds: [],
       ctx
     })
     expect(purPlan.additions).toHaveLength(1)
-    expect(purPlan.additions[0].lines[0].quantity).toBe(0)
+    expect(purPlan.additions[0].lines[0].quantity).toBe(100)
+    expect(purPlan.additions[0].lines[0].unitPrice).toBe(5)
 
     // 加工单明细
     const procPlan = buildDocSyncPlan({
-      routeProcesses: [routeRow({ planQty: 100, docType: 'PROCESS' })],
+      routeProcesses: [routeRow({ planQty: 100, unitPrice: 8, docType: 'PROCESS' })],
       purchaseDocs: [],
       processDocs: [],
       loadedProcessIds: [],
       ctx
     })
     expect(procPlan.additions).toHaveLength(1)
-    expect(procPlan.additions[0].lines[0].planQty).toBe(0)
+    expect(procPlan.additions[0].lines[0].planQty).toBe(100)
+    expect(procPlan.additions[0].lines[0].unitPrice).toBe(8)
   })
 
   it('未选供应商的工序只提示', () => {

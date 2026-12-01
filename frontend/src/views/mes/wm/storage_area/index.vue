@@ -34,7 +34,8 @@
       <el-table-column label="仓库编码" align="center" prop="warehouseCode" width="180" :show-overflow-tooltip="true" />
       <el-table-column label="启用" align="center" width="70">
         <template #default="scope">
-          <el-switch v-model="scope.row.enableFlag" active-value="1" inactive-value="0" @change="handleEnableChange(scope.row)" />
+          <el-switch v-model="scope.row.enableFlag" active-value="1" inactive-value="0"
+            :disabled="!checkPermi(['mes:wm:storage_area:edit'])" @change="handleEnableChange(scope.row)" />
         </template>
       </el-table-column>
       <el-table-column fixed="right" label="操作" align="center" class-name="small-padding fixed-width" width="160">
@@ -123,6 +124,7 @@ import { useRoute } from 'vue-router'
 import type { WmStorageAreaQueryParams, WmStorageArea } from '@/types/api/mes/wm/storage_area'
 import { listWmStorageArea, getWmStorageArea, delWmStorageArea, addWmStorageArea, updateWmStorageArea } from '@/api/mes/wm/storage_area'
 import { genSerialCode } from '@/api/mes/sys/autocoderule'
+import { checkPermi } from '@/utils/permission'
 
 const { proxy } = getCurrentInstance() as any
 const route = useRoute()

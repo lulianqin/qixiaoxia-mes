@@ -107,4 +107,33 @@
     <delete id="deleteByItemId" parameterType="Long">
         delete from qxx_md_item_batch_config where item_id = #{itemId}
     </delete>
+
+    <!-- 批量更新：分类（含子分类）下已有配置行的物料实例模式。@SkipFactoryId，显式 factory_id -->
+    <update id="batchUpdateInstanceFlag">
+        update qxx_md_item_batch_config
+        set instance_flag = #{instanceFlag},
+            update_by = #{updateBy},
+            update_time = now()
+        where factory_id = #{factoryId}
+          and item_id in (
+            select item_id from qxx_md_item
+            where factory_id = #{factoryId}
+              and del_flag = '0'
+              and item_type_id in
+              <foreach collection="typeIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+          )
+    </update>
+
+    <!-- 批量补齐：分类（含子分类）下尚无批次配置行的物料，插入一行。@SkipFactoryId，显式 factory_id -->
+    <insert id="batchInsertInstanceConfig">
+        insert into qxx_md_item_batch_config (factory_id, item_id, instance_flag, enable_flag, create_by, create_time)
+        select i.factory_id, i.item_id, #{instanceFlag}, '1', #{createBy}, now()
+        from qxx_md_item i
+        left join qxx_md_item_batch_config c on c.factory_id = i.factory_id and c.item_id = i.item_id
+        where i.factory_id = #{factoryId}
+          and i.del_flag = '0'
+          and i.item_type_id in
+          <foreach collection="typeIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+          and c.config_id is null
+    </insert>
 </mapper>

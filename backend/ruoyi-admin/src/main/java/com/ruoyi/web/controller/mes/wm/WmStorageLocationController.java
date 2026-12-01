@@ -28,7 +28,7 @@ public class WmStorageLocationController extends BaseController
     @Autowired
     private IWmStorageLocationService wmStorageLocationService;
 
-    @PreAuthorize("@ss.hasPermi('mes:wm:storage_location:list')")
+    @PreAuthorize("@ss.hasAnyPermi('mes:wm:storage_location:list,mes:wm:location:list')")
     @GetMapping("/list")
     public TableDataInfo list(WmStorageLocation entity)
     {
@@ -37,7 +37,7 @@ public class WmStorageLocationController extends BaseController
         return getDataTable(list);
     }
 
-    @PreAuthorize("@ss.hasPermi('mes:wm:storage_location:query')")
+    @PreAuthorize("@ss.hasAnyPermi('mes:wm:storage_location:query,mes:wm:location:query')")
     @GetMapping("/listAll")
     public AjaxResult listAll()
     {
@@ -45,7 +45,7 @@ public class WmStorageLocationController extends BaseController
         return AjaxResult.success(list);
     }
 
-    @PreAuthorize("@ss.hasPermi('mes:wm:storage_location:export')")
+    @PreAuthorize("@ss.hasAnyPermi('mes:wm:storage_location:export,mes:wm:location:export')")
     @Log(title = "库区表", businessType = BusinessType.EXPORT)
     @PostMapping("/export")
     public void export(HttpServletResponse response, WmStorageLocation entity)
@@ -55,14 +55,14 @@ public class WmStorageLocationController extends BaseController
         util.exportExcel(response, list, "库区表数据");
     }
 
-    @PreAuthorize("@ss.hasPermi('mes:wm:storage_location:query')")
+    @PreAuthorize("@ss.hasAnyPermi('mes:wm:storage_location:query,mes:wm:location:query')")
     @GetMapping(value = "/{locationId}")
     public AjaxResult getInfo(@PathVariable("locationId") Long locationId)
     {
         return AjaxResult.success(wmStorageLocationService.selectWmStorageLocationByLocationId(locationId));
     }
 
-    @PreAuthorize("@ss.hasPermi('mes:wm:storage_location:add')")
+    @PreAuthorize("@ss.hasAnyPermi('mes:wm:storage_location:add,mes:wm:location:add')")
     @Log(title = "库区表", businessType = BusinessType.INSERT)
     @PostMapping
     public AjaxResult add(@RequestBody WmStorageLocation entity)
@@ -70,7 +70,7 @@ public class WmStorageLocationController extends BaseController
         return toAjax(wmStorageLocationService.insertWmStorageLocation(entity));
     }
 
-    @PreAuthorize("@ss.hasPermi('mes:wm:storage_location:edit')")
+    @PreAuthorize("@ss.hasAnyPermi('mes:wm:storage_location:edit,mes:wm:location:edit')")
     @Log(title = "库区表", businessType = BusinessType.UPDATE)
     @PutMapping
     public AjaxResult edit(@RequestBody WmStorageLocation entity)
@@ -78,7 +78,7 @@ public class WmStorageLocationController extends BaseController
         return toAjax(wmStorageLocationService.updateWmStorageLocation(entity));
     }
 
-    @PreAuthorize("@ss.hasPermi('mes:wm:storage_location:remove')")
+    @PreAuthorize("@ss.hasAnyPermi('mes:wm:storage_location:remove,mes:wm:location:remove')")
     @Log(title = "库区表", businessType = BusinessType.DELETE)
     @DeleteMapping("/{locationIds}")
     public AjaxResult remove(@PathVariable Long[] locationIds)

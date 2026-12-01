@@ -56,6 +56,11 @@ public class MdItemType extends BaseEntity
     private String instanceFlag;
 
     /**
+     * 非DB字段：修改分类时是否把实例模式批量同步到该分类及其子分类下的已有物料。
+     */
+    private Boolean updateItemsInstance;
+
+    /**
      * 建档默认单位（只作为新建物料的初始值，留空则沿父链继承上级分类）：
      * 物料上显式填写的值优先；改分类不影响已有物料。
      */
@@ -167,6 +172,16 @@ public class MdItemType extends BaseEntity
     public void setInstanceFlag(String instanceFlag)
     {
         this.instanceFlag = instanceFlag;
+    }
+
+    public Boolean getUpdateItemsInstance()
+    {
+        return updateItemsInstance;
+    }
+
+    public void setUpdateItemsInstance(Boolean updateItemsInstance)
+    {
+        this.updateItemsInstance = updateItemsInstance;
     }
 
     public String getDefaultUnitOfMeasure()

@@ -265,10 +265,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="areaId != null">area_id = #{areaId},</if>
             <if test="areaCode != null">area_code = #{areaCode},</if>
             <if test="areaName != null">area_name = #{areaName},</if>
-            <if test="vendorId != null">vendor_id = #{vendorId},</if>
+            <if test="vendorId != null">vendor_id = nullif(#{vendorId}, 0),</if>
             <if test="vendorCode != null">vendor_code = #{vendorCode},</if>
             <if test="vendorName != null">vendor_name = #{vendorName},</if>
-            <if test="clientId != null">client_id = #{clientId},</if>
+            <if test="clientId != null">client_id = nullif(#{clientId}, 0),</if>
             <if test="clientName != null">client_name = #{clientName},</if>
             <if test="workorderId != null">workorder_id = #{workorderId},</if>
             <if test="workorderCode != null">workorder_code = #{workorderCode},</if>

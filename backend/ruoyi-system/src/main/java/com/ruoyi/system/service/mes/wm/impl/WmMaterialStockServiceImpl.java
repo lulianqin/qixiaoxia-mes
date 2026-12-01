@@ -3,8 +3,10 @@ package com.ruoyi.system.service.mes.wm.impl;
 import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
@@ -15,13 +17,16 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.SecurityUtils;
+import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.domain.mes.md.MdItemBatchConfig;
+import com.ruoyi.system.domain.mes.md.MdItemType;
 import com.ruoyi.system.domain.mes.wm.WmMaterialStock;
 import com.ruoyi.system.domain.mes.wm.WmStockInstance;
 import com.ruoyi.system.domain.mes.wm.WmTransaction;
 import com.ruoyi.system.mapper.mes.wm.WmMaterialStockMapper;
 import com.ruoyi.system.mapper.mes.wm.WmTransactionMapper;
 import com.ruoyi.system.service.mes.md.IMdItemBatchConfigService;
+import com.ruoyi.system.service.mes.md.IMdItemTypeService;
 import com.ruoyi.system.service.mes.wm.IWmMaterialStockService;
 import com.ruoyi.system.service.mes.wm.IWmStockInstanceService;
 import com.ruoyi.system.service.mes.wm.IWmTransactionService;
@@ -61,9 +66,48 @@ public class WmMaterialStockServiceImpl implements IWmMaterialStockService
     @Autowired
     private IMdItemBatchConfigService mdItemBatchConfigService;
 
+    @Autowired
+    private IMdItemTypeService mdItemTypeService;
+
     @Override
     public List<WmMaterialStock> selectWmMaterialStockList(WmMaterialStock entity) {
-        return wmMaterialStockMapper.selectWmMaterialStockList(entity);
+        List<WmMaterialStock> list = wmMaterialStockMapper.selectWmMaterialStockList(entity);
+        fillAuxUnitFromTypeDefaults(list);
+        return list;
+    }
+
+    /**
+     * 库存快照缺辅助单位时，按物料分类（含父级继承）的默认辅助单位兜底展示。
+     * <p>只影响本次查询返回的展示值，不回写物料或库存数据。
+     */
+    private void fillAuxUnitFromTypeDefaults(List<WmMaterialStock> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        Map<Long, MdItemType> cache = new HashMap<>();
+        for (WmMaterialStock stock : list) {
+            if (stock == null || StringUtils.isNotEmpty(stock.getUnit2())) {
+                continue;
+            }
+            Long typeId = stock.getItemTypeId();
+            if (typeId == null || typeId <= 0) {
+                continue;
+            }
+            MdItemType defaults = cache.get(typeId);
+            if (defaults == null) {
+                defaults = mdItemTypeService.selectEffUnitDefaults(typeId);
+                cache.put(typeId, defaults);
+            }
+            if (defaults == null || StringUtils.isEmpty(defaults.getDefaultUnit2())) {
+                continue;
+            }
+            stock.setUnit2(defaults.getDefaultUnit2());
+            stock.setUnit2Name(StringUtils.isNotEmpty(defaults.getDefaultUnit2Name())
+                ? defaults.getDefaultUnit2Name() : defaults.getDefaultUnit2());
+            if (stock.getConversionRate() == null) {
+                stock.setConversionRate(defaults.getDefaultConversionRate());
+            }
+        }
     }
 
     @Override

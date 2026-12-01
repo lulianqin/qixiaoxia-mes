@@ -28,6 +28,8 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFClientAnchor;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import com.ruoyi.common.utils.DictUtils;
+import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.domain.mes.pro.ProWorkorder;
 
 /**
@@ -115,8 +117,13 @@ public class ProFlowSheetExporter
     /** 表头 3 行：订单/生产编号/类型 → 产品/日期/数量 → 尺寸/交期/订单数量 */
     private static int writeHeader(Sheet sheet, Styles style, int r, ProWorkorder wo)
     {
+        String orderTypeName = DictUtils.getDictLabel("mes_source_order_type", wo.getOrderType());
+        if (StringUtils.isEmpty(orderTypeName))
+        {
+            orderTypeName = wo.getOrderType();
+        }
         r = triple(sheet, style, r, 22,
-                "订单编号", wo.getSourceCode(), "生产编号", wo.getProductionNo(), "订单类型", wo.getOrderType());
+                "订单编号", wo.getSourceCode(), "生产编号", wo.getProductionNo(), "订单类型", orderTypeName);
         r = triple(sheet, style, r, 22,
                 "产品名称", wo.getProductName(), "下单日期", date(wo.getOrderDate()),
                 "计划数量", num(wo.getQuantity()));

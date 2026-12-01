@@ -167,7 +167,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <!-- 已转工单数量:聚合 qxx_pro_workorder(排除已取消)。factory_id 由拦截器注入 -->
     <select id="sumProducedQtyByLineId" parameterType="Long" resultType="java.math.BigDecimal">
         select COALESCE(sum(quantity), 0) from qxx_pro_workorder
-        where sales_order_line_id = #{lineId} and status != 'CANCEL'
+        where sales_order_line_id = #{lineId} and status != 'CANCEL' and del_flag = '0'
     </select>
 
     <select id="selectLatestErpLineByProductCode" resultMap="SalOrderLineResult">

@@ -206,6 +206,11 @@
               </el-col>
             </el-row>
             <el-row>
+              <el-col :span="24">
+                <div class="field-hint">「启用批次管理」标识该物料按批次管理；「实物件管理」决定是否按卷/件登记实物，两者互不影响。分类的实例模式只是新建默认值。</div>
+              </el-col>
+            </el-row>
+            <el-row>
               <el-col :span="12"><el-form-item label="安全库存"><el-switch v-model="form.safeStockFlag" active-value="1" inactive-value="0" /></el-form-item></el-col>
               <el-col :span="12">
                 <el-form-item label="是否启用">
@@ -219,11 +224,6 @@
             <!-- 高价值物资暂无业务消费，先隐藏（保留字段默认值，启用后改开关即可恢复） -->
             <el-row v-if="HIGH_VALUE_ENABLED">
               <el-col :span="12"><el-form-item label="高价值物资"><el-switch v-model="form.highValue" active-value="1" inactive-value="0" /></el-form-item></el-col>
-            </el-row>
-            <el-row>
-              <el-col :span="24">
-                <div class="field-hint">「启用批次管理」标识该物料按批次管理；「实物件管理」决定是否按卷/件登记实物，两者互不影响。分类的实例模式只是新建默认值。</div>
-              </el-col>
             </el-row>
             <el-row v-if="form.safeStockFlag === '1'">
               <el-col :span="8"><el-form-item label="最低库存"><el-input-number v-model="form.minStock" :precision="4" style="width:100%" /></el-form-item></el-col>

@@ -22,7 +22,7 @@
         <tr>
           <td class="label">订单编号</td><td class="value">{{ wo.sourceCode }}</td>
           <td class="label">生产编号</td><td class="value">{{ wo.productionNo }}</td>
-          <td class="label">订单类型</td><td class="value">{{ wo.orderType }}</td>
+          <td class="label">订单类型</td><td class="value">{{ orderTypeLabel }}</td>
         </tr>
         <tr>
           <td class="label">产品名称</td><td class="value">{{ wo.productName }}</td>
@@ -99,6 +99,7 @@ import { computed, reactive, ref } from 'vue'
 import * as QRCode from 'qrcode'
 import { ElMessage } from 'element-plus'
 import { generateFlowSheet, getFlowSheet, exportFlowSheet, saveFlowSheet } from '@/api/mes/pro/workorder'
+import { getDicts } from '@/api/system/dict/data'
 import { checkPermi } from '@/utils/permission'
 
 interface FlowSheetAttr {
@@ -122,6 +123,14 @@ const wo = computed<any>(() => data.value.workorder || {})
 const productAttrs = computed<FlowSheetAttr[]>(() => data.value.productAttrs || [])
 const productionAttrs = computed<FlowSheetAttr[]>(() => data.value.productionAttrs || [])
 const qrContent = computed(() => wo.value.productionNo || wo.value.workorderCode || '')
+/** 订单类型字典：工单 orderType 存的是 ERP 源订单类型值（0~4） */
+const orderTypeOptions = ref<any[]>([])
+const orderTypeLabel = computed(() => {
+  const value = wo.value.orderType
+  if (value === null || value === undefined || value === '') return ''
+  const hit = orderTypeOptions.value.find((d: any) => String(d.dictValue) === String(value))
+  return hit?.dictLabel || String(value)
+})
 const canSave = computed(() => checkPermi(['mes:pro:workorder:flowSheetSave']))
 
 /** 流转单可编辑字段 */
@@ -165,6 +174,9 @@ async function init() {
   if (!props.workorderId) return
   loading.value = true
   try {
+    if (!orderTypeOptions.value.length) {
+      await getDicts('mes_source_order_type').then((r: any) => { orderTypeOptions.value = r.data || [] }).catch(() => undefined)
+    }
     await generateFlowSheet({ workorderId: props.workorderId })
     const res: any = await getFlowSheet(props.workorderId)
     applyData(res.data || {})
@@ -229,7 +241,7 @@ const sheetHtml = computed(() => {
   const pair = (label: string, value: any) =>
     `<td class="label">${safe(label)}</td><td class="value">${safe(value)}</td>`
   const headerRows = head([
-    [pair('订单编号', wo.value.sourceCode), pair('生产编号', wo.value.productionNo), pair('订单类型', wo.value.orderType)],
+    [pair('订单编号', wo.value.sourceCode), pair('生产编号', wo.value.productionNo), pair('订单类型', orderTypeLabel.value)],
     [pair('产品名称', wo.value.productName), pair('下单日期', day(wo.value.orderDate)), pair('计划数量', wo.value.quantity)],
     [pair('产品尺寸', wo.value.productSize), pair('交货日期', day(wo.value.requestDate)),
       pair('订单数量', wo.value.orderQty ?? wo.value.quantity)]

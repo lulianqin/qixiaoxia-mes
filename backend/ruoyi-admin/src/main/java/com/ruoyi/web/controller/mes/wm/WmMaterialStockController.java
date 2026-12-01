@@ -1,8 +1,14 @@
 package com.ruoyi.web.controller.mes.wm;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import jakarta.servlet.http.HttpServletResponse;
 import com.ruoyi.system.service.mes.wm.IWmMaterialStockService;
+import com.ruoyi.system.service.mes.wm.IWmStorageAreaService;
+import com.ruoyi.system.service.mes.wm.IWmStorageLocationService;
+import com.ruoyi.system.service.mes.md.IMdClientService;
+import com.ruoyi.system.service.mes.md.IMdVendorService;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
@@ -36,6 +42,34 @@ public class WmMaterialStockController extends BaseController
 
     @Autowired
     private IMdItemService mdItemService;
+
+    @Autowired
+    private IWmStorageLocationService wmStorageLocationService;
+
+    @Autowired
+    private IWmStorageAreaService wmStorageAreaService;
+
+    @Autowired
+    private IMdVendorService mdVendorService;
+
+    @Autowired
+    private IMdClientService mdClientService;
+
+    /**
+     * 库存新增/编辑页基础下拉：库区、库位、供应商、客户一次返回。
+     * 本域内置接口，登录即可用，避免仓库管理员因缺少库区/供应商/客户管理页的查询权限而 403。
+     */
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/formOptions")
+    public AjaxResult formOptions()
+    {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("locations", wmStorageLocationService.selectWmStorageLocationAll());
+        data.put("areas", wmStorageAreaService.selectWmStorageAreaAll());
+        data.put("vendors", mdVendorService.selectMdVendorAllEnabled());
+        data.put("clients", mdClientService.selectMdClientAllEnabled());
+        return AjaxResult.success(data);
+    }
 
     @PreAuthorize("@ss.hasPermi('mes:wm:material_stock:list')")
     @GetMapping("/list")

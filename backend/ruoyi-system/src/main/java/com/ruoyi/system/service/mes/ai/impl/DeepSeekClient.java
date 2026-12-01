@@ -9,6 +9,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -23,9 +24,10 @@ import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.service.ISysConfigService;
 
 /**
- * DeepSeek（OpenAI 兼容协议）流式对话客户端。
+ * DeepSeek（OpenAI 兼容协议）对话客户端。
  *
- * <p>接入参数全部来自 sys_config（mes.ai.baseUrl/apiKey/model），
+ * <p>接入参数全部来自 sys_config（「系统管理 → 参数设置」）：
+ * mes.ai.baseUrl / apiKey / model / temperature / maxTokens / timeoutSeconds，
  * 用 JDK 自带 HttpClient 读 SSE 行，不引入第三方 HTTP 依赖。
  *
  * @author qixiaoxia
@@ -37,7 +39,17 @@ public class DeepSeekClient {
     private static final String KEY_BASE_URL = "mes.ai.baseUrl";
     private static final String KEY_API_KEY = "mes.ai.apiKey";
     private static final String KEY_MODEL = "mes.ai.model";
-    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(90);
+    private static final String KEY_TEMPERATURE = "mes.ai.temperature";
+    private static final String KEY_MAX_TOKENS = "mes.ai.maxTokens";
+    private static final String KEY_TIMEOUT_SECONDS = "mes.ai.timeoutSeconds";
+    /** 思考模式开关：仅千问等支持 enable_thinking 的模型使用；留空则不传该参数 */
+    private static final String KEY_ENABLE_THINKING = "mes.ai.enableThinking";
+
+    private static final String DEFAULT_BASE_URL = "https://api.deepseek.com";
+    private static final String DEFAULT_MODEL = "deepseek-chat";
+    private static final double DEFAULT_TEMPERATURE = 0.3D;
+    private static final int DEFAULT_MAX_TOKENS = 2048;
+    private static final int DEFAULT_TIMEOUT_SECONDS = 90;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -53,17 +65,13 @@ public class DeepSeekClient {
      * @param onDelta  每收到一段文本回调一次
      */
     public void streamChat(List<Map<String, String>> messages, Consumer<String> onDelta) {
-        String apiKey = StringUtils.nvl(configService.selectConfigByKey(KEY_API_KEY), "");
-        if (StringUtils.isBlank(apiKey)) {
-            throw new ServiceException("AI 助手未配置 API 密钥，请联系管理员在「系统管理 → 参数设置」填写 mes.ai.apiKey");
-        }
-        HttpRequest request = buildRequest(messages, apiKey);
+        String apiKey = requireApiKey();
         try {
-            HttpResponse<InputStream> resp = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            HttpResponse<InputStream> resp = httpClient.send(buildRequest(messages, apiKey, true),
+                    HttpResponse.BodyHandlers.ofInputStream());
             if (resp.statusCode() != 200) {
                 String errBody = new String(resp.body().readAllBytes(), StandardCharsets.UTF_8);
-                log.error("DeepSeek 调用失败 HTTP {}: {}", resp.statusCode(), StringUtils.substring(errBody, 0, 500));
-                throw new ServiceException("AI 服务暂时不可用（HTTP " + resp.statusCode() + "），请稍后重试");
+                throw failure(resp.statusCode(), errBody);
             }
             readSseStream(resp.body(), onDelta);
         } catch (ServiceException e) {
@@ -74,25 +82,93 @@ public class DeepSeekClient {
         }
     }
 
-    private HttpRequest buildRequest(List<Map<String, String>> messages, String apiKey) {
-        String baseUrl = StringUtils.nvl(configService.selectConfigByKey(KEY_BASE_URL), "https://api.deepseek.com");
-        String model = StringUtils.nvl(configService.selectConfigByKey(KEY_MODEL), "deepseek-chat");
-        Map<String, Object> body = Map.of(
-                "model", model,
-                "stream", true,
-                "messages", messages,
-                "temperature", 0.3,
-                "max_tokens", 2048);
+    /**
+     * 非流式对话：一次返回完整回答（结构化抽取等场景用）。
+     *
+     * @param messages OpenAI 消息数组 [{role, content}, ...]
+     * @return 模型返回的文本内容
+     */
+    public String chat(List<Map<String, String>> messages) {
+        String apiKey = requireApiKey();
+        try {
+            HttpResponse<String> resp = httpClient.send(buildRequest(messages, apiKey, false),
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (resp.statusCode() != 200) {
+                throw failure(resp.statusCode(), resp.body());
+            }
+            JsonNode content = objectMapper.readTree(resp.body())
+                    .path("choices").path(0).path("message").path("content");
+            return content.isTextual() ? content.asText() : "";
+        } catch (ServiceException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("DeepSeek 调用异常", e);
+            throw new ServiceException("AI 服务连接异常，请稍后重试");
+        }
+    }
+
+    private String requireApiKey() {
+        String apiKey = StringUtils.nvl(configService.selectConfigByKey(KEY_API_KEY), "");
+        if (StringUtils.isBlank(apiKey)) {
+            throw new ServiceException("AI 助手未配置 API 密钥，请联系管理员在「系统管理 → 参数设置」填写 mes.ai.apiKey");
+        }
+        return apiKey;
+    }
+
+    private ServiceException failure(int status, String body) {
+        log.error("DeepSeek 调用失败 HTTP {}: {}", status, StringUtils.substring(body, 0, 500));
+        return new ServiceException("AI 服务暂时不可用（HTTP " + status + "），请稍后重试");
+    }
+
+    private HttpRequest buildRequest(List<Map<String, String>> messages, String apiKey, boolean stream) {
+        String baseUrl = StringUtils.nvl(configService.selectConfigByKey(KEY_BASE_URL), DEFAULT_BASE_URL);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", StringUtils.nvl(configService.selectConfigByKey(KEY_MODEL), DEFAULT_MODEL));
+        body.put("stream", stream);
+        body.put("messages", messages);
+        body.put("temperature", decimalConfig(KEY_TEMPERATURE, DEFAULT_TEMPERATURE));
+        body.put("max_tokens", intConfig(KEY_MAX_TOKENS, DEFAULT_MAX_TOKENS, 1));
+        // 千问支持关闭深度思考以显著降低响应耗时；未配置时不传，兼容其它厂商
+        String enableThinking = configService.selectConfigByKey(KEY_ENABLE_THINKING);
+        if (StringUtils.isNotBlank(enableThinking)) {
+            body.put("enable_thinking", Boolean.parseBoolean(enableThinking.trim()));
+        }
+        int timeoutSeconds = intConfig(KEY_TIMEOUT_SECONDS, DEFAULT_TIMEOUT_SECONDS, 1);
         try {
             return HttpRequest.newBuilder()
                     .uri(URI.create(baseUrl + "/chat/completions"))
-                    .timeout(REQUEST_TIMEOUT)
+                    .timeout(Duration.ofSeconds(timeoutSeconds))
                     .header("Authorization", "Bearer " + apiKey)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body), StandardCharsets.UTF_8))
                     .build();
         } catch (Exception e) {
             throw new ServiceException("AI 请求构造失败：" + e.getMessage());
+        }
+    }
+
+    private int intConfig(String key, int defaultValue, int min) {
+        try {
+            String raw = configService.selectConfigByKey(key);
+            if (StringUtils.isBlank(raw)) {
+                return defaultValue;
+            }
+            int value = Integer.parseInt(raw.trim());
+            return value >= min ? value : defaultValue;
+        } catch (Exception e) {
+            return defaultValue;
+        }
+    }
+
+    private double decimalConfig(String key, double defaultValue) {
+        try {
+            String raw = configService.selectConfigByKey(key);
+            if (StringUtils.isBlank(raw)) {
+                return defaultValue;
+            }
+            return Double.parseDouble(raw.trim());
+        } catch (Exception e) {
+            return defaultValue;
         }
     }
 

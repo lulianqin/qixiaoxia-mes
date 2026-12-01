@@ -129,8 +129,8 @@ function buildPurLine(row: any, ctx: SyncContext): any {
     specification: '',
     unitOfMeasure: ctx.unitOfMeasure || '',
     unitName: ctx.unitName || '',
-    // 明细数量不沿用工序/工单数量：采购量按实际下单填，默认 0 由开单人确认
-    quantity: 0,
+    // 数量/单价以主工单「工序设置」版块为准，开单后仍可在单据中微调
+    quantity: Number(row.planQty || 0),
     unitPrice: row.unitPrice,
     expectedDate: row.expectedDate,
     processId: row.processId,
@@ -147,8 +147,8 @@ function buildProcLine(row: any, ctx: SyncContext): any {
     processCode: row.processCode,
     processName: row.processName,
     productName: ctx.productName || '',
-    // 明细数量不沿用工序/工单数量：外协量按实际外发填，默认 0 由开单人确认
-    planQty: 0,
+    // 数量/单价以主工单「工序设置」版块为准，开单后仍可在单据中微调
+    planQty: Number(row.planQty || 0),
     unitPrice: row.unitPrice,
     expectedDate: row.expectedDate,
     vendorId: row.vendorId,
@@ -379,7 +379,7 @@ export function buildDocSyncPlan(args: {
   const warnings = [
     '非草稿单据不会被修改或删除',
     '已有明细的数量、单价、交期不会被覆盖',
-    '新补明细的数量默认为 0，需按实际采购/外发数量填写'
+    '新补明细的数量/单价取自主工单「工序设置」，可在单据中调整'
   ]
   return {
     additions: addGroups,

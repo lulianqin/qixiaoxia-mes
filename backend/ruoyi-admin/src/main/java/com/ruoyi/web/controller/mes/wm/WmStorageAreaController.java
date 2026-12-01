@@ -28,7 +28,7 @@ public class WmStorageAreaController extends BaseController
     @Autowired
     private IWmStorageAreaService wmStorageAreaService;
 
-    @PreAuthorize("@ss.hasPermi('mes:wm:storage_area:list')")
+    @PreAuthorize("@ss.hasAnyPermi('mes:wm:storage_area:list,mes:wm:area:list')")
     @GetMapping("/list")
     public TableDataInfo list(WmStorageArea entity)
     {
@@ -37,7 +37,7 @@ public class WmStorageAreaController extends BaseController
         return getDataTable(list);
     }
 
-    @PreAuthorize("@ss.hasPermi('mes:wm:storage_area:query')")
+    @PreAuthorize("@ss.hasAnyPermi('mes:wm:storage_area:query,mes:wm:area:list')")
     @GetMapping("/listAll")
     public AjaxResult listAll()
     {
@@ -55,7 +55,7 @@ public class WmStorageAreaController extends BaseController
         util.exportExcel(response, list, "库位表数据");
     }
 
-    @PreAuthorize("@ss.hasPermi('mes:wm:storage_area:query')")
+    @PreAuthorize("@ss.hasAnyPermi('mes:wm:storage_area:query,mes:wm:area:list')")
     @GetMapping(value = "/{areaId}")
     public AjaxResult getInfo(@PathVariable("areaId") Long areaId)
     {

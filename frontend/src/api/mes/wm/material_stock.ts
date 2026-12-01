@@ -14,6 +14,14 @@ export function getWmMaterialStock(materialStockId: number): Promise<AjaxResult<
 }
 
 /**
+ * 库存新增/编辑页基础下拉：库区、库位、供应商、客户一次返回。
+ * 后端本域内置接口，登录即可用，不依赖库区/供应商/客户管理页的查询权限。
+ */
+export function getStockFormOptions(): Promise<AjaxResult<any>> {
+  return request({ url: '/mes/wm/material_stock/formOptions', method: 'get' })
+}
+
+/**
  * 新增库存前解析物料：按名称+分类+规格型号+装箱规格+产品尺寸+扩展属性匹配，
  * 命中复用，未命中自动建档（先建物料，再保存库存）。
  */

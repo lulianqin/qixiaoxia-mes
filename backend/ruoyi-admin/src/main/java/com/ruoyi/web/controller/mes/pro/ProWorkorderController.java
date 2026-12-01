@@ -53,6 +53,8 @@ import com.ruoyi.system.domain.mes.pro.ProWorkorderDetailVO;
 import com.ruoyi.system.domain.mes.pro.ProWorkorderDeviationVO;
 import com.ruoyi.system.service.mes.pro.IProWorkorderService;
 import com.ruoyi.system.service.mes.pro.IProTaskService;
+import com.ruoyi.system.domain.mes.ai.AiAttrExtractRequest;
+import com.ruoyi.system.service.mes.ai.impl.AiAttrExtractService;
 import com.ruoyi.system.service.mes.pro.IScheduleService;
 import com.ruoyi.system.service.mes.pro.IProFeedbackService;
 import com.ruoyi.system.service.mes.pro.IProWorkorderDocService;
@@ -143,6 +145,9 @@ public class ProWorkorderController extends BaseController
 
     @Autowired
     private IQcIpqcService ipqcService;
+
+    @Autowired
+    private AiAttrExtractService aiAttrExtractService;
 
     /**
      * 查询生产工单列表
@@ -424,6 +429,16 @@ public class ProWorkorderController extends BaseController
         {
             return AjaxResult.error("编码生成失败：" + e.getMessage());
         }
+    }
+
+    /**
+     * 开单页内置：AI 从印刷/包装/发货/备注原文抽取生产属性（纯计算，不落库）。
+     */
+    @PreAuthorize("@ss.hasAnyPermi('mes:pro:workorder:add,mes:pro:workorder:edit,mes:sal:order:workorder')")
+    @PostMapping("/extractAttrs")
+    public AjaxResult extractAttrs(@RequestBody AiAttrExtractRequest request)
+    {
+        return success(aiAttrExtractService.extract(request));
     }
 
     /**

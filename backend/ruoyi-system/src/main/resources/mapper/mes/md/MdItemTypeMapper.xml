@@ -138,10 +138,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="enableFlag != null and enableFlag != ''">#{enableFlag},</if>
             <if test="instanceFlag != null and instanceFlag != ''">#{instanceFlag},</if>
             <if test="defaultUnitOfMeasure != null or defaultUnitName != null or defaultUnit2 != null or defaultUnit2Name != null or defaultConversionRate != null">
-                nullif(#{defaultUnitOfMeasure,jdbcType=VARCHAR}, ''),
-                nullif(#{defaultUnitName,jdbcType=VARCHAR}, ''),
-                nullif(#{defaultUnit2,jdbcType=VARCHAR}, ''),
-                nullif(#{defaultUnit2Name,jdbcType=VARCHAR}, ''),
+                #{defaultUnitOfMeasure,jdbcType=VARCHAR},
+                #{defaultUnitName,jdbcType=VARCHAR},
+                #{defaultUnit2,jdbcType=VARCHAR},
+                #{defaultUnit2Name,jdbcType=VARCHAR},
                 #{defaultConversionRate,jdbcType=DECIMAL},
             </if>
             <if test="remark != null">#{remark},</if>

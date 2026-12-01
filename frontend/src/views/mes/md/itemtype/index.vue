@@ -71,8 +71,8 @@
     </el-table>
 
     <!-- 对话框 -->
-    <el-dialog :title="title" v-model="open" width="600px" append-to-body>
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
+    <el-dialog :title="title" v-model="open" width="760px" append-to-body>
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="120px">
         <el-form-item v-if="form.parentTypeId !== 0" label="父分类" prop="parentTypeId">
           <el-tree-select v-model="form.parentTypeId" :data="itemTypeTree" check-strictly
             :props="{ value: 'id', label: 'label', children: 'children' }"
@@ -122,7 +122,16 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <div class="inst-hint">默认单位与实例模式只在新建物料时带出，改这里不影响已有物料；单位留空会继承父级直至顶级分类，物料上仍可单独覆盖。</div>
+        <el-row v-if="optType === 'edit'">
+          <el-col :span="24">
+            <el-form-item label="批量更新">
+              <el-checkbox v-model="form.updateItemsInstance">
+                同时把该分类（含子分类）下已有物料的实物件管理改为「{{ instLabel(form.instanceFlag) }}」
+              </el-checkbox>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <div class="inst-hint">默认单位与实例模式默认只在新建物料时带出；勾选「批量更新」后，实例模式会批量写入该分类及子分类下的已有物料。单位仍只影响新建物料，留空会继承父级直至顶级分类。</div>
         <el-divider content-position="left">建档默认单位</el-divider>
         <el-row>
           <el-col :span="12">
@@ -429,7 +438,7 @@ function reset() {
     itemTypeId: undefined, parentTypeId: undefined, itemTypeCode: '',
     itemTypeName: undefined, orderNum: 1, itemOrProduct: '', enableFlag: '1', instanceFlag: '0',
     defaultUnitOfMeasure: '', defaultUnitName: '', defaultUnit2: '', defaultUnit2Name: '',
-    defaultConversionRate: undefined
+    defaultConversionRate: undefined, updateItemsInstance: false
   }
   proxy.resetForm('formRef')
 }
@@ -458,7 +467,7 @@ function handleUpdate(row: MdItemType) {
   loadUnitOptions()
   optType.value = 'edit'
   getItemtype(row.itemTypeId!).then(response => {
-    form.value = response.data!
+    form.value = { ...(response.data as MdItemType), updateItemsInstance: false }
     open.value = true
     title.value = '修改分类'
   })
