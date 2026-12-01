@@ -49,8 +49,9 @@ public class WmStockInstanceController extends BaseController
         return AjaxResult.success(wmStockInstanceService.scanByInstanceCode(instanceCode));
     }
 
-    /** 库存现有量下钻：某库存桶下的在库实例 */
-    @PreAuthorize("@ss.hasPermi('mes:wm:stock_instance:query')")
+    /** 库存现有量下钻：某库存桶下的在库实例。
+     *  库存列表/编辑页会直接调用，放行实例列表权限与库存查看/编辑权限，避免仓库管理员 403。 */
+    @PreAuthorize("@ss.hasAnyPermi('mes:wm:stock_instance:query,mes:wm:stock_instance:list,mes:wm:material_stock:list,mes:wm:material_stock:query,mes:wm:material_stock:edit')")
     @GetMapping("/byStock/{materialStockId}")
     public AjaxResult byStock(@PathVariable("materialStockId") Long materialStockId)
     {
