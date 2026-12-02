@@ -18,7 +18,7 @@
       <el-row :gutter="12">
         <el-col :span="8">
           <el-form-item label="单据标题">
-            <el-input v-model="form.docTitle" placeholder="如 原材料采购单" />
+            <el-input v-model="form.docTitle" placeholder="如 原纸采购单" />
           </el-form-item>
         </el-col>
         <el-col :span="8">
@@ -123,9 +123,12 @@
           <el-input v-model="row.remark" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" :disabled="readonly" />
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="60" align="center" v-if="!readonly">
+      <el-table-column label="操作" width="88" align="center" fixed="right" v-if="!readonly">
         <template #default="{ $index }">
-          <el-button link type="danger" icon="Delete" @click="form.lines.splice($index, 1)" />
+          <div class="row-ops">
+            <el-button link type="primary" size="small" @click="copyLine($index)">复制</el-button>
+            <el-button link type="danger" size="small" @click="form.lines.splice($index, 1)">删除</el-button>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -189,6 +192,14 @@ function addLine() {
   form.lines.push({ quantity: 0, unitPrice: 0, unitOfMeasure: null, unitName: null, productName: '', lineAttrs: {} })
 }
 
+/** 复制明细：在原行下方插入一份完全相同的明细，便于相近物料快速录入 */
+function copyLine(index: number) {
+  const lines = form.lines || []
+  const src = lines[index]
+  if (!src) return
+  lines.splice(index + 1, 0, JSON.parse(JSON.stringify(src)))
+}
+
 /** 数量必填且必须大于 0 */
 function isQtyValid(row: any) {
   return Number(row?.quantity || 0) > 0
@@ -222,6 +233,10 @@ function money(q: any, p: any) {
 .ml8 { margin-left: 8px; }
 .mt8 { margin-top: 8px; }
 .req { color: #f56c6c; margin-right: 2px; }
+.row-ops { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; white-space: nowrap; }
+/* 覆盖全局 .el-button--small 的 0 15px !important 内边距，保证操作列紧凑 */
+.row-ops :deep(.el-button) { padding: 0 2px !important; height: 22px; font-size: 12px; }
+.row-ops :deep(.el-button + .el-button) { margin-left: 2px; }
 .qty-invalid :deep(.el-input__wrapper) { box-shadow: 0 0 0 1px #f56c6c inset; }
 :deep(.el-form-item__label) { padding-right: 12px !important; }
 </style>

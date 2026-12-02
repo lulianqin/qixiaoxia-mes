@@ -129,9 +129,12 @@
           <el-input v-model="row.remark" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" :disabled="readonly" />
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="60" align="center" v-if="!readonly">
+      <el-table-column label="操作" width="88" align="center" fixed="right" v-if="!readonly">
         <template #default="{ $index }">
-          <el-button link type="danger" icon="Delete" @click="form.lines.splice($index, 1)" />
+          <div class="row-ops">
+            <el-button link type="primary" size="small" @click="copyLine($index)">复制</el-button>
+            <el-button link type="danger" size="small" @click="form.lines.splice($index, 1)">删除</el-button>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -284,6 +287,17 @@ function addLine() {
   })
 }
 
+/** 复制明细：插入到原行下方，重新生成 row-key 以便属性面板独立展开 */
+function copyLine(index: number) {
+  const lines = form.lines || []
+  const src = lines[index]
+  if (!src) return
+  const clone = JSON.parse(JSON.stringify(src))
+  delete clone.__key
+  delete clone.__schemaLoading
+  lines.splice(index + 1, 0, clone)
+}
+
 function money(q: any, p: any) {
   return (Number(q || 0) * Number(p || 0)).toFixed(2)
 }
@@ -297,6 +311,10 @@ function money(q: any, p: any) {
 .mt8 { margin-top: 8px; }
 .attr-wrap { padding: 8px 16px; background: #fafafa; }
 .req { color: #f56c6c; margin-right: 2px; }
+.row-ops { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; white-space: nowrap; }
+/* 覆盖全局 .el-button--small 的 0 15px !important 内边距，保证操作列紧凑 */
+.row-ops :deep(.el-button) { padding: 0 2px !important; height: 22px; font-size: 12px; }
+.row-ops :deep(.el-button + .el-button) { margin-left: 2px; }
 .qty-invalid :deep(.el-input__wrapper) { box-shadow: 0 0 0 1px #f56c6c inset; }
 :deep(.el-form-item__label) { padding-right: 12px !important; }
 </style>

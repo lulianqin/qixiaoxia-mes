@@ -71,7 +71,8 @@
           <el-row :gutter="12">
             <el-col :span="8">
               <el-form-item label="计划数量" prop="quantity">
-                <el-input-number v-model="form.quantity" :min="1" style="width:100%" />
+                <el-input-number v-model="form.quantity" :min="1" readonly style="width:100%" />
+                <div class="tip-block">计划数量取自销售订单，此处只读；如需调整请联系业务修改订单</div>
               </el-form-item>
             </el-col>
             <el-col :span="8">
@@ -218,7 +219,8 @@
           <span class="tip">按工序的开单类型自动补采购单/加工单，「分切」工序自动补分切单；已移除工序的草稿明细可一并删除，供应商变更仅提示</span>
         </div>
         <WorkorderDocPanel v-model:purchase-docs="purchaseDocs" v-model:process-docs="processDocs"
-          :process-options="routeProcesses" :product-size="form.productSize" :printing-req="form.printingReq" :readonly="pageReadonly" />
+          :process-options="routeProcesses" :product-size="form.productSize" :printing-req="form.printingReq"
+          :context="docContext" :readonly="pageReadonly" />
       </el-tab-pane>
     </el-tabs>
 
@@ -319,6 +321,15 @@ const pickerLines = ref<any[]>([])
 /** 当前工单已关联的来源订单，保证搜索时始终保留在候选中 */
 const currentSourceOrder = ref<any>(null)
 const routeConfig = reactive<any>({ productName: '', deliveryAddress: '', orderDate: today(), purchaser: '' })
+/** 单据配置页「选择工序生成单据」用的上下文（产品/单位/下单日期/申购人/送货地址） */
+const docContext = computed(() => ({
+  productName: routeConfig.productName || form.productName || '',
+  unitOfMeasure: form.unitOfMeasure,
+  unitName: form.unitName,
+  orderDate: routeConfig.orderDate,
+  purchaser: routeConfig.purchaser || '',
+  deliveryAddress: routeConfig.deliveryAddress || ''
+}))
 
 function today() {
   const d = new Date()
