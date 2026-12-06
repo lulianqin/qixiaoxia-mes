@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.mes.pro.ProFollowTaskMapper">
+
+    <resultMap type="com.ruoyi.system.domain.mes.pro.ProFollowTask" id="ProFollowTaskResult">
+        <result property="followId"        column="follow_id"        />
+        <result property="factoryId"       column="factory_id"       />
+        <result property="followCode"      column="follow_code"      />
+        <result property="workorderId"     column="workorder_id"     />
+        <result property="workorderCode"   column="workorder_code"   />
+        <result property="workorderName"   column="workorder_name"   />
+        <result property="taskId"          column="task_id"          />
+        <result property="taskCode"        column="task_code"        />
+        <result property="processId"       column="process_id"       />
+        <result property="processCode"     column="process_code"     />
+        <result property="processName"     column="process_name"     />
+        <result property="targetType"      column="target_type"      />
+        <result property="targetId"        column="target_id"        />
+        <result property="targetCode"      column="target_code"      />
+        <result property="targetName"      column="target_name"      />
+        <result property="ruleId"          column="rule_id"          />
+        <result property="taskType"        column="task_type"        />
+        <result property="triggerType"     column="trigger_type"     />
+        <result property="periodNo"        column="period_no"        />
+        <result property="assigneeUserId"  column="assignee_user_id" />
+        <result property="assigneeName"    column="assignee_name"    />
+        <result property="title"           column="title"            />
+        <result property="requirement"     column="requirement"      />
+        <result property="needPhoto"       column="need_photo"       />
+        <result property="needQty"         column="need_qty"         />
+        <result property="dueTime"         column="due_time"         />
+        <result property="status"          column="status"           />
+        <result property="onTimeFlag"      column="on_time_flag"     />
+        <result property="doneTime"        column="done_time"        />
+        <result property="doneBy"          column="done_by"          />
+        <result property="recordId"        column="record_id"        />
+        <result property="remark"          column="remark"           />
+        <result property="createBy"        column="create_by"        />
+        <result property="createTime"      column="create_time"      />
+        <result property="updateBy"        column="update_by"        />
+        <result property="updateTime"      column="update_time"      />
+    </resultMap>
+
+    <sql id="selectProFollowTaskVo">
+        select follow_id, factory_id, follow_code, workorder_id, workorder_code, workorder_name,
+               task_id, task_code, process_id, process_code, process_name,
+               target_type, target_id, target_code, target_name,
+               rule_id, task_type, trigger_type, period_no,
+               assignee_user_id, assignee_name, title, requirement, need_photo, need_qty,
+               due_time, status, on_time_flag, done_time, done_by, record_id,
+               remark, create_by, create_time, update_by, update_time
+        from qxx_pro_follow_task
+    </sql>
+
+    <sql id="followTaskWhere">
+        <where>
+            <if test="followCode != null and followCode != ''"> and follow_code like concat('%', #{followCode}, '%')</if>
+            <if test="workorderCode != null and workorderCode != ''"> and workorder_code like concat('%', #{workorderCode}, '%')</if>
+            <if test="workorderName != null and workorderName != ''"> and workorder_name like concat('%', #{workorderName}, '%')</if>
+            <if test="processName != null and processName != ''"> and process_name like concat('%', #{processName}, '%')</if>
+            <if test="taskType != null and taskType != ''"> and task_type = #{taskType}</if>
+            <if test="targetType != null and targetType != ''"> and target_type = #{targetType}</if>
+            <if test="assigneeUserId != null"> and assignee_user_id = #{assigneeUserId}</if>
+            <if test="assigneeName != null and assigneeName != ''"> and assignee_name like concat('%', #{assigneeName}, '%')</if>
+            <if test="status != null and status != ''"> and status = #{status}</if>
+            <if test="params != null and params.beginTime != null and params.beginTime != ''">
+                and create_time &gt;= #{params.beginTime}
+            </if>
+            <if test="params != null and params.endTime != null and params.endTime != ''">
+                and create_time &lt;= #{params.endTime}
+            </if>
+            <if test="params != null and params.overdueOnly == 'Y'"> and status = 'OVERDUE'</if>
+            <if test="params != null and params.statusGroup == 'ACTIVE'"> and status in ('PENDING', 'DOING', 'OVERDUE')</if>
+        </where>
+    </sql>
+
+    <select id="selectProFollowTaskList" parameterType="com.ruoyi.system.domain.mes.pro.ProFollowTask" resultMap="ProFollowTaskResult">
+        <include refid="selectProFollowTaskVo"/>
+        <include refid="followTaskWhere"/>
+        order by field(status, 'OVERDUE', 'PENDING', 'DOING', 'DONE', 'SKIPPED', 'CANCELED'), due_time asc, follow_id desc
+    </select>
+
+    <select id="selectMyTaskList" parameterType="com.ruoyi.system.domain.mes.pro.ProFollowTask" resultMap="ProFollowTaskResult">
+        <include refid="selectProFollowTaskVo"/>
+        <where>
+            and assignee_user_id = #{assigneeUserId}
+            <if test="status != null and status != ''"> and status = #{status}</if>
+            <if test="taskType != null and taskType != ''"> and task_type = #{taskType}</if>
+            <if test="workorderCode != null and workorderCode != ''"> and workorder_code like concat('%', #{workorderCode}, '%')</if>
+        </where>
+        order by field(status, 'OVERDUE', 'PENDING', 'DOING', 'DONE'), due_time asc, follow_id desc
+    </select>
+
+    <select id="selectProFollowTaskByFollowId" parameterType="Long" resultMap="ProFollowTaskResult">
+        <include refid="selectProFollowTaskVo"/>
+        where follow_id = #{followId}
+    </select>
+
+    <insert id="insertProFollowTask" parameterType="com.ruoyi.system.domain.mes.pro.ProFollowTask" useGeneratedKeys="true" keyProperty="followId">
+        insert into qxx_pro_follow_task
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="followCode != null">follow_code,</if>
+            <if test="workorderId != null">workorder_id,</if>
+            <if test="workorderCode != null">workorder_code,</if>
+            <if test="workorderName != null">workorder_name,</if>
+            <if test="taskId != null">task_id,</if>
+            <if test="taskCode != null">task_code,</if>
+            <if test="processId != null">process_id,</if>
+            <if test="processCode != null">process_code,</if>
+            <if test="processName != null">process_name,</if>
+            <if test="targetType != null">target_type,</if>
+            <if test="targetId != null">target_id,</if>
+            <if test="targetCode != null">target_code,</if>
+            <if test="targetName != null">target_name,</if>
+            <if test="ruleId != null">rule_id,</if>
+            <if test="taskType != null">task_type,</if>
+            <if test="triggerType != null">trigger_type,</if>
+            <if test="periodNo != null">period_no,</if>
+            <if test="assigneeUserId != null">assignee_user_id,</if>
+            <if test="assigneeName != null">assignee_name,</if>
+            <if test="title != null">title,</if>
+            <if test="requirement != null">requirement,</if>
+            <if test="needPhoto != null">need_photo,</if>
+            <if test="needQty != null">need_qty,</if>
+            <if test="dueTime != null">due_time,</if>
+            <if test="status != null">status,</if>
+            <if test="onTimeFlag != null">on_time_flag,</if>
+            <if test="doneTime != null">done_time,</if>
+            <if test="doneBy != null">done_by,</if>
+            <if test="recordId != null">record_id,</if>
+            <if test="remark != null">remark,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="followCode != null">#{followCode},</if>
+            <if test="workorderId != null">#{workorderId},</if>
+            <if test="workorderCode != null">#{workorderCode},</if>
+            <if test="workorderName != null">#{workorderName},</if>
+            <if test="taskId != null">#{taskId},</if>
+            <if test="taskCode != null">#{taskCode},</if>
+            <if test="processId != null">#{processId},</if>
+            <if test="processCode != null">#{processCode},</if>
+            <if test="processName != null">#{processName},</if>
+            <if test="targetType != null">#{targetType},</if>
+            <if test="targetId != null">#{targetId},</if>
+            <if test="targetCode != null">#{targetCode},</if>
+            <if test="targetName != null">#{targetName},</if>
+            <if test="ruleId != null">#{ruleId},</if>
+            <if test="taskType != null">#{taskType},</if>
+            <if test="triggerType != null">#{triggerType},</if>
+            <if test="periodNo != null">#{periodNo},</if>
+            <if test="assigneeUserId != null">#{assigneeUserId},</if>
+            <if test="assigneeName != null">#{assigneeName},</if>
+            <if test="title != null">#{title},</if>
+            <if test="requirement != null">#{requirement},</if>
+            <if test="needPhoto != null">#{needPhoto},</if>
+            <if test="needQty != null">#{needQty},</if>
+            <if test="dueTime != null">#{dueTime},</if>
+            <if test="status != null">#{status},</if>
+            <if test="onTimeFlag != null">#{onTimeFlag},</if>
+            <if test="doneTime != null">#{doneTime},</if>
+            <if test="doneBy != null">#{doneBy},</if>
+            <if test="recordId != null">#{recordId},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+        </trim>
+    </insert>
+
+    <update id="updateProFollowTask" parameterType="com.ruoyi.system.domain.mes.pro.ProFollowTask">
+        update qxx_pro_follow_task
+        <set>
+            <if test="workorderId != null">workorder_id = #{workorderId},</if>
+            <if test="workorderCode != null">workorder_code = #{workorderCode},</if>
+            <if test="workorderName != null">workorder_name = #{workorderName},</if>
+            <if test="taskId != null">task_id = #{taskId},</if>
+            <if test="taskCode != null">task_code = #{taskCode},</if>
+            <if test="processId != null">process_id = #{processId},</if>
+            <if test="processName != null">process_name = #{processName},</if>
+            <if test="targetType != null">target_type = #{targetType},</if>
+            <if test="targetId != null">target_id = #{targetId},</if>
+            <if test="targetCode != null">target_code = #{targetCode},</if>
+            <if test="targetName != null">target_name = #{targetName},</if>
+            <if test="taskType != null">task_type = #{taskType},</if>
+            <if test="assigneeUserId != null">assignee_user_id = #{assigneeUserId},</if>
+            <if test="assigneeName != null">assignee_name = #{assigneeName},</if>
+            <if test="title != null">title = #{title},</if>
+            <if test="requirement != null">requirement = #{requirement},</if>
+            <if test="needPhoto != null">need_photo = #{needPhoto},</if>
+            <if test="needQty != null">need_qty = #{needQty},</if>
+            <if test="dueTime != null">due_time = #{dueTime},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="onTimeFlag != null">on_time_flag = #{onTimeFlag},</if>
+            <if test="doneTime != null">done_time = #{doneTime},</if>
+            <if test="doneBy != null">done_by = #{doneBy},</if>
+            <if test="recordId != null">record_id = #{recordId},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </set>
+        where follow_id = #{followId}
+    </update>
+
+    <delete id="deleteProFollowTaskByFollowIds" parameterType="Long">
+        delete from qxx_pro_follow_task where follow_id in
+        <foreach collection="array" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <select id="selectActiveByTaskAndType" resultMap="ProFollowTaskResult">
+        <include refid="selectProFollowTaskVo"/>
+        where task_id = #{taskId} and task_type = #{taskType}
+          and status in ('PENDING', 'DOING', 'OVERDUE')
+        order by follow_id desc limit 1
+    </select>
+
+    <select id="selectActiveByTaskId" parameterType="Long" resultMap="ProFollowTaskResult">
+        <include refid="selectProFollowTaskVo"/>
+        where task_id = #{taskId} and status in ('PENDING', 'DOING', 'OVERDUE')
+    </select>
+
+    <select id="selectActiveByTarget" resultMap="ProFollowTaskResult">
+        <include refid="selectProFollowTaskVo"/>
+        where target_type = #{targetType} and target_id = #{targetId} and status in ('PENDING', 'DOING', 'OVERDUE')
+    </select>
+
+    <select id="selectActiveByWorkorderId" parameterType="Long" resultMap="ProFollowTaskResult">
+        <include refid="selectProFollowTaskVo"/>
+        where workorder_id = #{workorderId} and status in ('PENDING', 'DOING', 'OVERDUE')
+    </select>
+
+    <select id="selectOverdueForReminder" resultMap="ProFollowTaskResult">
+        <include refid="selectProFollowTaskVo"/>
+        where status in ('PENDING', 'DOING') and due_time is not null and due_time &lt; now()
+        order by due_time asc
+        limit 500
+    </select>
+
+    <update id="markOverdueByIds">
+        update qxx_pro_follow_task
+        set status = 'OVERDUE', update_time = now()
+        where status in ('PENDING', 'DOING') and follow_id in
+        <foreach collection="followIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <insert id="insertOverdueReminderTodo">
+        insert into sys_todo_list
+            (factory_id, user_id, todo_title, todo_type, source_doc_id, source_doc_type,
+             source_doc_code, priority, status, deadline, create_by, create_time)
+        values
+            (#{factoryId}, #{userId}, #{title}, 'PRO_FOLLOW', #{followId}, 'pro_follow_task',
+             #{followCode}, 'HIGH', 'PENDING', #{deadline}, 'system', now())
+    </insert>
+
+    <select id="selectMyStatusCounts" resultType="java.util.LinkedHashMap">
+        select status as status, count(1) as cnt
+        from qxx_pro_follow_task
+        where assignee_user_id = #{userId}
+        group by status
+    </select>
+
+    <select id="selectFollowStats" parameterType="com.ruoyi.system.domain.mes.pro.ProFollowTask" resultType="java.util.LinkedHashMap">
+        select assignee_user_id as assigneeUserId,
+               assignee_name as assigneeName,
+               count(1) as totalCount,
+               sum(case when status = 'DONE' and on_time_flag = 'Y' then 1 else 0 end) as onTimeCount,
+               sum(case when status = 'OVERDUE' or on_time_flag = 'N' then 1 else 0 end) as overdueCount,
+               sum(case when status in ('PENDING', 'DOING') then 1 else 0 end) as pendingCount
+        from qxx_pro_follow_task
+        <include refid="followTaskWhere"/>
+        group by assignee_user_id, assignee_name
+        order by overdueCount desc, totalCount desc
+    </select>
+</mapper>

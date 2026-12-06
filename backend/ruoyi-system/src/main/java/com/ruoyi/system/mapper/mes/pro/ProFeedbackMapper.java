@@ -14,6 +14,9 @@ public interface ProFeedbackMapper {
     ProFeedback selectProFeedbackByFeedbackCode(String code);
     int insertProFeedback(ProFeedback fb);
     int updateProFeedback(ProFeedback fb);
+
+    /** 清空报工关联的退料单（置 NULL，用于退料明细被清空） */
+    int clearFeedbackRtRef(Long recordId);
     int deleteProFeedbackByRecordId(Long id);
     int deleteProFeedbackByRecordIds(Long[] ids);
     /** 统计流转卡在某工序已审核报工的合格品总量（用于判断卡是否完工） */

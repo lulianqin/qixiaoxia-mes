@@ -457,9 +457,16 @@ function submitReceipt() {
         '入库单号：' + (data.recptCode || '-'),
         data.iqcCode ? ('来料检验单：' + data.iqcCode) : '免检物料，无需检验',
         batchCodes.length ? ('批次码：' + batchCodes.join('、')) : ''
-      ].filter(Boolean).join('\n') + '\n\n请在 PC 端完成' + (data.iqcCode ? '质检并' : '') + '确认入库'
-      proxy.$modal.alert(msg, '到货登记成功')
-      setTimeout(() => { proxy.$tab.navigateBack() }, 2500)
+      ].filter(Boolean).join('\n') + '\n\n' + (data.iqcCode
+        ? '可直接在手机端完成质检，合格后确认入库'
+        : '免检物料，请确认入库')
+      proxy.$modal.alert(msg, '到货登记成功').then(() => {
+        if (data.iqcId) {
+          proxy.$tab.navigateTo(`/pages/mes/qc/inspect?type=IQC&id=${data.iqcId}`)
+        } else {
+          proxy.$tab.navigateBack()
+        }
+      }).catch(() => { proxy.$tab.navigateBack() })
     }).catch(e => {
       proxy.$modal.msgError('登记失败：' + (typeof e === 'string' ? e : (e.msg || e.message || '未知错误')))
     }).finally(() => {

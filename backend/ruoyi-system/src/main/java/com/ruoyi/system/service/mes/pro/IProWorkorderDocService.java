@@ -49,6 +49,12 @@ public interface IProWorkorderDocService
     void autoCompleteWorkorderIfQualified(Long workorderId);
 
     /**
+     * 报工人勾选完工：生产末道报工审核后调用。
+     * <p>只把工单置 COMPLETED，**不关闭后续入库/出库等工序任务**（生产完成≠交付完成）。</p>
+     */
+    void completeWorkorderByFeedback(Long workorderId, String reason);
+
+    /**
      * 单独生成产品入库单
      */
     WmProductRecpt generateProductReceipt(Long workorderId);

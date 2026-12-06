@@ -22,10 +22,18 @@ public class ProFeedbackParam extends BaseEntity
     @Excel(name = "工单参数ID") private Long workorderParamId;
     @Excel(name = "参数模版ID") private Long templateId;
     @Excel(name = "实际值") private String actualValue;
+    /** 人员参数ID（param_type=PERSON 时填写） */
+    private Long actualUserId;
     @Excel(name = "是否偏差") private String isDeviation;
 
     /** 以下为关联查询回显字段（非 qxx_pro_feedback_param 表列，来自 qxx_pro_param_template） */
     @Excel(name = "参数名称") private String paramName;
+    /** 参数分组（来自模版）：PROCESS/MACHINE/MATERIAL/QUALITY/PRODUCT/FEEDBACK_EXT */
+    private String paramGroup;
+    /** 参数类型（来自模版）：INT/DECIMAL/VARCHAR/ENUM/DATE/BOOLEAN/PERSON */
+    private String paramType;
+    /** 枚举可选值 JSON（param_type=ENUM 时使用） */
+    private String enumValues;
     @Excel(name = "单位") private String unit;
     private BigDecimal minValue;
     private BigDecimal maxValue;
@@ -42,10 +50,18 @@ public class ProFeedbackParam extends BaseEntity
     public void setTemplateId(Long v) { this.templateId = v; }
     public String getActualValue() { return actualValue; }
     public void setActualValue(String v) { this.actualValue = v; }
+    public Long getActualUserId() { return actualUserId; }
+    public void setActualUserId(Long v) { this.actualUserId = v; }
     public String getIsDeviation() { return isDeviation; }
     public void setIsDeviation(String v) { this.isDeviation = v; }
     public String getParamName() { return paramName; }
     public void setParamName(String v) { this.paramName = v; }
+    public String getParamGroup() { return paramGroup; }
+    public void setParamGroup(String v) { this.paramGroup = v; }
+    public String getParamType() { return paramType; }
+    public void setParamType(String v) { this.paramType = v; }
+    public String getEnumValues() { return enumValues; }
+    public void setEnumValues(String v) { this.enumValues = v; }
     public String getUnit() { return unit; }
     public void setUnit(String v) { this.unit = v; }
     public BigDecimal getMinValue() { return minValue; }

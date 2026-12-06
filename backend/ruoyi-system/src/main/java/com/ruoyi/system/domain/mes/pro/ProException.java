@@ -89,6 +89,11 @@ public class ProException extends BaseEntity
     private Long itemId;
     private String itemCode;
     private String itemName;
+    /** 供应商（来料异常） */
+    private Long vendorId;
+    private String vendorName;
+    /** 批次号（来料异常） */
+    private String batchCode;
     private BigDecimal shortageQuantity;
     @JsonFormat(pattern = "yyyy-MM-dd")
     private Date expectedArrivalDate;
@@ -197,6 +202,13 @@ public class ProException extends BaseEntity
     public void setItemCode(String v) { this.itemCode = v; }
     public String getItemName() { return itemName; }
     public void setItemName(String v) { this.itemName = v; }
+    public Long getVendorId() { return vendorId; }
+    public void setVendorId(Long vendorId) { this.vendorId = vendorId; }
+    public String getVendorName() { return vendorName; }
+    public void setVendorName(String vendorName) { this.vendorName = vendorName; }
+    public String getBatchCode() { return batchCode; }
+    public void setBatchCode(String batchCode) { this.batchCode = batchCode; }
+
     public BigDecimal getShortageQuantity() { return shortageQuantity; }
     public void setShortageQuantity(BigDecimal v) { this.shortageQuantity = v; }
     public Date getExpectedArrivalDate() { return expectedArrivalDate; }

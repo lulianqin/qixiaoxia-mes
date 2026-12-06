@@ -64,3 +64,22 @@ export function getWorkorderBoard(workorderId) {
 export function getProcessBoard(taskId) {
   return request({ url: '/mes/pro/workorder/board/process/' + taskId, method: 'get' })
 }
+
+// 人员候选（报工扩展属性 paramType=PERSON，如收袋工）
+export function getPersonOptions() {
+  return request({ url: '/mes/pro/feedback/personOptions', method: 'get' })
+}
+
+// 工序报工配置：投入/产出单位、是否生产末道
+export function getProcessConfig(routeId, processId) {
+  return request({ url: '/mes/pro/feedback/processConfig/' + routeId + '/' + processId, method: 'get' })
+}
+
+// 工单默认物料消耗（processId 用于优先带出工序BOM）
+export function getConsumeDefaults(workorderId, processId) {
+  return request({
+    url: '/mes/pro/feedback/consumeDefaults/' + workorderId,
+    method: 'get',
+    params: processId ? { processId } : {}
+  })
+}

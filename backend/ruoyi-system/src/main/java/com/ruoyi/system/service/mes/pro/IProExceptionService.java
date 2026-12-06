@@ -30,6 +30,11 @@ public interface IProExceptionService
     Long reportException(ProException exception);
 
     /**
+     * 来料检验异常上报（不依赖工序任务）：供应商/物料/批次来自检验单，targetType=QC。
+     */
+    Long reportIncomingException(ProException exception);
+
+    /**
      * 手机上报页只读关联对象：按任务带出工单/工序上下文。
      */
     ProTask reportContext(Long taskId);

@@ -60,6 +60,9 @@ public class WmProductRecptServiceImpl implements IWmProductRecptService
     private IQcFactoryService qcFactoryService;
 
     @Autowired
+    private com.ruoyi.system.service.mes.pro.IProFollowService proFollowService;
+
+    @Autowired
     private IQcGateService qcGateService;
 
     @Autowired
@@ -108,6 +111,8 @@ public class WmProductRecptServiceImpl implements IWmProductRecptService
             // IPQC 完工检生成 hook：入库单头+行落库后生成待检单（工厂内部锁+事务，
             // 随本方法外层事务与入库单创建同生共死；未绑模板产品免检跳过）
             qcFactoryService.generateIpqcForProductRecpt(entity);
+            // 跟单：产品入库单创建 → 生成入库确认跟进任务
+            proFollowService.onProductRecptCreated(entity);
         }
         return 1;
     }

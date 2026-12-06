@@ -11,6 +11,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="workorderParamId"    column="workorder_param_id"    />
         <result property="templateId"    column="template_id"    />
         <result property="actualValue"    column="actual_value"    />
+        <result property="actualUserId"    column="actual_user_id"    />
         <result property="isDeviation"    column="is_deviation"    />
         <result property="remark"    column="remark"    />
         <result property="createBy"    column="create_by"    />
@@ -18,13 +19,16 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="updateBy"    column="update_by"    />
         <result property="updateTime"    column="update_time"    />
         <result property="paramName"    column="param_name"    />
+        <result property="paramGroup"    column="param_group"    />
+        <result property="paramType"    column="param_type"    />
+        <result property="enumValues"    column="enum_values"    />
         <result property="unit"    column="unit"    />
         <result property="minValue"    column="min_value"    />
         <result property="maxValue"    column="max_value"    />
     </resultMap>
 
     <sql id="selectProFeedbackParamVo">
-        select record_id, factory_id, feedback_id, workorder_param_id, template_id, actual_value, is_deviation, remark, create_by, create_time, update_by, update_time from qxx_pro_feedback_param
+        select record_id, factory_id, feedback_id, workorder_param_id, template_id, actual_value, actual_user_id, is_deviation, remark, create_by, create_time, update_by, update_time from qxx_pro_feedback_param
     </sql>
 
     <select id="selectProFeedbackParamList" parameterType="ProFeedbackParam" resultMap="ProFeedbackParamResult">
@@ -44,8 +48,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <select id="selectProFeedbackParamByFeedbackId" parameterType="Long" resultMap="ProFeedbackParamResult">
         select p.record_id, p.factory_id, p.feedback_id, p.workorder_param_id, p.template_id,
-               p.actual_value, p.is_deviation, p.remark, p.create_by, p.create_time, p.update_by, p.update_time,
-               t.param_name, t.unit, t.min_value, t.max_value
+               p.actual_value, p.actual_user_id, p.is_deviation, p.remark, p.create_by, p.create_time, p.update_by, p.update_time,
+               t.param_name, t.param_group, t.param_type, t.enum_values, t.unit, t.min_value, t.max_value
         from qxx_pro_feedback_param p
         left join qxx_pro_param_template t on p.template_id = t.template_id
         where p.feedback_id = #{feedbackId}
@@ -59,6 +63,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="workorderParamId != null">workorder_param_id,</if>
             <if test="templateId != null">template_id,</if>
             <if test="actualValue != null">actual_value,</if>
+            <if test="actualUserId != null">actual_user_id,</if>
             <if test="isDeviation != null">is_deviation,</if>
             <if test="remark != null">remark,</if>
             <if test="createBy != null">create_by,</if>
@@ -69,6 +74,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="workorderParamId != null">#{workorderParamId},</if>
             <if test="templateId != null">#{templateId},</if>
             <if test="actualValue != null">#{actualValue},</if>
+            <if test="actualUserId != null">#{actualUserId},</if>
             <if test="isDeviation != null">#{isDeviation},</if>
             <if test="remark != null">#{remark},</if>
             <if test="createBy != null">#{createBy},</if>
@@ -83,6 +89,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="workorderParamId != null">workorder_param_id = #{workorderParamId},</if>
             <if test="templateId != null">template_id = #{templateId},</if>
             <if test="actualValue != null">actual_value = #{actualValue},</if>
+            <if test="actualUserId != null">actual_user_id = #{actualUserId},</if>
             <if test="isDeviation != null">is_deviation = #{isDeviation},</if>
             <if test="remark != null">remark = #{remark},</if>
             <if test="updateBy != null">update_by = #{updateBy},</if>

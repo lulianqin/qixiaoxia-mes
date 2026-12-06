@@ -157,6 +157,40 @@ public class ProExceptionServiceImpl implements IProExceptionService
     }
 
     @Override
+    @Transactional
+    public Long reportIncomingException(ProException input)
+    {
+        if (input == null || StringUtils.isBlank(input.getDescription()))
+        {
+            throw new ServiceException("请填写异常说明");
+        }
+        ProException ex = new ProException();
+        ex.setExceptionCode(generateExceptionCode());
+        ex.setExceptionType("INCOMING");
+        ex.setStatus(ProExceptionStatus.OPEN.getCode());
+        ex.setResponsibleParty(ProExceptionParty.SUPPLIER.getCode());
+        ex.setTargetType("QC");
+        ex.setTargetId(input.getTargetId());
+        ex.setTargetCode(input.getTargetCode());
+        ex.setVendorId(input.getVendorId());
+        ex.setVendorName(input.getVendorName());
+        ex.setBatchCode(input.getBatchCode());
+        ex.setItemId(input.getItemId());
+        ex.setItemCode(input.getItemCode());
+        ex.setItemName(input.getItemName());
+        ex.setImpactQuantity(input.getImpactQuantity());
+        ex.setDescription(StringUtils.trim(input.getDescription()));
+        ex.setSceneImages(validateSceneImages(input.getSceneImages()));
+        ex.setOccurTime(new Date());
+        ex.setReporterId(SecurityUtils.getUserId());
+        ex.setReporterName(currentUserName());
+        ex.setCreateBy(SecurityUtils.getUsername());
+        ex.setCreateTime(new Date());
+        proExceptionMapper.insertProException(ex);
+        return ex.getExceptionId();
+    }
+
+    @Override
     public int updateProException(ProException input)
     {
         if (input.getExceptionId() == null)

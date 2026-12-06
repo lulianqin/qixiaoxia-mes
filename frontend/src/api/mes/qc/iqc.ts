@@ -54,6 +54,13 @@ export interface QcIqc {
 export const listIqc = (query?: any) => request({ url: '/mes/qc/iqc/list', method: 'get', params: query })
 export const getIqc = (iqcId: number) => request({ url: '/mes/qc/iqc/' + iqcId, method: 'get' })
 export const addIqc = (data: QcIqc) => request({ url: '/mes/qc/iqc', method: 'post', data })
+
+/** 手工建来料检验单（可早于入库单） */
+export const manualIqc = (data: QcIqc) => request({ url: '/mes/qc/iqc/manual', method: 'post', data })
+
+/** 来料检验不合格 → 上报异常单 */
+export const reportIqcException = (iqcId: number, data?: any) =>
+  request({ url: `/mes/qc/iqc/${iqcId}/reportException`, method: 'post', data })
 /** 整头编辑：lines/defectRecords null=不动、[]=清空、非空=全删全插 */
 export const updateIqc = (data: QcIqc) => request({ url: '/mes/qc/iqc', method: 'put', data })
 export const delIqc = (iqcIds: number | number[]) => request({ url: '/mes/qc/iqc/' + iqcIds, method: 'delete' })

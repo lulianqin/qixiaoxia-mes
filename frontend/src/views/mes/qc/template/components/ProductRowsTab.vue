@@ -16,6 +16,29 @@
           </el-select>
         </template>
       </el-table-column>
+      <el-table-column label="检验方式" width="100" align="center">
+        <template #default="scope">
+          <el-select v-model="scope.row.checkMode" size="small" style="width: 84px">
+            <el-option label="抽检" value="SAMPLE" />
+            <el-option label="全检" value="FULL" />
+          </el-select>
+        </template>
+      </el-table-column>
+      <el-table-column label="抽样规则" width="110" align="center">
+        <template #default="scope">
+          <el-select v-model="scope.row.samplingRule" clearable size="small" style="width: 94px" :disabled="scope.row.checkMode === 'FULL'">
+            <el-option label="固定数" value="FIXED" />
+            <el-option label="比例%" value="RATIO" />
+            <el-option label="GB2828" value="GB2828" />
+          </el-select>
+        </template>
+      </el-table-column>
+      <el-table-column label="抽样值" width="90" align="center">
+        <template #default="scope">
+          <el-input-number v-model="scope.row.samplingValue" :min="0" :controls="false" size="small"
+            style="width: 70px" :disabled="scope.row.checkMode === 'FULL'" />
+        </template>
+      </el-table-column>
       <el-table-column label="抽检样本量" width="120" align="center">
         <template #default="scope">
           <el-input-number v-model="scope.row.quantityCheck" :min="0" :controls="false" size="small" style="width: 90px" />
@@ -89,7 +112,9 @@ function onItemSelected(row: any) {
   }
   props.rows.push({
     itemId: row.itemId, itemCode: row.itemCode, itemName: row.itemName,
-    specification: row.specification, quantityCheck: 1, quantityUnqualified: 0,
+    specification: row.specification,
+    checkMode: 'SAMPLE', samplingRule: 'FIXED', samplingValue: 1,
+    quantityCheck: 1, quantityUnqualified: 0,
     crRate: 0, majRate: 0, minRate: 0
   })
 }

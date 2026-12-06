@@ -77,6 +77,7 @@ public class WmProductSalesServiceImpl implements IWmProductSalesService
     @Autowired private IWmWarehouseService wmWarehouseService;
     @Autowired private IQcFactoryService qcFactoryService;
     @Autowired private IQcGateService qcGateService;
+    @Autowired private com.ruoyi.system.service.mes.pro.IProFollowService proFollowService;
     @Autowired private com.ruoyi.system.service.mes.wm.IWmStockReservationService stockReservationService;
     @Autowired private com.ruoyi.system.service.mes.wm.WmSalesOutboundNotifier salesOutboundNotifier;
 
@@ -131,6 +132,8 @@ public class WmProductSalesServiceImpl implements IWmProductSalesService
         if (entity.getLines() != null && !entity.getLines().isEmpty()) {
             qcFactoryService.generateOqcForProductSales(entity, entity.getLines());
         }
+        // 跟单：销售出库单创建 → 生成出库跟进任务
+        proFollowService.onProductSalesCreated(entity);
         return 1;
     }
 

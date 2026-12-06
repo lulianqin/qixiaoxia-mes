@@ -23,6 +23,9 @@ public class ProFeedbackConsume
     private String itemName;
     private BigDecimal quantity;
     private String batchCode;
+    /** 候选来源（非持久化）：PROCESS_BOM/ROUTE_BOM/PRODUCT_BOM/PRODUCT_ITEM/OTHER */
+    private String sourceType;
+    private String sourceLabel;
 
     public Long getConsumeId() { return consumeId; }
     public void setConsumeId(Long v) { this.consumeId = v; }
@@ -42,6 +45,10 @@ public class ProFeedbackConsume
     public void setQuantity(BigDecimal v) { this.quantity = v; }
     public String getBatchCode() { return batchCode; }
     public void setBatchCode(String v) { this.batchCode = v; }
+    public String getSourceType() { return sourceType; }
+    public void setSourceType(String v) { this.sourceType = v; }
+    public String getSourceLabel() { return sourceLabel; }
+    public void setSourceLabel(String v) { this.sourceLabel = v; }
 
     @Override
     public String toString() {

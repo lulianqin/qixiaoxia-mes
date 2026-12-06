@@ -24,6 +24,9 @@ public interface ProRouteProcessMapper
 
     public ProRouteProcess selectLastProcessByRouteId(Long routeId);
 
+    /** 统计路线中标记为生产末道(is_production_end=Y)的节点数 */
+    public int countProductionEndByRouteId(Long routeId);
+
     /**
      * 按路线+工序唯一定位路线工序组成行（IPQC 工序检验 isCheck 判定用）
      *

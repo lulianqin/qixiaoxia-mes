@@ -196,6 +196,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           and create_by = #{username}
     </select>
 
+    <!-- 生产跟单：我负责的待执行/执行中/逾期任务 -->
+    <select id="countHomePendingFollow" resultType="int">
+        select count(1) from qxx_pro_follow_task
+        where factory_id = #{factoryId}
+          and assignee_user_id = #{userId}
+          and status in ('PENDING', 'DOING', 'OVERDUE')
+    </select>
+
     <!-- 外协代录：厂商账号看本厂商，内部员工看本人创建的单（复用外协列表 vendor_id 隔离口径） -->
     <select id="countHomePendingOutsource" resultType="int">
         select count(1) from qxx_wm_outsource_order

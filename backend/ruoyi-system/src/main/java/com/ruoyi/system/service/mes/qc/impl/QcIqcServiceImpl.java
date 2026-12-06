@@ -19,8 +19,10 @@ import com.ruoyi.system.domain.mes.qc.QcIqc;
 import com.ruoyi.system.domain.mes.qc.QcJudgeConfig;
 import com.ruoyi.system.domain.mes.qc.QcJudgeResult;
 import com.ruoyi.system.domain.mes.qc.QcOrderLine;
+import com.ruoyi.system.domain.mes.qc.QcTemplateProduct;
 import com.ruoyi.system.mapper.mes.qc.QcDefectRecordMapper;
 import com.ruoyi.system.mapper.mes.qc.QcIqcMapper;
+import com.ruoyi.system.service.mes.qc.IQcFactoryService;
 import com.ruoyi.system.service.mes.qc.IQcIqcService;
 import com.ruoyi.system.service.mes.qc.IQcJudgeService;
 import com.ruoyi.system.service.mes.qc.IQcOrderLineService;
@@ -68,6 +70,9 @@ public class QcIqcServiceImpl implements IQcIqcService
     @Autowired(required = false)
     private AutoCodeGenerator autoCodeGenerator;
 
+    @Autowired
+    private IQcFactoryService qcFactoryService;
+
     private TransactionTemplate txTemplate;
 
     @PostConstruct
@@ -108,6 +113,73 @@ public class QcIqcServiceImpl implements IQcIqcService
         int rows = qcIqcMapper.insertQcIqc(qciqc);
         qcOrderLineService.replaceLines(QcConstants.TYPE_IQC, qciqc.getIqcId(), qciqc.getLines());
         return rows;
+    }
+
+    @Override
+    @Transactional
+    public Long createManualIqc(QcIqc input)
+    {
+        if (input == null || input.getItemId() == null)
+        {
+            throw new ServiceException("请选择检验物料");
+        }
+        if (input.getQuantityReceived() == null || input.getQuantityReceived().signum() <= 0)
+        {
+            throw new ServiceException("请填写到货数量");
+        }
+        QcTemplateProduct bind = qcFactoryService.resolveTemplate(QcConstants.TYPE_IQC, input.getItemId(), null);
+        if (bind == null)
+        {
+            throw new ServiceException("该物料未配置来料检验模板，无需检验");
+        }
+        input.setIqcId(null);
+        input.setTemplateId(bind.getTemplateId());
+        input.setSourceDocType("MANUAL");
+        input.setStatus(QcConstants.STATUS_PENDING);
+        input.setReceiveDate(DateUtils.getNowDate());
+        input.setCreateTime(DateUtils.getNowDate());
+        applyTemplateSnapshot(input, bind);
+        input.setLines(qcFactoryService.buildLinesFromTemplate(bind.getTemplateId(), QcConstants.TYPE_IQC, null));
+        insertQcIqc(input);
+        qcTodoHelper.createTodo(QcConstants.TYPE_IQC, input.getIqcId(), input.getIqcCode(), input.getItemName());
+        return input.getIqcId();
+    }
+
+    /** 手工单按模板快照检验方式/抽样量/判定阈值（未填的才补，前端显式值优先） */
+    private void applyTemplateSnapshot(QcIqc input, QcTemplateProduct bind)
+    {
+        String mode = bind.getCheckMode() == null ? "SAMPLE" : bind.getCheckMode();
+        input.setCheckMode(mode);
+        if ("FULL".equals(mode))
+        {
+            int qty = input.getQuantityReceived().intValue();
+            input.setQuantityCheck(qty);
+            input.setQuantityMinCheck(qty);
+        }
+        else if (input.getQuantityMinCheck() == null)
+        {
+            int min = bind.getQuantityCheck() == null ? 1 : bind.getQuantityCheck();
+            if (bind.getSamplingValue() != null)
+            {
+                if ("RATIO".equals(bind.getSamplingRule()))
+                {
+                    min = input.getQuantityReceived().multiply(bind.getSamplingValue())
+                        .divide(new java.math.BigDecimal("100"), 0, java.math.RoundingMode.CEILING).intValue();
+                }
+                else if ("FIXED".equals(bind.getSamplingRule()))
+                {
+                    min = bind.getSamplingValue().intValue();
+                }
+            }
+            input.setQuantityMinCheck(Math.max(1, min));
+        }
+        if (input.getQuantityMaxUnqualified() == null)
+        {
+            input.setQuantityMaxUnqualified(bind.getQuantityUnqualified());
+        }
+        if (input.getCrRateLimit() == null) input.setCrRateLimit(bind.getCrRate());
+        if (input.getMajRateLimit() == null) input.setMajRateLimit(bind.getMajRate());
+        if (input.getMinRateLimit() == null) input.setMinRateLimit(bind.getMinRate());
     }
 
     @Override

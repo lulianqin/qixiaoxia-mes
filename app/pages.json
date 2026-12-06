@@ -172,6 +172,11 @@
       "navigationBarTitleText": "生产报工"
     }
   }, {
+    "path": "pages/mes/pro/item-select",
+    "style": {
+      "navigationBarTitleText": "选择物料"
+    }
+  }, {
     "path": "pages/mes/pro/report-list",
     "style": {
       "navigationBarTitleText": "待报工",
@@ -213,6 +218,17 @@
     "path": "pages/mes/pro/exception-create",
     "style": {
       "navigationBarTitleText": "报异常"
+    }
+  }, {
+    "path": "pages/mes/pro/follow-list",
+    "style": {
+      "navigationBarTitleText": "跟单任务",
+      "enablePullDownRefresh": true
+    }
+  }, {
+    "path": "pages/mes/pro/follow-detail",
+    "style": {
+      "navigationBarTitleText": "跟单执行"
     }
   }, {
     "path": "pages/mes/wm/outsource-list",

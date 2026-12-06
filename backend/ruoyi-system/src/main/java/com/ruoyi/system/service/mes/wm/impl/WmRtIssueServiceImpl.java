@@ -134,8 +134,22 @@ public class WmRtIssueServiceImpl implements IWmRtIssueService
         if (StringUtils.isEmpty(e.getRtCode())) {
             e.setRtCode("RT" + System.currentTimeMillis());
         }
-        // 查重：同一领料单不允许存在多张非终态(非POSTED)退料单（防止重复退料造成库存虚高）
-        if (e.getIssueId() != null) {
+        // 查重：
+        //  - 报工来源(feedback_id 非空)：一张报工只允许一张退料单；同一领料单可有多张报工退料单，
+        //    由报工审核独立过账。
+        //  - 手工来源：同一领料单不允许存在多张非终态(非POSTED)退料单（防止重复退料造成库存虚高）。
+        if (e.getFeedbackId() != null) {
+            WmRtIssue q = new WmRtIssue();
+            q.setFeedbackId(e.getFeedbackId());
+            List<WmRtIssue> existings = wmRtIssueMapper.selectWmRtIssueList(q);
+            if (existings != null) {
+                for (WmRtIssue ex : existings) {
+                    if (e.getRtId() == null || !e.getRtId().equals(ex.getRtId())) {
+                        throw new ServiceException("该报工已存在退料单[" + ex.getRtCode() + "]，请勿重复退料");
+                    }
+                }
+            }
+        } else if (e.getIssueId() != null) {
             WmRtIssue q = new WmRtIssue();
             q.setIssueId(e.getIssueId());
             List<WmRtIssue> existings = wmRtIssueMapper.selectWmRtIssueList(q);

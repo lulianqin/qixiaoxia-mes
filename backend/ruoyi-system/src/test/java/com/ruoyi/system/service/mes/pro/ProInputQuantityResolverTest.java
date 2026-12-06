@@ -77,6 +77,23 @@ class ProInputQuantityResolverTest {
     }
 
     @Test
+    @DisplayName("上下工序单位不一致(印刷下机米→制袋上机张): 不推算，返回 null 交人工录入")
+    void should_return_null_when_adjacent_units_differ() {
+        ProRouteProcess current = node(CURRENT_PROCESS_ID, 2);
+        current.setInputUnitCode("SHEET");
+        ProRouteProcess prev = node(PREV_PROCESS_ID, 1);
+        prev.setOutputUnitCode("M");
+        when(flow.currentNode(ROUTE_ID, CURRENT_PROCESS_ID)).thenReturn(Optional.of(current));
+        when(flow.prevNode(ROUTE_ID, CURRENT_PROCESS_ID)).thenReturn(Optional.of(prev));
+
+        BigDecimal result = resolver.resolveDefaultInput(
+                WORKORDER_ID, ROUTE_ID, CURRENT_PROCESS_ID, new BigDecimal("1000"));
+
+        assertThat(result).isNull();
+        verifyNoInteractions(feedbackMapper);
+    }
+
+    @Test
     @DisplayName("非首道: 上工序已审产出500、本工序产出0 → 默认500")
     void should_return_produced_when_no_input_yet() {
         stubCurrentAndPrev(false);

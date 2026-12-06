@@ -43,6 +43,22 @@ public class ProFeedback extends BaseEntity
     @Excel(name = "物料名称") private String itemName;
     @Excel(name = "主单位编码") private String unitOfMeasure;
     @Excel(name = "主单位名称") private String unitName;
+    /** 投入单位快照（工序配置，空=取主单位） */
+    @Excel(name = "投入单位") private String inputUnitCode;
+    private String inputUnitName;
+    /** 产出单位快照（工序配置，空=取主单位） */
+    @Excel(name = "产出单位") private String outputUnitCode;
+    private String outputUnitName;
+    /** 班次快照 */
+    private Long shiftId;
+    private String shiftName;
+    /** 本次报工生成的退料单 */
+    private Long rtIssueId;
+    private String rtIssueCode;
+    /** 是否触发完工(Y-是,N-否)；仅生产末道工序可勾选 */
+    private String completeFlag;
+    /** 完工原因（欠产强制完工时填写） */
+    private String completeReason;
     @Excel(name = "规格型号") private String specification;
     @Excel(name = "供应商ID") private Long vendorId;
     @Excel(name = "供应商编码") private String vendorCode;
@@ -101,6 +117,10 @@ public class ProFeedback extends BaseEntity
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private List<ProFeedbackParam> paramList;
 
+    /** 本次报工退料明细（transient，提交时生成/更新退料单） */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private List<com.ruoyi.system.domain.mes.wm.WmRtIssueLine> returnList;
+
     /** 检验状态（transient，列表聚合：PASSED/PENDING/FAILED/CONCESSION/NONE） */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private String qcStatus;
@@ -155,6 +175,28 @@ public class ProFeedback extends BaseEntity
     public void setUnitOfMeasure(String v) { this.unitOfMeasure = v; }
     public String getUnitName() { return unitName; }
     public void setUnitName(String v) { this.unitName = v; }
+    public String getInputUnitCode() { return inputUnitCode; }
+    public void setInputUnitCode(String v) { this.inputUnitCode = v; }
+    public String getInputUnitName() { return inputUnitName; }
+    public void setInputUnitName(String v) { this.inputUnitName = v; }
+    public String getOutputUnitCode() { return outputUnitCode; }
+    public void setOutputUnitCode(String v) { this.outputUnitCode = v; }
+    public String getOutputUnitName() { return outputUnitName; }
+    public void setOutputUnitName(String v) { this.outputUnitName = v; }
+    public Long getShiftId() { return shiftId; }
+    public void setShiftId(Long v) { this.shiftId = v; }
+    public String getShiftName() { return shiftName; }
+    public void setShiftName(String v) { this.shiftName = v; }
+    public Long getRtIssueId() { return rtIssueId; }
+    public void setRtIssueId(Long v) { this.rtIssueId = v; }
+    public String getRtIssueCode() { return rtIssueCode; }
+    public void setRtIssueCode(String v) { this.rtIssueCode = v; }
+    public String getCompleteFlag() { return completeFlag; }
+    public void setCompleteFlag(String v) { this.completeFlag = v; }
+    public String getCompleteReason() { return completeReason; }
+    public void setCompleteReason(String v) { this.completeReason = v; }
+    public List<com.ruoyi.system.domain.mes.wm.WmRtIssueLine> getReturnList() { return returnList; }
+    public void setReturnList(List<com.ruoyi.system.domain.mes.wm.WmRtIssueLine> v) { this.returnList = v; }
     public String getSpecification() { return specification; }
     public void setSpecification(String v) { this.specification = v; }
     public Long getVendorId() { return vendorId; }

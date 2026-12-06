@@ -30,6 +30,9 @@
     <!-- 工具栏 -->
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
+        <el-button type="primary" plain icon="Plus" @click="createDialogRef?.open()" v-hasPermi="['mes:qc:iqc:add']">手工建单</el-button>
+      </el-col>
+      <el-col :span="1.5">
         <el-button type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()" v-hasPermi="['mes:qc:iqc:remove']">删除</el-button>
       </el-col>
       <el-col :span="1.5">
@@ -73,12 +76,16 @@
         <template #default="scope">
           <el-button v-if="isEditable(scope.row)" link type="primary" icon="Edit" @click="handleEdit(scope.row)" v-hasPermi="['mes:qc:iqc:edit']">录入检验</el-button>
           <el-button link type="success" icon="View" @click="handleView(scope.row)" v-hasPermi="['mes:qc:iqc:query']">详情</el-button>
+          <el-button v-if="scope.row.checkResult === 'FAIL'" link type="warning" @click="handleReportException(scope.row)" v-hasPermi="['mes:qc:iqc:edit']">报异常</el-button>
           <el-button v-if="isEditable(scope.row)" link type="danger" icon="CircleClose" @click=" handleClose(scope.row)" v-hasPermi="['mes:qc:iqc:edit']">作废</el-button>
         </template>
       </el-table-column>
     </el-table>
 
     <pagination v-show="total > 0" :total="total" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" @pagination="getList" />
+
+    <!-- 手工建单 -->
+    <IqcCreateDialog ref="createDialogRef" @success="getList" />
 
     <!-- 录入/详情抽屉 -->
     <IqcEditDrawer ref="drawerRef" @success="getList" />
@@ -89,7 +96,8 @@
 import { ref, onMounted, nextTick, getCurrentInstance } from 'vue'
 import { useRoute } from 'vue-router'
 import type { QcIqc } from '@/api/mes/qc/iqc'
-import { listIqc, delIqc, closeIqc } from '@/api/mes/qc/iqc'
+import { listIqc, delIqc, closeIqc, reportIqcException } from '@/api/mes/qc/iqc'
+import IqcCreateDialog from './IqcCreateDialog.vue'
 import IqcEditDrawer from './IqcEditDrawer.vue'
 
 const { proxy } = getCurrentInstance() as any
@@ -103,6 +111,7 @@ const ids = ref<number[]>([])
 const multiple = ref(true)
 const total = ref(0)
 const drawerRef = ref()
+const createDialogRef = ref()
 
 const queryParams = ref<any>({ pageNum: 1, pageSize: 10 })
 
@@ -132,6 +141,12 @@ function handleSelectionChange(selection: QcIqc[]) {
 function isEditable(row: QcIqc) {
   return row.status === 'PENDING' || row.status === 'INSPECTING'
 }
+function handleReportException(row: QcIqc) {
+  proxy.$modal.confirm(`确认将检验单「${row.iqcCode}」上报为来料异常？`).then(() => reportIqcException(row.iqcId!)).then(() => {
+    proxy.$modal.msgSuccess('异常单已创建，可在生产异常台账处理')
+  }).catch(() => {})
+}
+
 function handleEdit(row: QcIqc) {
   drawerRef.value?.open(row.iqcId!, false)
 }

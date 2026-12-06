@@ -61,6 +61,7 @@ public class ProWorkorderDocServiceImpl implements IProWorkorderDocService
     @Autowired private IWmIssueLineService wmIssueLineService;
     @Autowired private IWmRtIssueService wmRtIssueService;
     @Autowired private IWmRtIssueLineService wmRtIssueLineService;
+    @Autowired private com.ruoyi.system.mapper.mes.wm.WmRtIssueLineMapper wmRtIssueLineMapper;
     @Autowired private IWmProductRecptService wmProductRecptService;
     @Autowired private IWmProductRecptLineService wmProductRecptLineService;
     @Autowired private WmProductRecptMapper wmProductRecptMapper;
@@ -75,6 +76,7 @@ public class ProWorkorderDocServiceImpl implements IProWorkorderDocService
     @Autowired private com.ruoyi.system.mapper.mes.wm.WmOutsourceOrderMapper wmOutsourceOrderMapper;
     @Autowired private com.ruoyi.system.service.mes.qc.IQcFactoryService qcFactoryService;
     @Autowired private IProExceptionBlockService proExceptionBlockService;
+    @Autowired private IProFollowService proFollowService;
 
     // ---- 单据类型常量 ----
     private static final String DOC_ISSUE = "ISSUE";
@@ -690,7 +692,11 @@ public class ProWorkorderDocServiceImpl implements IProWorkorderDocService
             for (WmIssueLine il : issueLines) {
                 BigDecimal consumed = consumedByItem.getOrDefault(il.getItemId(), BigDecimal.ZERO);
                 BigDecimal issued = il.getQuantityIssue() != null ? il.getQuantityIssue() : BigDecimal.ZERO;
-                BigDecimal unused = issued.subtract(consumed);
+                // 扣减报工已生成的退料（避免与报工退料单重复退回）
+                BigDecimal returned = wmRtIssueLineMapper.sumReturnedByIssueIdAndItemId(
+                        issue.getIssueId(), il.getItemId());
+                BigDecimal unused = issued.subtract(consumed)
+                        .subtract(returned != null ? returned : BigDecimal.ZERO);
                 if (unused.compareTo(BigDecimal.ZERO) > 0) {
                     WmRtIssueLine rtLine = new WmRtIssueLine();
                     rtLine.setItemId(il.getItemId());
@@ -1223,6 +1229,23 @@ public class ProWorkorderDocServiceImpl implements IProWorkorderDocService
      * </ul>
      */
     @Override
+    public void completeWorkorderByFeedback(Long workorderId, String reason)
+    {
+        if (workorderId == null) return;
+        proExceptionBlockService.assertCompletable(workorderId);
+        int rows = proWorkorderMapper.completeWorkorderIfProducing(
+                workorderId,
+                new Date(),
+                SecurityUtils.getUsername(),
+                DateUtils.getNowDate());
+        if (rows > 0)
+        {
+            // 生产完成≠交付完成：不调用 proFollowService.onWorkorderClosed，保留后续入库/出库任务
+            log.info("报工勾选完工, workorderId={}, reason={}", workorderId, reason);
+        }
+    }
+
+    @Override
     public void autoCompleteWorkorderIfQualified(Long workorderId)
     {
         ProWorkorder wo = proWorkorderMapper.selectProWorkorderByWorkorderId(workorderId);
@@ -1232,11 +1255,16 @@ public class ProWorkorderDocServiceImpl implements IProWorkorderDocService
         if (produced.compareTo(planned) < 0) return;
         // E5 硬拦：存在未关闭异常单时禁止工单自动完工（整笔报工审核回滚）
         proExceptionBlockService.assertCompletable(workorderId);
-        proWorkorderMapper.completeWorkorderIfProducing(
+        int rows = proWorkorderMapper.completeWorkorderIfProducing(
                 workorderId,
                 new Date(),
                 SecurityUtils.getUsername(),
                 DateUtils.getNowDate());
+        if (rows > 0)
+        {
+            // 工单完工 → 关闭剩余跟单任务
+            proFollowService.onWorkorderClosed(workorderId);
+        }
     }
 
     // ======================== 工具方法 ========================

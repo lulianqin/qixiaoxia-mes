@@ -145,6 +145,9 @@ public class QcIqc extends BaseEntity
 
     /** PASS/FAIL/CONCESSION */
     @Excel(name = "判定结果", readConverterExp = "PASS=合格,FAIL=不合格,CONCESSION=让步接收")
+    /** 检验方式快照 FULL 全检 / SAMPLE 抽检 */
+    private String checkMode;
+
     private String checkResult;
 
     /** 让步理由(CONCESSION必填) */
@@ -501,6 +504,16 @@ public class QcIqc extends BaseEntity
     public void setMinRate(BigDecimal minRate)
     {
         this.minRate = minRate;
+    }
+
+    public String getCheckMode()
+    {
+        return checkMode;
+    }
+
+    public void setCheckMode(String checkMode)
+    {
+        this.checkMode = checkMode;
     }
 
     public String getCheckResult()

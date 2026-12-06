@@ -3,10 +3,13 @@ package com.ruoyi.system.service.mes.pro.impl;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.exception.ServiceException;
@@ -49,7 +52,10 @@ import com.ruoyi.system.domain.mes.pro.ProCard;
 import com.ruoyi.system.domain.mes.pro.ProMaterialTrace;
 import com.ruoyi.system.domain.mes.md.MdItem;
 import com.ruoyi.system.service.mes.pro.IProFeedbackService;
+import com.ruoyi.system.service.mes.pro.IProFollowService;
 import com.ruoyi.system.service.mes.pro.ProInputQuantityResolver;
+import com.ruoyi.system.service.mes.pro.ProFeedbackReturnService;
+import com.ruoyi.system.service.mes.pro.IProTaskService;
 import com.ruoyi.system.service.mes.pro.IProWorkorderDocService;
 import com.ruoyi.system.service.mes.pro.TeamResolver;
 import com.ruoyi.system.service.mes.qc.IQcFactoryService;
@@ -79,6 +85,8 @@ public class ProFeedbackServiceImpl implements IProFeedbackService {
     @Autowired private ProFeedbackParamMapper feedbackParamMapper;
     @Autowired private ProParamTemplateMapper proParamTemplateMapper;
     @Autowired private ProTaskMapper proTaskMapper;
+    @Autowired private IProTaskService proTaskService;
+    @Autowired private IProFollowService proFollowService;
     @Autowired private ProWorkorderMapper proWorkorderMapper;
     @Autowired private ProWorkorderBomMapper proWorkorderBomMapper;
     @Autowired private ProProcessMapper proProcessMapper;
@@ -93,6 +101,9 @@ public class ProFeedbackServiceImpl implements IProFeedbackService {
     @Autowired private ProInputQuantityResolver inputQuantityResolver;
     @Autowired private com.ruoyi.system.service.mes.pro.IProFeedbackChangeService feedbackChangeService;
     @Autowired private com.ruoyi.system.service.mes.pro.IProQcBlockService qcBlockService;
+    @Autowired private ProFeedbackReturnService feedbackReturnService;
+    @Autowired private com.ruoyi.system.mapper.mes.wm.WmRtIssueLineMapper rtIssueLineMapper;
+    @Autowired private com.ruoyi.system.service.mes.wm.IWmBatchService wmBatchService;
 
     @Override
     public ProFeedback selectProFeedbackByRecordId(Long recordId) {
@@ -100,8 +111,59 @@ public class ProFeedbackServiceImpl implements IProFeedbackService {
         if (fb != null) {
             fb.setConsumeList(consumeMapper.selectByFeedbackId(recordId));
             fb.setParamList(feedbackParamMapper.selectProFeedbackParamByFeedbackId(recordId));
+            if (fb.getRtIssueId() != null) {
+                com.ruoyi.system.domain.mes.wm.WmRtIssueLine q =
+                        new com.ruoyi.system.domain.mes.wm.WmRtIssueLine();
+                q.setFeedbackId(recordId);
+                fb.setReturnList(rtIssueLineMapper.selectWmRtIssueLineList(q));
+            }
         }
         return fb;
+    }
+
+    @Override
+    public Map<String, Object> buildReceiptDraft(Long recordId) {
+        ProFeedback fb = qxxProFeedbackMapper.selectProFeedbackByRecordId(recordId);
+        if (fb == null) {
+            throw new ServiceException("报工记录不存在");
+        }
+        Map<String, Object> draft = new HashMap<>();
+        draft.put("feedbackId", fb.getRecordId());
+        draft.put("feedbackCode", fb.getFeedbackCode());
+        draft.put("workorderId", fb.getWorkorderId());
+        draft.put("workorderCode", fb.getWorkorderCode());
+        draft.put("workorderName", fb.getWorkorderName());
+        draft.put("processId", fb.getProcessId());
+        draft.put("processCode", fb.getProcessCode());
+        draft.put("processName", fb.getProcessName());
+        draft.put("itemId", fb.getItemId());
+        draft.put("itemCode", fb.getItemCode());
+        draft.put("itemName", fb.getItemName());
+        draft.put("specification", fb.getSpecification());
+        draft.put("unitOfMeasure", fb.getOutputUnitCode() != null ? fb.getOutputUnitCode() : fb.getUnitOfMeasure());
+        draft.put("unitName", fb.getOutputUnitName() != null ? fb.getOutputUnitName() : fb.getUnitName());
+        draft.put("suggestQuantity", fb.getQuantityQualified() != null
+                ? fb.getQuantityQualified() : fb.getQuantityFeedback());
+        draft.put("recptType", "PRODUCE");
+        return draft;
+    }
+
+    @Override
+    public Map<String, Object> getProcessConfig(Long routeId, Long processId) {
+        Map<String, Object> cfg = new HashMap<>();
+        ProRouteProcess rp = (routeId != null && processId != null)
+                ? proRouteProcessMapper.selectByRouteAndProcess(routeId, processId) : null;
+        if (rp != null) {
+            cfg.put("inputUnitCode", rp.getInputUnitCode());
+            cfg.put("inputUnitName", rp.getInputUnitName());
+            cfg.put("outputUnitCode", rp.getOutputUnitCode());
+            cfg.put("outputUnitName", rp.getOutputUnitName());
+            cfg.put("reportTemplateId", rp.getReportTemplateId());
+            cfg.put("isProductionEnd", rp.getIsProductionEnd() != null ? rp.getIsProductionEnd() : "N");
+        } else {
+            cfg.put("isProductionEnd", "N");
+        }
+        return cfg;
     }
 
     @Override
@@ -299,6 +361,15 @@ public class ProFeedbackServiceImpl implements IProFeedbackService {
         // 班组快照：按 userId 反查归属班组并固化（无班组不报错）
         fillTeamSnapshot(proFeedback);
         ProTask task = autoFillCodes(proFeedback);
+        // 工序单位快照：路线工序有配置取配置，无配置回退物料主单位
+        applyUnitSnapshot(proFeedback);
+        // 生产批号：未传时按产品批次配置自动生成
+        if (proFeedback.getLotNumber() == null || proFeedback.getLotNumber().isEmpty()) {
+            generateLotNumber(proFeedback);
+        }
+        // 完工勾选只能出现在生产末道工序；默认不触发
+        if (proFeedback.getCompleteFlag() == null) proFeedback.setCompleteFlag("N");
+        validateCompleteFlag(proFeedback);
         // 外协工序(is_outsource=1)禁止内部报工：走外协收货回写，避免厂内重复报工
         if ("INTERNAL".equals(proFeedback.getFeedbackType())
                 && isOutsourceRouteProcess(proFeedback.getRouteId(), proFeedback.getProcessId())) {
@@ -321,13 +392,19 @@ public class ProFeedbackServiceImpl implements IProFeedbackService {
         // 物料消耗默认值：若未传 consumeList 但有工单ID，从工单BOM自动填充
         if ((proFeedback.getConsumeList() == null || proFeedback.getConsumeList().isEmpty())
                 && proFeedback.getWorkorderId() != null) {
-            proFeedback.setConsumeList(getDefaultConsume(proFeedback.getWorkorderId()));
+            // 自动预填只取BOM物料；产品本身仅作为前端候选，不作为默认消耗
+            List<ProFeedbackConsume> defaults =
+                    getDefaultConsume(proFeedback.getWorkorderId(), proFeedback.getProcessId());
+            defaults.removeIf(c -> "PRODUCT_ITEM".equals(c.getSourceType()));
+            proFeedback.setConsumeList(defaults);
         }
         // 本次上机数量默认值：未填=系统填充不留痕；显式传了不同值→insert 后写 MANUAL 痕迹
         BigDecimal inputDefault = applyQuantityInput(proFeedback, task);
         int rows = qxxProFeedbackMapper.insertProFeedback(proFeedback);
         recordManualInputOverride(proFeedback, inputDefault);
         persistFeedbackChildren(proFeedback);
+        // 退料：有退料行才生成一张报工来源退料单（DRAFT）
+        feedbackReturnService.saveDraft(proFeedback, proFeedback.getReturnList());
         writeMaterialTrace(proFeedback);
         return rows;
     }
@@ -393,6 +470,98 @@ public class ProFeedbackServiceImpl implements IProFeedbackService {
             case ProConstants.TASK_STATUS_CANCEL: return "已取消";
             default: return status;
         }
+    }
+
+    /** 工序单位快照：路线工序有配置取配置，无配置回退物料主单位 */
+    private void applyUnitSnapshot(ProFeedback fb) {
+        if (fb.getRouteId() != null && fb.getProcessId() != null) {
+            ProRouteProcess rp = proRouteProcessMapper.selectByRouteAndProcess(fb.getRouteId(), fb.getProcessId());
+            if (rp != null) {
+                if (fb.getInputUnitCode() == null) {
+                    fb.setInputUnitCode(rp.getInputUnitCode());
+                    fb.setInputUnitName(rp.getInputUnitName());
+                }
+                if (fb.getOutputUnitCode() == null) {
+                    fb.setOutputUnitCode(rp.getOutputUnitCode());
+                    fb.setOutputUnitName(rp.getOutputUnitName());
+                }
+            }
+        }
+        if (fb.getInputUnitCode() == null) {
+            fb.setInputUnitCode(fb.getUnitOfMeasure());
+            fb.setInputUnitName(fb.getUnitName());
+        }
+        if (fb.getOutputUnitCode() == null) {
+            fb.setOutputUnitCode(fb.getUnitOfMeasure());
+            fb.setOutputUnitName(fb.getUnitName());
+        }
+    }
+
+    /** 完工勾选只允许出现在生产末道工序 */
+    private void validateCompleteFlag(ProFeedback fb) {
+        if (fb.getCompleteFlag() == null) return;
+        if (!"Y".equals(fb.getCompleteFlag())) {
+            return;
+        }
+        if (fb.getRouteId() == null || fb.getProcessId() == null) {
+            throw new ServiceException("非工艺路线工序不能勾选完工");
+        }
+        ProRouteProcess rp = proRouteProcessMapper.selectByRouteAndProcess(fb.getRouteId(), fb.getProcessId());
+        if (rp == null || !"Y".equals(rp.getIsProductionEnd())) {
+            throw new ServiceException("仅生产末道工序可勾选「本次报工后完成工单」");
+        }
+    }
+
+    /** 是否生产末道：优先按路线标记；老数据未标记时回退到最后一道工序 */
+    private boolean isProductionEndProcess(Long routeId, Long processId) {
+        if (routeId == null || processId == null) return false;
+        ProRouteProcess rp = proRouteProcessMapper.selectByRouteAndProcess(routeId, processId);
+        if (rp != null && "Y".equals(rp.getIsProductionEnd())) {
+            return true;
+        }
+        int marked = proRouteProcessMapper.countProductionEndByRouteId(routeId);
+        return marked == 0 && isLastProcessOfRoute(routeId, processId);
+    }
+
+    /** 按产品批次配置生成生产批号（物料启用批次管理时由 BATCH_CODE 规则生成并查重复用） */
+    private void generateLotNumber(ProFeedback fb) {
+        if (fb.getItemId() == null) return;
+        try {
+            com.ruoyi.system.domain.mes.wm.WmBatch p = new com.ruoyi.system.domain.mes.wm.WmBatch();
+            p.setItemId(fb.getItemId());
+            p.setItemCode(fb.getItemCode());
+            p.setItemName(fb.getItemName());
+            p.setSpecification(fb.getSpecification());
+            p.setWorkorderId(fb.getWorkorderId());
+            p.setWorkorderCode(fb.getWorkorderCode());
+            p.setProduceDate(DateUtils.getNowDate());
+            p.setRecptDate(DateUtils.getNowDate());
+            com.ruoyi.system.domain.mes.wm.WmBatch generated = wmBatchService.getOrGenerateBatchCode(p);
+            if (generated != null && generated.getBatchCode() != null && !generated.getBatchCode().isEmpty()) {
+                fb.setLotNumber(generated.getBatchCode());
+            }
+        } catch (Exception e) {
+            // 批次生成失败不阻断报工，留空由后续入库补
+            log.warn("报工生产批号自动生成失败, workorderId={}, itemId={}", fb.getWorkorderId(), fb.getItemId(), e);
+        }
+    }
+
+    /** 勾选完工时结束当前生产末道任务（不触碰后续入库/出库任务） */
+    private void completeEndTask(ProFeedback fb) {
+        if (fb.getTaskId() == null) return;
+        ProTask task = proTaskMapper.selectProTaskByTaskId(fb.getTaskId());
+        if (task == null) return;
+        if (ProConstants.TASK_STATUS_PRODUCING.equals(task.getStatus())
+                || ProConstants.TASK_STATUS_PAUSED.equals(task.getStatus())) {
+            proTaskService.completeTask(fb.getTaskId());
+        }
+    }
+
+    /** 末道产出单位是否与工单主单位一致（任一侧为空视为一致，兼容历史数据） */
+    private boolean unitMatchesItem(ProFeedback fb) {
+        String out = fb.getOutputUnitCode();
+        String item = fb.getUnitOfMeasure();
+        return out == null || item == null || out.equals(item);
     }
 
     /**
@@ -541,17 +710,36 @@ public class ProFeedbackServiceImpl implements IProFeedbackService {
             task.setUpdateTime(DateUtils.getNowDate());
             task.setUpdateBy(SecurityUtils.getUsername());
             proTaskMapper.updateProTask(task);
+            // 跟单：报工产够自动完成 → 关闭巡检并生成完工确认任务
+            proFollowService.onTaskCompleted(taskId);
         }
     }
 
     /** 从工单BOM构建默认物料消耗列表，batch_code 反查该工单最近领料的真实批次 */
     @Override
     public List<ProFeedbackConsume> getDefaultConsume(Long workorderId) {
+        return getDefaultConsume(workorderId, null);
+    }
+
+    /**
+     * 报工物料候选：按 工序BOM → 路线工序BOM → 产品BOM → 产品物料本身 排序，并带来源标签。
+     */
+    @Override
+    public List<ProFeedbackConsume> getDefaultConsume(Long workorderId, Long processId) {
         try {
             List<ProWorkorderBom> boms = proWorkorderBomMapper.selectProWorkorderBomByWorkorderId(workorderId);
-            if (boms == null || boms.isEmpty()) return new ArrayList<>();
+            if (boms == null) boms = new ArrayList<>();
+            // 排序：当前工序BOM(0) → 其他路线工序BOM(1) → 产品BOM(2)
+            boms.sort(Comparator.comparingInt(b -> {
+                if (processId != null && processId.equals(b.getProcessId())) return 0;
+                if (b.getProcessId() != null) return 1;
+                return 2;
+            }));
             Map<Long, String> itemBatchMap = loadLatestIssueBatchByWorkorder(workorderId);
-            return boms.stream().map(bom -> {
+            List<ProFeedbackConsume> result = new ArrayList<>();
+            Set<Long> seenItemIds = new HashSet<>();
+            for (ProWorkorderBom bom : boms) {
+                if (bom.getItemId() == null || !seenItemIds.add(bom.getItemId())) continue;
                 ProFeedbackConsume c = new ProFeedbackConsume();
                 c.setWorkorderId(workorderId);
                 c.setItemId(bom.getItemId());
@@ -559,8 +747,33 @@ public class ProFeedbackServiceImpl implements IProFeedbackService {
                 c.setItemName(bom.getItemName());
                 c.setQuantity(bom.getTotalQuantity() != null ? bom.getTotalQuantity() : bom.getQuantity());
                 c.setBatchCode(itemBatchMap.getOrDefault(bom.getItemId(), ""));
-                return c;
-            }).collect(java.util.stream.Collectors.toList());
+                if (processId != null && processId.equals(bom.getProcessId())) {
+                    c.setSourceType("PROCESS_BOM");
+                    c.setSourceLabel("工序BOM");
+                } else if (bom.getProcessId() != null) {
+                    c.setSourceType("ROUTE_BOM");
+                    c.setSourceLabel("路线工序BOM");
+                } else {
+                    c.setSourceType("PRODUCT_BOM");
+                    c.setSourceLabel("产品BOM");
+                }
+                result.add(c);
+            }
+            // 产品物料本身（优先级最后，避免与BOM重复）
+            ProWorkorder wo = proWorkorderMapper.selectProWorkorderByWorkorderId(workorderId);
+            if (wo != null && wo.getProductId() != null && seenItemIds.add(wo.getProductId())) {
+                ProFeedbackConsume c = new ProFeedbackConsume();
+                c.setWorkorderId(workorderId);
+                c.setItemId(wo.getProductId());
+                c.setItemCode(wo.getProductCode());
+                c.setItemName(wo.getProductName());
+                c.setQuantity(BigDecimal.ZERO);
+                c.setBatchCode("");
+                c.setSourceType("PRODUCT_ITEM");
+                c.setSourceLabel("产品本身");
+                result.add(c);
+            }
+            return result;
         } catch (Exception e) {
             log.warn("构建工单默认物料消耗失败, workorderId={}", workorderId, e);
             return new ArrayList<>();
@@ -672,6 +885,15 @@ public class ProFeedbackServiceImpl implements IProFeedbackService {
         ProFeedback old = qxxProFeedbackMapper.selectProFeedbackByRecordId(proFeedback.getRecordId());
         // 状态只允许走 confirm/audit 专用入口流转，普通修改钉死为库中现值，防止 PUT 绕过状态机
         if (old != null) proFeedback.setStatus(old.getStatus());
+        // 路线/工序未传时按旧值兜底，保证单位快照与完工校验有完整上下文
+        if (proFeedback.getRouteId() == null && old != null) proFeedback.setRouteId(old.getRouteId());
+        if (proFeedback.getProcessId() == null && old != null) proFeedback.setProcessId(old.getProcessId());
+        applyUnitSnapshot(proFeedback);
+        validateCompleteFlag(proFeedback);
+        if (old != null && ProConstants.FEEDBACK_STATUS_AUDITED.equals(old.getStatus())
+                && proFeedback.getReturnList() != null && !proFeedback.getReturnList().isEmpty()) {
+            throw new ServiceException("已审核报工不能修改退料，请通过退料单处理");
+        }
         proFeedback.setUpdateTime(DateUtils.getNowDate());
         proFeedback.setUpdateBy(SecurityUtils.getUsername());
         int rows = qxxProFeedbackMapper.updateProFeedback(proFeedback);
@@ -701,6 +923,10 @@ public class ProFeedbackServiceImpl implements IProFeedbackService {
                 }
                 consumeMapper.insertBatch(proFeedback.getConsumeList());
             }
+        }
+        // 退料：修改时全量替换未过账草稿；退料行为空则删除草稿
+        if (proFeedback.getReturnList() != null) {
+            feedbackReturnService.saveDraft(proFeedback, proFeedback.getReturnList());
         }
         return rows;
     }
@@ -765,43 +991,27 @@ public class ProFeedbackServiceImpl implements IProFeedbackService {
                     tryAutoCompleteTask(fb.getTaskId());
                 }
 
-                // 增量更新生产工单已生产数量（末工序法：仅工艺路线最后一道工序报工才累加，避免多工序重复计数）
+                // 增量更新生产工单已生产数量：仅「生产末道」累加，避免多工序重复计数
                 if (fb.getWorkorderId() != null) {
                     BigDecimal deltaProduced = nvl(fb.getQuantityFeedback());
                     if (fb.getRouteId() != null && fb.getProcessId() != null) {
-                        // 查工序编码（用于判断分切工序：分切不触发产品入库，库存由 SlittingService 处理）
-                        ProProcess proc = proProcessMapper.selectProProcessByProcessId(fb.getProcessId());
-                        boolean isSlitting = proc != null && ProConstants.PROCESS_CODE_SLITTING.equals(proc.getProcessCode());
-                        // 有工艺路线信息：仅末工序报工才更新工单已生产数
-                        if (isLastProcessOfRoute(fb.getRouteId(), fb.getProcessId())) {
-                            // 【Fix #1/#2/#4】末工序场景：quantity_produced 更新 + 完工判定 都在外层本事务完成，
-                            // 与单据生成 (REQUIRES_NEW) 解耦 -- 单据失败回滚不影响 quantity_produced / 审核提交。
-                            proWorkorderMapper.addQuantityProduced(fb.getWorkorderId(), deltaProduced);
-                            // 完工判定先于单据生成：若 autoComplete 失败，外层事务整体回滚，避免
-                            // REQUIRES_NEW 已提交的入库单成孤儿 (autoComplete 失败时 onFeedbackAudited 未执行)。
-                            proWorkorderDocService.autoCompleteWorkorderIfQualified(fb.getWorkorderId());
-                            // 分切工序不生成产品入库单（产出是半成品原料，库存由 SlittingService 的 SPLIT/ITEM_RECPT 事务处理）
-                            if (!isSlitting) {
-                                // 【Fix REQUIRES_NEW 可见性】同事务重读 workorder 拿到 addQuantityProduced 后的
-                                // quantity_produced（InnoDB 同事务内可见自己未提交的写），传给 onFeedbackAudited。
-                                // 不传的话 REQUIRES_NEW 子事务在 MySQL REPEATABLE READ 下读到的是旧值（produced=0），
-                                // 会导致 qtyToRecpt=min(合格数, produced-alreadyRecpt)=0，跳过入库单生成。
-                                ProWorkorder woAfter = proWorkorderMapper.selectProWorkorderByWorkorderId(fb.getWorkorderId());
-                                BigDecimal producedAfter = woAfter != null && woAfter.getQuantityProduced() != null
-                                        ? woAfter.getQuantityProduced() : BigDecimal.ZERO;
-                                // 末工序报工审核后：自动生成入库单 + 退料单 (独立事务, 失败不影响审核)
-                                try {
-                                    proWorkorderDocService.onFeedbackAudited(recordId, producedAfter);
-                                } catch (Exception e) {
-                                    // 单据生成失败：审核仍提交，用户需手动补录入库单
-                                    log.warn("自动生成入库单/退料单失败, 需手动补录. feedbackId={}, workorderId={}, err={}",
-                                            recordId, fb.getWorkorderId(), e.getMessage());
-                                }
+                        if (isProductionEndProcess(fb.getRouteId(), fb.getProcessId())) {
+                            // 单位不一致（如末道下机米、工单主单位个）时不做产量累计，避免口径错乱
+                            if (unitMatchesItem(fb)) {
+                                proWorkorderMapper.addQuantityProduced(fb.getWorkorderId(), deltaProduced);
+                            } else {
+                                log.warn("生产末道产出单位与工单主单位不一致，跳过产量累计. feedbackId={}, outputUnit={}, itemUnit={}",
+                                        recordId, fb.getOutputUnitCode(), fb.getUnitOfMeasure());
                             }
-                            // 推进流转卡：末工序完工 -> 卡置 COMPLETED
-                            advanceCardStatus(fb, true);
+                            // 报工人勾选完工才完工；只结束当前生产末道任务，不关闭后续入库/出库等节点任务
+                            if ("Y".equals(fb.getCompleteFlag())) {
+                                completeEndTask(fb);
+                                proWorkorderDocService.completeWorkorderByFeedback(
+                                        fb.getWorkorderId(), fb.getCompleteReason());
+                            }
+                            // 生产末道之后可能还有入库/出库节点：只有真正最后一道工序才把卡置 COMPLETED
+                            advanceCardStatus(fb, isLastProcessOfRoute(fb.getRouteId(), fb.getProcessId()));
                         } else {
-                            // 中间工序报工审核 -> 更新流转卡当前工序（status 保持 ACTIVE）
                             advanceCardStatus(fb, false);
                         }
                     } else {
@@ -809,6 +1019,8 @@ public class ProFeedbackServiceImpl implements IProFeedbackService {
                         proWorkorderMapper.addQuantityProduced(fb.getWorkorderId(), deltaProduced);
                     }
                 }
+                // 退料：报工审核独立过账（有退料单才执行），取消自动入库
+                feedbackReturnService.postDraft(fb.getRtIssueId());
                 return null;
             })
         );
@@ -937,13 +1149,29 @@ public class ProFeedbackServiceImpl implements IProFeedbackService {
     }
 
     @Override
+    @Transactional
     public int deleteProFeedbackByRecordIds(Long[] recordIds) {
+        if (recordIds != null) {
+            for (Long recordId : recordIds) {
+                deleteFeedbackReturnDraft(recordId);
+            }
+        }
         return qxxProFeedbackMapper.deleteProFeedbackByRecordIds(recordIds);
     }
 
     @Override
+    @Transactional
     public int deleteProFeedbackByRecordId(Long recordId) {
+        deleteFeedbackReturnDraft(recordId);
         return qxxProFeedbackMapper.deleteProFeedbackByRecordId(recordId);
+    }
+
+    /** 删除报工前清理其退料草稿；已过账退料单会抛错阻止删除 */
+    private void deleteFeedbackReturnDraft(Long recordId) {
+        ProFeedback fb = qxxProFeedbackMapper.selectProFeedbackByRecordId(recordId);
+        if (fb != null && fb.getRtIssueId() != null) {
+            feedbackReturnService.deleteDraft(fb.getRtIssueId());
+        }
     }
 
     // ════════════════════════════════════════════════════════════════

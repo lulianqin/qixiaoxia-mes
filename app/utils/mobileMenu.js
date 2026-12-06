@@ -35,6 +35,7 @@ export const MOBILE_MENU_GROUPS = [
     hideForVendor: true,
     items: [
       { key: 'pro-report', text: '生产报工', icon: 'compose', color: '#409eff', perm: 'mes:pro:task:list', path: '/pages/mes/pro/report-list' },
+      { key: 'pro-follow', text: '跟单任务', icon: 'list', color: '#e6a23c', perm: 'mes:pro:follow:list', path: '/pages/mes/pro/follow-list' },
       { key: 'qc', text: '质检', icon: 'checkmarkempty', color: '#409eff', perm: ['mes:qc:ipqc:list', 'mes:qc:iqc:list', 'mes:qc:oqc:list', 'mes:qc:rqc:list'], path: '/pages/mes/qc/list' },
       { key: 'scan', text: '扫一扫', icon: 'scan', color: '#409eff', action: 'scan' },
       { key: 'feedback-history', text: '报工历史', icon: 'list', color: '#67c23a', perm: 'mes:pro:feedback:list', path: '/pages/mes/pro/history' },

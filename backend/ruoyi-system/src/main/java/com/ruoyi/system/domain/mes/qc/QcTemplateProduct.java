@@ -80,6 +80,15 @@ public class QcTemplateProduct extends BaseEntity
     @Excel(name = "轻微缺陷率阈值")
     private BigDecimal minRate;
 
+    /** 检验方式 FULL 全检 / SAMPLE 抽检 */
+    private String checkMode;
+
+    /** 抽样规则 RATIO 比例 / FIXED 固定数 / GB2828 */
+    private String samplingRule;
+
+    /** 抽样值（比例%或固定数） */
+    private BigDecimal samplingValue;
+
     public Long getRecordId()
     {
         return recordId;
@@ -233,6 +242,36 @@ public class QcTemplateProduct extends BaseEntity
     public BigDecimal getMinRate()
     {
         return minRate;
+    }
+
+    public String getCheckMode()
+    {
+        return checkMode;
+    }
+
+    public void setCheckMode(String checkMode)
+    {
+        this.checkMode = checkMode;
+    }
+
+    public String getSamplingRule()
+    {
+        return samplingRule;
+    }
+
+    public void setSamplingRule(String samplingRule)
+    {
+        this.samplingRule = samplingRule;
+    }
+
+    public BigDecimal getSamplingValue()
+    {
+        return samplingValue;
+    }
+
+    public void setSamplingValue(BigDecimal samplingValue)
+    {
+        this.samplingValue = samplingValue;
     }
 
     public void setMinRate(BigDecimal minRate)

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.mes.pro.ProFollowRecordMapper">
+
+    <resultMap type="com.ruoyi.system.domain.mes.pro.ProFollowRecord" id="ProFollowRecordResult">
+        <result property="recordId"      column="record_id"      />
+        <result property="factoryId"     column="factory_id"     />
+        <result property="followId"      column="follow_id"      />
+        <result property="followCode"    column="follow_code"    />
+        <result property="workorderId"   column="workorder_id"   />
+        <result property="workorderCode" column="workorder_code" />
+        <result property="workorderName" column="workorder_name" />
+        <result property="taskId"        column="task_id"        />
+        <result property="taskCode"      column="task_code"      />
+        <result property="processId"     column="process_id"     />
+        <result property="processName"   column="process_name"   />
+        <result property="targetType"    column="target_type"    />
+        <result property="targetId"      column="target_id"      />
+        <result property="targetCode"    column="target_code"    />
+        <result property="progressQty"   column="progress_qty"   />
+        <result property="description"   column="description"    />
+        <result property="images"        column="images"         />
+        <result property="exceptionId"   column="exception_id"   />
+        <result property="exceptionCode" column="exception_code" />
+        <result property="reporterId"    column="reporter_id"    />
+        <result property="reporterName"  column="reporter_name"  />
+        <result property="reportTime"    column="report_time"    />
+        <result property="createBy"      column="create_by"      />
+        <result property="createTime"    column="create_time"    />
+    </resultMap>
+
+    <sql id="selectProFollowRecordVo">
+        select record_id, factory_id, follow_id, follow_code, workorder_id, workorder_code, workorder_name,
+               task_id, task_code, process_id, process_name, target_type, target_id, target_code,
+               progress_qty, description, images, exception_id, exception_code,
+               reporter_id, reporter_name, report_time, create_by, create_time
+        from qxx_pro_follow_record
+    </sql>
+
+    <select id="selectByFollowId" parameterType="Long" resultMap="ProFollowRecordResult">
+        <include refid="selectProFollowRecordVo"/>
+        where follow_id = #{followId}
+        order by record_id desc
+    </select>
+
+    <select id="selectProFollowRecordByRecordId" parameterType="Long" resultMap="ProFollowRecordResult">
+        <include refid="selectProFollowRecordVo"/>
+        where record_id = #{recordId}
+    </select>
+
+    <insert id="insertProFollowRecord" parameterType="com.ruoyi.system.domain.mes.pro.ProFollowRecord" useGeneratedKeys="true" keyProperty="recordId">
+        insert into qxx_pro_follow_record
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="followId != null">follow_id,</if>
+            <if test="followCode != null">follow_code,</if>
+            <if test="workorderId != null">workorder_id,</if>
+            <if test="workorderCode != null">workorder_code,</if>
+            <if test="workorderName != null">workorder_name,</if>
+            <if test="taskId != null">task_id,</if>
+            <if test="taskCode != null">task_code,</if>
+            <if test="processId != null">process_id,</if>
+            <if test="processName != null">process_name,</if>
+            <if test="targetType != null">target_type,</if>
+            <if test="targetId != null">target_id,</if>
+            <if test="targetCode != null">target_code,</if>
+            <if test="progressQty != null">progress_qty,</if>
+            <if test="description != null">description,</if>
+            <if test="images != null">images,</if>
+            <if test="exceptionId != null">exception_id,</if>
+            <if test="exceptionCode != null">exception_code,</if>
+            <if test="reporterId != null">reporter_id,</if>
+            <if test="reporterName != null">reporter_name,</if>
+            <if test="reportTime != null">report_time,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="followId != null">#{followId},</if>
+            <if test="followCode != null">#{followCode},</if>
+            <if test="workorderId != null">#{workorderId},</if>
+            <if test="workorderCode != null">#{workorderCode},</if>
+            <if test="workorderName != null">#{workorderName},</if>
+            <if test="taskId != null">#{taskId},</if>
+            <if test="taskCode != null">#{taskCode},</if>
+            <if test="processId != null">#{processId},</if>
+            <if test="processName != null">#{processName},</if>
+            <if test="targetType != null">#{targetType},</if>
+            <if test="targetId != null">#{targetId},</if>
+            <if test="targetCode != null">#{targetCode},</if>
+            <if test="progressQty != null">#{progressQty},</if>
+            <if test="description != null">#{description},</if>
+            <if test="images != null">#{images},</if>
+            <if test="exceptionId != null">#{exceptionId},</if>
+            <if test="exceptionCode != null">#{exceptionCode},</if>
+            <if test="reporterId != null">#{reporterId},</if>
+            <if test="reporterName != null">#{reporterName},</if>
+            <if test="reportTime != null">#{reportTime},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+        </trim>
+    </insert>
+
+    <delete id="deleteByFollowIds" parameterType="Long">
+        delete from qxx_pro_follow_record where follow_id in
+        <foreach collection="array" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+</mapper>

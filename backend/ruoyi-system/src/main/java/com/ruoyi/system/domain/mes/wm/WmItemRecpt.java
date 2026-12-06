@@ -69,6 +69,15 @@ public class WmItemRecpt extends BaseEntity
     /** 关联工单编码 */
     private String workorderCode;
 
+    /** 来源工序ID(生产入库) */
+    private Long processId;
+
+    /** 来源工序编码 */
+    private String processCode;
+
+    /** 来源报工ID */
+    private Long feedbackId;
+
     @Excel(name = "质检单ID")
     private Long iqcId;
 
@@ -134,6 +143,12 @@ public class WmItemRecpt extends BaseEntity
 
     public String getWorkorderCode() { return workorderCode; }
     public void setWorkorderCode(String v) { this.workorderCode = v; }
+    public Long getProcessId() { return processId; }
+    public void setProcessId(Long v) { this.processId = v; }
+    public String getProcessCode() { return processCode; }
+    public void setProcessCode(String v) { this.processCode = v; }
+    public Long getFeedbackId() { return feedbackId; }
+    public void setFeedbackId(Long v) { this.feedbackId = v; }
 
     public Long getIqcId() { return iqcId; }
     public void setIqcId(Long v) { this.iqcId = v; }

@@ -105,6 +105,20 @@ public class ProRouteProcess extends BaseEntity
     @Excel(name = "外协工厂ID")
     private Long outsourceFactoryId;
 
+    /** 投入单位编码(空=取物料主单位) */
+    @Excel(name = "投入单位")
+    private String inputUnitCode;
+    private String inputUnitName;
+    /** 产出单位编码(空=取物料主单位) */
+    @Excel(name = "产出单位")
+    private String outputUnitCode;
+    private String outputUnitName;
+    /** 报工报表模板ID(空=通用报表) */
+    private Long reportTemplateId;
+    /** 是否生产末道(Y-是,N-否)：报工时显示"本次报工后完成工单"勾选框 */
+    @Excel(name = "生产末道")
+    private String isProductionEnd;
+
     public void setRecordId(Long recordId)
     {
         this.recordId = recordId;
@@ -314,6 +328,19 @@ public class ProRouteProcess extends BaseEntity
     {
         return outsourceFactoryId;
     }
+
+    public String getInputUnitCode() { return inputUnitCode; }
+    public void setInputUnitCode(String v) { this.inputUnitCode = v; }
+    public String getInputUnitName() { return inputUnitName; }
+    public void setInputUnitName(String v) { this.inputUnitName = v; }
+    public String getOutputUnitCode() { return outputUnitCode; }
+    public void setOutputUnitCode(String v) { this.outputUnitCode = v; }
+    public String getOutputUnitName() { return outputUnitName; }
+    public void setOutputUnitName(String v) { this.outputUnitName = v; }
+    public Long getReportTemplateId() { return reportTemplateId; }
+    public void setReportTemplateId(Long v) { this.reportTemplateId = v; }
+    public String getIsProductionEnd() { return isProductionEnd; }
+    public void setIsProductionEnd(String v) { this.isProductionEnd = v; }
 
     // ---- 开单页工序配置（非路线主数据字段，仅工单开单时携带） ----
     /** 工序业务类型（来自 qxx_pro_process.biz_type）：NORMAL-普通 / SLITTING-分切 */

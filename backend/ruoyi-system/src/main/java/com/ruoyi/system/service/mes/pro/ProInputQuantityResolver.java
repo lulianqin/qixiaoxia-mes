@@ -55,7 +55,7 @@ public class ProInputQuantityResolver {
             return null;
         }
         return resolveAfterCurrent(workorderId, processId, firstProcessDefault,
-                flow.prevNode(routeId, processId));
+                current.get(), flow.prevNode(routeId, processId));
     }
 
     /**
@@ -76,16 +76,23 @@ public class ProInputQuantityResolver {
             return null;
         }
         return resolveAfterCurrent(workorderId, processId, firstProcessDefault,
-                flow.prevNode(nodes, processId));
+                current.get(), flow.prevNode(nodes, processId));
     }
 
     /** 当前节点已确认存在后的统一收尾：首道返回排产数，其余返回上道产出−本道产出（钳 0） */
     private BigDecimal resolveAfterCurrent(Long workorderId, Long processId,
                                            BigDecimal firstProcessDefault,
+                                           ProRouteProcess current,
                                            Optional<ProRouteProcess> prev) {
         if (prev.isEmpty()) {
             // 首道工序：默认带出任务排产数量
             return firstProcessDefault;
+        }
+        // 上下工序计量单位不一致（如印刷下机米、制袋上机张）时不做默认值推算，交人工录入
+        String prevOut = prev.get().getOutputUnitCode();
+        String curIn = current.getInputUnitCode();
+        if (prevOut != null && curIn != null && !prevOut.equals(curIn)) {
+            return null;
         }
         BigDecimal upstreamProduced = nz(feedbackMapper.sumAuditedQuantityFeedback(
                 workorderId, prev.get().getProcessId()));

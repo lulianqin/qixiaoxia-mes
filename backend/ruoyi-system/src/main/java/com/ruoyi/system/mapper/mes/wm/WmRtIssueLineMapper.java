@@ -1,6 +1,8 @@
 package com.ruoyi.system.mapper.mes.wm;
 
+import java.math.BigDecimal;
 import java.util.List;
+import org.apache.ibatis.annotations.Param;
 import com.ruoyi.system.domain.mes.wm.WmRtIssueLine;
 
 public interface WmRtIssueLineMapper {
@@ -12,4 +14,8 @@ public interface WmRtIssueLineMapper {
     int deleteWmRtIssueLineByLineIds(Long[] lineIds);
     /** 按退料单头 rtId 删除全部明细（用于编辑态全量替换明细） */
     int deleteWmRtIssueLineByRtId(Long rtId);
+
+    /** 统计某领料单某物料已退数量（不含已取消单，用于差额退料兜底扣除） */
+    BigDecimal sumReturnedByIssueIdAndItemId(@Param("issueId") Long issueId,
+                                             @Param("itemId") Long itemId);
 }

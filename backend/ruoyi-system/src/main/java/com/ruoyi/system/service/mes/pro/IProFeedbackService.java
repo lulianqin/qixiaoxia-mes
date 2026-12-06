@@ -112,4 +112,21 @@ public interface IProFeedbackService
      * 从工单BOM构建，batchCode 反查该工单最近领料的真实批次（与 insertProFeedback 自动填充逻辑一致）。
      */
     public List<ProFeedbackConsume> getDefaultConsume(Long workorderId);
+
+    /**
+     * 报工物料候选：按 工序BOM → 路线工序BOM → 产品BOM → 产品物料本身 排序，带来源标签。
+     *
+     * @param processId 当前工序ID，可为空（空则不区分工序BOM）
+     */
+    public List<ProFeedbackConsume> getDefaultConsume(Long workorderId, Long processId);
+
+    /**
+     * 人工入库草稿：按报工带出工单/工序/物料/建议数量，供入库单页面预填。
+     */
+    public Map<String, Object> buildReceiptDraft(Long recordId);
+
+    /**
+     * 工序报工配置：投入/产出单位、是否生产末道、报表模板（报工页动态渲染用）。
+     */
+    public Map<String, Object> getProcessConfig(Long routeId, Long processId);
 }

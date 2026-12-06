@@ -34,6 +34,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="itemId"               column="item_id"/>
         <result property="itemCode"             column="item_code"/>
         <result property="itemName"             column="item_name"/>
+        <result property="vendorId"             column="vendor_id"/>
+        <result property="vendorName"           column="vendor_name"/>
+        <result property="batchCode"            column="batch_code"/>
         <result property="shortageQuantity"     column="shortage_quantity"/>
         <result property="expectedArrivalDate"  column="expected_arrival_date"/>
         <result property="originalPlanTime"     column="original_plan_time"/>
@@ -65,7 +68,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                process_id, process_code, process_name, target_type, target_id, target_code,
                reporter_id, reporter_name, occur_time, impact_quantity, description, scene_images,
                quality_subclass, usable_quantity, need_rework,
-               item_id, item_code, item_name, shortage_quantity, expected_arrival_date,
+               item_id, item_code, item_name, vendor_id, vendor_name, batch_code,
+               shortage_quantity, expected_arrival_date,
                original_plan_time, new_expected_time, delay_reason,
                return_quantity, return_reason, customer_accept_rework,
                conclusion, resolve_type, resolve_by, resolve_time,
@@ -135,6 +139,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="itemId != null">item_id,</if>
             <if test="itemCode != null">item_code,</if>
             <if test="itemName != null">item_name,</if>
+            <if test="vendorId != null">vendor_id,</if>
+            <if test="vendorName != null">vendor_name,</if>
+            <if test="batchCode != null">batch_code,</if>
             <if test="shortageQuantity != null">shortage_quantity,</if>
             <if test="expectedArrivalDate != null">expected_arrival_date,</if>
             <if test="originalPlanTime != null">original_plan_time,</if>
@@ -187,6 +194,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="itemId != null">#{itemId},</if>
             <if test="itemCode != null">#{itemCode},</if>
             <if test="itemName != null">#{itemName},</if>
+            <if test="vendorId != null">#{vendorId},</if>
+            <if test="vendorName != null">#{vendorName},</if>
+            <if test="batchCode != null">#{batchCode},</if>
             <if test="shortageQuantity != null">#{shortageQuantity},</if>
             <if test="expectedArrivalDate != null">#{expectedArrivalDate},</if>
             <if test="originalPlanTime != null">#{originalPlanTime},</if>
@@ -243,6 +253,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="itemId != null">item_id = #{itemId},</if>
             <if test="itemCode != null">item_code = #{itemCode},</if>
             <if test="itemName != null">item_name = #{itemName},</if>
+            <if test="vendorId != null">vendor_id = #{vendorId},</if>
+            <if test="vendorName != null">vendor_name = #{vendorName},</if>
+            <if test="batchCode != null">batch_code = #{batchCode},</if>
             <if test="shortageQuantity != null">shortage_quantity = #{shortageQuantity},</if>
             <if test="expectedArrivalDate != null">expected_arrival_date = #{expectedArrivalDate},</if>
             <if test="originalPlanTime != null">original_plan_time = #{originalPlanTime},</if>

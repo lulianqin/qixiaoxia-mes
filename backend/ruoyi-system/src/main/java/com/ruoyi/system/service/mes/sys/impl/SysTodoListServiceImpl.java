@@ -67,6 +67,7 @@ public class SysTodoListServiceImpl implements ISysTodoListService
         int quality = sysTodoListMapper.countHomePendingIpqc(factoryId, username);
         int purchase = sysTodoListMapper.countHomePendingIssue(factoryId, username);
         int outsource = sysTodoListMapper.countHomePendingOutsource(factoryId, vendorId, username);
+        int follow = sysTodoListMapper.countHomePendingFollow(factoryId, userId);
 
         java.util.Map<String, Object> result = new java.util.LinkedHashMap<>();
         result.put("approval", approval);
@@ -74,7 +75,8 @@ public class SysTodoListServiceImpl implements ISysTodoListService
         result.put("quality", quality);
         result.put("purchase", purchase);
         result.put("outsource", outsource);
-        result.put("total", approval + production + quality + purchase + outsource);
+        result.put("follow", follow);
+        result.put("total", approval + production + quality + purchase + outsource + follow);
         return result;
     }
 }

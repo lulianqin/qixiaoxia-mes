@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.mes.pro.ProFeedbackReportMapper">
+
+    <sql id="dailyWhere">
+        <where>
+            <if test="processId != null"> and f.process_id = #{processId}</if>
+            <if test="processId == null and reportType == 'PRINT_DAILY'"> and f.process_name = '印刷'</if>
+            <if test="processId == null and reportType == 'BAG_DAILY'"> and f.process_name = '制袋'</if>
+            <if test="beginTime != null"> and f.feedback_time &gt;= #{beginTime}</if>
+            <if test="endTime != null"> and f.feedback_time &lt;= #{endTime}</if>
+            <if test="workstationId != null"> and f.workstation_id = #{workstationId}</if>
+            <if test="keyword != null and keyword != ''">
+                and (so.client_order_code like concat('%', #{keyword}, '%')
+                     or wo.source_code like concat('%', #{keyword}, '%')
+                     or sol.product_name like concat('%', #{keyword}, '%')
+                     or wo.workorder_code like concat('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <!-- 印刷机台日报 -->
+    <select id="selectPrintDaily" parameterType="ProFeedbackReportQuery" resultType="java.util.LinkedHashMap">
+        select date_format(f.feedback_time, '%Y-%m-%d') as statDate,
+               max(f.shift_name)                         as shiftName,
+               group_concat(distinct f.user_name separator '、') as teamMembers,
+               max(f.workstation_id)                     as workstationId,
+               max(f.workstation_name)                   as workstationName,
+               f.workorder_id                            as workorderId,
+               max(wo.source_code)                       as sourceCode,
+               max(coalesce(so.client_order_code, wo.source_code)) as orderCode,
+               max(coalesce(sol.product_name, wo.workorder_name)) as orderName,
+               max(sol.product_size)                     as productSize,
+               max(coalesce(nullif(wo.material_gram, 0), pa.paper_weight_num)) as paperGram,
+               max(coalesce(pa.paper_type, wo.material)) as paperType,
+               max(coalesce(nullif(wo.roll_width, ''), pa.paper_width_num)) as paperWidth,
+               max(wo.plate_circumference)               as cutLength,
+               sum(f.quantity_input)                     as quantityInput,
+               sum(f.quantity_feedback)                  as actualMeters,
+               sum(ifnull(rl.return_qty, 0))             as quantityReturn,
+               group_concat(f.record_id)                 as recordIds,
+               max(f.remark)                             as remark
+        from qxx_pro_feedback f
+        join qxx_pro_workorder wo on wo.workorder_id = f.workorder_id
+        left join qxx_sal_order so on so.order_code = wo.source_code
+        left join qxx_sal_order_line sol on sol.line_id = wo.sales_order_line_id
+        left join (
+            select c.feedback_id, c.factory_id,
+                   max(cast(regexp_replace(pa.paper_weight, '[^0-9.]', '') as decimal(10,3))) as paper_weight_num,
+                   max(cast(regexp_replace(pa.paper_width, '[^0-9.]', '') as decimal(10,3))) as paper_width_num,
+                   max(pa.paper_type) as paper_type
+            from qxx_pro_feedback_consume c
+            join qxx_md_item_attr_paper pa on pa.item_id = c.item_id and pa.factory_id = c.factory_id
+            group by c.feedback_id, c.factory_id
+        ) pa on pa.feedback_id = f.record_id and pa.factory_id = f.factory_id
+        left join (
+            select feedback_id, factory_id, sum(quantity_rt) as return_qty
+            from qxx_wm_rt_issue_line
+            where feedback_id is not null
+            group by feedback_id, factory_id
+        ) rl on rl.feedback_id = f.record_id and rl.factory_id = f.factory_id
+        <include refid="dailyWhere"/>
+        group by date_format(f.feedback_time, '%Y-%m-%d'), f.shift_name, f.workstation_id, f.workorder_id
+        order by statDate desc, workstationName, orderCode
+    </select>
+
+    <!-- 制袋机台日报 -->
+    <select id="selectBagDaily" parameterType="ProFeedbackReportQuery" resultType="java.util.LinkedHashMap">
+        select date_format(f.feedback_time, '%Y-%m-%d') as statDate,
+               max(f.shift_name)                         as shiftName,
+               group_concat(distinct f.user_name separator '、') as teamMembers,
+               br.bag_receiver                           as bagReceiver,
+               max(f.workstation_id)                     as workstationId,
+               max(f.workstation_name)                   as workstationName,
+               f.workorder_id                            as workorderId,
+               max(coalesce(so.client_order_code, wo.source_code)) as orderCode,
+               max(coalesce(sol.product_name, wo.workorder_name)) as orderName,
+               max(sol.product_size)                     as productSize,
+               max(coalesce(sol.quantity, wo.order_qty)) as orderQty,
+               max(coalesce(nullif(wo.material_gram, 0), pa.paper_weight_num)) as paperGram,
+               max(coalesce(nullif(wo.roll_width, ''), pa.paper_width_num)) as paperWidth,
+               max(wo.plate_circumference)               as cutLength,
+               sum(f.quantity_input)                     as quantityInput,
+               sum(f.quantity_feedback)                  as actualQty,
+               sum(ifnull(rl.return_qty, 0))             as quantityReturn,
+               group_concat(f.record_id)                 as recordIds,
+               max(f.remark)                             as remark
+        from qxx_pro_feedback f
+        join qxx_pro_workorder wo on wo.workorder_id = f.workorder_id
+        left join qxx_sal_order so on so.order_code = wo.source_code
+        left join qxx_sal_order_line sol on sol.line_id = wo.sales_order_line_id
+        left join (
+            select c.feedback_id, c.factory_id,
+                   max(cast(regexp_replace(pa.paper_weight, '[^0-9.]', '') as decimal(10,3))) as paper_weight_num,
+                   max(cast(regexp_replace(pa.paper_width, '[^0-9.]', '') as decimal(10,3))) as paper_width_num
+            from qxx_pro_feedback_consume c
+            join qxx_md_item_attr_paper pa on pa.item_id = c.item_id and pa.factory_id = c.factory_id
+            group by c.feedback_id, c.factory_id
+        ) pa on pa.feedback_id = f.record_id and pa.factory_id = f.factory_id
+        left join (
+            select feedback_id, factory_id, sum(quantity_rt) as return_qty
+            from qxx_wm_rt_issue_line
+            where feedback_id is not null
+            group by feedback_id, factory_id
+        ) rl on rl.feedback_id = f.record_id and rl.factory_id = f.factory_id
+        left join (
+            select fp.feedback_id, max(fp.actual_value) as bag_receiver
+            from qxx_pro_feedback_param fp
+            join qxx_pro_param_template pt on pt.template_id = fp.template_id and pt.param_name = '收袋工'
+            group by fp.feedback_id
+        ) br on br.feedback_id = f.record_id
+        <include refid="dailyWhere"/>
+        group by date_format(f.feedback_time, '%Y-%m-%d'), f.shift_name, f.workstation_id, f.workorder_id, br.bag_receiver
+        order by statDate desc, workstationName, orderCode
+    </select>
+
+    <!-- 订单维度总表 -->
+    <select id="selectOrderSummary" parameterType="ProFeedbackReportQuery" resultType="java.util.LinkedHashMap">
+        select f.workorder_id                              as workorderId,
+               max(coalesce(so.client_order_code, wo.source_code)) as orderCode,
+               max(coalesce(sol.product_name, wo.workorder_name)) as orderName,
+               max(coalesce(sol.quantity, wo.order_qty))   as orderQty,
+               max(wo.plate_circumference)                 as cutLength,
+               max(wo.loss_rate)                           as bagLossRate,
+               max(wo.status)                              as woStatus,
+               max(wo.workorder_code)                      as workorderCode,
+               max(wo.production_no)                       as productionNo,
+               sum(case when f.process_name = '印刷' then f.quantity_feedback else 0 end) as printMeters,
+               sum(case when f.process_name = '印刷' then f.quantity_input else 0 end)    as printInputKg,
+               sum(case when f.process_name = '制袋' then f.quantity_feedback else 0 end) as actualBagQty
+        from qxx_pro_feedback f
+        join qxx_pro_workorder wo on wo.workorder_id = f.workorder_id
+        left join qxx_sal_order so on so.order_code = wo.source_code
+        left join qxx_sal_order_line sol on sol.line_id = wo.sales_order_line_id
+        <where>
+            and f.process_name in ('印刷', '制袋')
+            <if test="beginTime != null"> and f.feedback_time &gt;= #{beginTime}</if>
+            <if test="endTime != null"> and f.feedback_time &lt;= #{endTime}</if>
+            <if test="status != null and status != ''"> and wo.status = #{status}</if>
+            <if test="keyword != null and keyword != ''">
+                and (so.client_order_code like concat('%', #{keyword}, '%')
+                     or wo.source_code like concat('%', #{keyword}, '%')
+                     or sol.product_name like concat('%', #{keyword}, '%')
+                     or wo.workorder_code like concat('%', #{keyword}, '%'))
+            </if>
+        </where>
+        group by f.workorder_id
+        order by orderCode
+    </select>
+
+    <select id="selectFeedbackExtValues" resultType="java.util.LinkedHashMap">
+        select p.feedback_id  as feedbackId,
+               t.param_name   as paramName,
+               p.actual_value as actualValue,
+               p.actual_user_id as actualUserId
+        from qxx_pro_feedback_param p
+        left join qxx_pro_param_template t on p.template_id = t.template_id
+        where p.feedback_id in
+        <foreach item="recordId" collection="recordIds" open="(" separator="," close=")">
+            #{recordId}
+        </foreach>
+    </select>
+
+    <select id="selectInboundByWorkorders" resultType="java.util.LinkedHashMap">
+        select ir.workorder_id        as workorderId,
+               sum(ir.total_quantity) as inboundQty
+        from qxx_wm_item_recpt ir
+        where ir.status = 'POSTED'
+          and ir.workorder_id in
+        <foreach item="workorderId" collection="workorderIds" open="(" separator="," close=")">
+            #{workorderId}
+        </foreach>
+        group by ir.workorder_id
+    </select>
+</mapper>

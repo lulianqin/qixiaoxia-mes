@@ -9,6 +9,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="factoryId"    column="factory_id"    />
         <result property="rtCode"    column="rt_code"    />
         <result property="rtName"    column="rt_name"    />
+        <result property="feedbackId"    column="feedback_id"    />
+        <result property="processId"    column="process_id"    />
+        <result property="processCode"    column="process_code"    />
         <result property="issueId"    column="issue_id"    />
         <result property="issueCode"    column="issue_code"    />
         <result property="workorderId"    column="workorder_id"    />
@@ -36,7 +39,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 
     <sql id="selectWmRtIssueVo">
-        select rt_id, factory_id, rt_code, rt_name, issue_id, issue_code, workorder_id, workorder_code, workorder_name, workstation_id, workstation_code, workstation_name, warehouse_id, warehouse_code, warehouse_name, rt_date, total_quantity, unit_of_measure, unit_name, rqc_id, rqc_code, status, remark, create_by, create_time, update_by, update_time from qxx_wm_rt_issue
+        select rt_id, factory_id, rt_code, rt_name, feedback_id, issue_id, issue_code, workorder_id, workorder_code, workorder_name, process_id, process_code, workstation_id, workstation_code, workstation_name, warehouse_id, warehouse_code, warehouse_name, rt_date, total_quantity, unit_of_measure, unit_name, rqc_id, rqc_code, status, remark, create_by, create_time, update_by, update_time from qxx_wm_rt_issue
     </sql>
 
     <!-- 列表带 qcStatus 计算列：对本退料单全部 RQC 检验单状态汇总（最差优先，
@@ -45,8 +48,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
          注：外层恒真条件保证 WHERE 必渲染 — FactoryIdInterceptor 注入 factory_id 时
          不致误将子查询的 where 当作外层 where 导致注入点错位。 -->
     <select id="selectWmRtIssueList" parameterType="WmRtIssue" resultMap="WmRtIssueResult">
-        select t.rt_id, t.factory_id, t.rt_code, t.rt_name, t.issue_id, t.issue_code,
-               t.workorder_id, t.workorder_code, t.workorder_name, t.workstation_id, t.workstation_code,
+        select t.rt_id, t.factory_id, t.rt_code, t.rt_name, t.feedback_id, t.issue_id, t.issue_code,
+               t.workorder_id, t.workorder_code, t.workorder_name, t.process_id, t.process_code,
+               t.workstation_id, t.workstation_code,
                t.workstation_name, t.warehouse_id, t.warehouse_code, t.warehouse_name, t.rt_date,
                t.total_quantity, t.unit_of_measure, t.unit_name, t.rqc_id, t.rqc_code, t.status,
                t.remark, t.create_by, t.create_time, t.update_by, t.update_time,
@@ -72,6 +76,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="workorderId != null"> and t.workorder_id = #{workorderId}</if>
             <if test="workorderCode != null  and workorderCode != ''"> and t.workorder_code = #{workorderCode}</if>
             <if test="workorderName != null  and workorderName != ''"> and t.workorder_name = #{workorderName}</if>
+            <if test="feedbackId != null"> and t.feedback_id = #{feedbackId}</if>
             <if test="issueId != null"> and t.issue_id = #{issueId}</if>
             <if test="issueCode != null  and issueCode != ''"> and t.issue_code = #{issueCode}</if>
             <if test="status != null  and status != ''"> and t.status = #{status}</if>
@@ -89,6 +94,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <trim prefix="(" suffix=")" suffixOverrides=",">
             <if test="rtCode != null and rtCode != ''">rt_code,</if>
             <if test="rtName != null and rtName != ''">rt_name,</if>
+            <if test="feedbackId != null">feedback_id,</if>
+            <if test="processId != null">process_id,</if>
+            <if test="processCode != null and processCode != ''">process_code,</if>
             <if test="issueId != null">issue_id,</if>
             <if test="issueCode != null and issueCode != ''">issue_code,</if>
             <if test="workorderId != null">workorder_id,</if>
@@ -114,6 +122,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <trim prefix="values (" suffix=")" suffixOverrides=",">
             <if test="rtCode != null and rtCode != ''">#{rtCode},</if>
             <if test="rtName != null and rtName != ''">#{rtName},</if>
+            <if test="feedbackId != null">#{feedbackId},</if>
+            <if test="processId != null">#{processId},</if>
+            <if test="processCode != null and processCode != ''">#{processCode},</if>
             <if test="issueId != null">#{issueId},</if>
             <if test="issueCode != null and issueCode != ''">#{issueCode},</if>
             <if test="workorderId != null">#{workorderId},</if>
@@ -143,6 +154,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <trim prefix="SET" suffixOverrides=",">
             <if test="rtCode != null and rtCode != ''">rt_code = #{rtCode},</if>
             <if test="rtName != null and rtName != ''">rt_name = #{rtName},</if>
+            <if test="feedbackId != null">feedback_id = #{feedbackId},</if>
+            <if test="processId != null">process_id = #{processId},</if>
+            <if test="processCode != null and processCode != ''">process_code = #{processCode},</if>
             <if test="issueId != null">issue_id = #{issueId},</if>
             <if test="issueCode != null and issueCode != ''">issue_code = #{issueCode},</if>
             <if test="workorderId != null">workorder_id = #{workorderId},</if>

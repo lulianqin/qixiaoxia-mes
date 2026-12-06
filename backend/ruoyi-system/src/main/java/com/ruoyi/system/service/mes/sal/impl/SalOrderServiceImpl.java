@@ -127,6 +127,9 @@ public class SalOrderServiceImpl implements ISalOrderService
     private ProRouteProcessMapper proRouteProcessMapper;
 
     @Autowired
+    private com.ruoyi.system.service.mes.pro.IProFollowService proFollowService;
+
+    @Autowired
     private RedisLockTemplate lockTemplate;
 
     @Autowired
@@ -396,6 +399,8 @@ public class SalOrderServiceImpl implements ISalOrderService
                     SecurityUtils.getUsername(), DateUtils.getNowDate());
         }
         salOrderMapper.updateSalOrder(update);
+        // 跟单：销售订单接单 → 生成销售跟进任务
+        proFollowService.onSalesOrderAccepted(fresh);
         if (!fromErp) return null;
 
         List<SalOrderLine> lines = salOrderLineMapper.selectSalOrderLineByOrderId(orderId);

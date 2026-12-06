@@ -39,6 +39,7 @@ import com.ruoyi.system.domain.mes.pro.ProWorkorderDeviationVO;
 import com.ruoyi.system.domain.mes.pro.ProOutsourceWorkorderInfoVO;
 import com.ruoyi.system.domain.mes.pro.vo.ProTaskProgressRow;
 import com.ruoyi.system.domain.mes.pro.vo.ProTaskProgressStep;
+import com.ruoyi.system.service.mes.pro.IProFollowService;
 import com.ruoyi.system.service.mes.pro.IProWorkorderBomService;
 import com.ruoyi.system.service.mes.pro.IProWorkorderParamService;
 import com.ruoyi.system.service.mes.pro.IProWorkorderService;
@@ -117,6 +118,9 @@ public class ProWorkorderServiceImpl implements IProWorkorderService
 
     @Autowired
     private IProQcBlockService qcBlockService;
+
+    @Autowired
+    private IProFollowService proFollowService;
 
     @Autowired
     private IProRouteProductService proRouteProductService;
@@ -1309,7 +1313,10 @@ public class ProWorkorderServiceImpl implements IProWorkorderService
         wo.setStatus("CANCEL");
         wo.setUpdateTime(DateUtils.getNowDate());
         wo.setUpdateBy(SecurityUtils.getUsername());
-        return qxxProWorkorderMapper.updateProWorkorder(wo);
+        int rows = qxxProWorkorderMapper.updateProWorkorder(wo);
+        // 工单取消 → 关闭剩余跟单任务
+        proFollowService.onWorkorderClosed(workorderId);
+        return rows;
     }
 
     /**

@@ -22,6 +22,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="totalQuantity" column="total_quantity" />
         <result property="workorderId" column="workorder_id" />
         <result property="workorderCode" column="workorder_code" />
+        <result property="processId" column="process_id" />
+        <result property="processCode" column="process_code" />
+        <result property="feedbackId" column="feedback_id" />
         <result property="iqcId" column="iqc_id" />
         <result property="iqcCode" column="iqc_code" />
         <result property="status" column="status" />
@@ -34,7 +37,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 
     <sql id="selectWmItemRecptVo">
-        select recpt_id, factory_id, recpt_code, recpt_name, pur_order_id, pur_order_code, vendor_id, vendor_code, vendor_name, warehouse_id, warehouse_code, warehouse_name, recpt_date, recpt_type, total_quantity, workorder_id, workorder_code, iqc_id, iqc_code, status, remark, create_by, create_time, update_by, update_time from qxx_wm_item_recpt
+        select recpt_id, factory_id, recpt_code, recpt_name, pur_order_id, pur_order_code, vendor_id, vendor_code, vendor_name, warehouse_id, warehouse_code, warehouse_name, recpt_date, recpt_type, total_quantity, workorder_id, workorder_code, process_id, process_code, feedback_id, iqc_id, iqc_code, status, remark, create_by, create_time, update_by, update_time from qxx_wm_item_recpt
     </sql>
 
     <!-- 列表带 qcStatus 计算列：对本入库单全部 IQC 单状态汇总（最差优先，
@@ -46,6 +49,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         select t.recpt_id, t.factory_id, t.recpt_code, t.recpt_name, t.pur_order_id, t.pur_order_code,
                t.vendor_id, t.vendor_code, t.vendor_name, t.warehouse_id, t.warehouse_code, t.warehouse_name,
                t.recpt_date, t.recpt_type, t.total_quantity, t.workorder_id, t.workorder_code,
+               t.process_id, t.process_code, t.feedback_id,
                t.iqc_id, t.iqc_code, t.status, t.remark, t.create_by, t.create_time, t.update_by, t.update_time,
                (
                    select case
@@ -118,6 +122,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="totalQuantity != null">total_quantity,</if>
             <if test="workorderId != null">workorder_id,</if>
             <if test="workorderCode != null">workorder_code,</if>
+            <if test="processId != null">process_id,</if>
+            <if test="processCode != null">process_code,</if>
+            <if test="feedbackId != null">feedback_id,</if>
             <if test="iqcId != null">iqc_id,</if>
             <if test="iqcCode != null">iqc_code,</if>
             <if test="status != null">status,</if>
@@ -142,6 +149,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="totalQuantity != null">#{totalQuantity},</if>
             <if test="workorderId != null">#{workorderId},</if>
             <if test="workorderCode != null">#{workorderCode},</if>
+            <if test="processId != null">#{processId},</if>
+            <if test="processCode != null">#{processCode},</if>
+            <if test="feedbackId != null">#{feedbackId},</if>
             <if test="iqcId != null">#{iqcId},</if>
             <if test="iqcCode != null">#{iqcCode},</if>
             <if test="status != null">#{status},</if>
@@ -170,6 +180,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="totalQuantity != null">total_quantity = #{totalQuantity},</if>
             <if test="workorderId != null">workorder_id = #{workorderId},</if>
             <if test="workorderCode != null">workorder_code = #{workorderCode},</if>
+            <if test="processId != null">process_id = #{processId},</if>
+            <if test="processCode != null">process_code = #{processCode},</if>
+            <if test="feedbackId != null">feedback_id = #{feedbackId},</if>
             <if test="iqcId != null">iqc_id = #{iqcId},</if>
             <if test="iqcCode != null">iqc_code = #{iqcCode},</if>
             <if test="status != null">status = #{status},</if>

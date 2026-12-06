@@ -21,6 +21,10 @@
           <el-descriptions-item label="生产工单">{{ form.workorderName || form.workorderCode || '-' }}</el-descriptions-item>
           <el-descriptions-item label="任务编号">{{ form.taskCode || '-' }}</el-descriptions-item>
           <el-descriptions-item label="工序">{{ form.processName || form.processCode || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="来源">{{ sourceLabel(form.targetType) }}</el-descriptions-item>
+          <el-descriptions-item label="来源单号">{{ form.targetCode || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="供应商">{{ form.vendorName || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="批次号">{{ form.batchCode || '-' }}</el-descriptions-item>
           <el-descriptions-item label="出口动作">
             <dict-tag v-if="form.resolveType" :options="mes_pro_exception_resolve" :value="form.resolveType" />
             <span v-else style="color:#909399">未处理</span>
@@ -220,6 +224,14 @@ const canClose = computed(() => form.value.status === 'PROCESSING' && checkPermi
 const canVoid = computed(() => form.value.status === 'OPEN' && checkPermi(['mes:pro:exception:handle']))
 
 function fmt(v?: string) { return v ? proxy.parseTime(v, '{y}-{m}-{d} {h}:{i}') : '-' }
+
+function sourceLabel(t?: string) {
+  const m: Record<string, string> = {
+    TASK: '工序任务', QC: '来料检验', PRODUCT_RECPT: '产品入库',
+    SALES_SHIPMENT: '销售出库', SALES_ORDER: '销售订单'
+  }
+  return t ? (m[t] || t) : '-'
+}
 
 function loadDetail() {
   if (!exceptionId) return Promise.resolve()

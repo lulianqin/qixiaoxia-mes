@@ -551,6 +551,12 @@ public class ProWorkorderFullServiceImpl implements IProWorkorderFullService
             p.setOrderNum(seq++);
             p.setIsOutsource(rp.getIsOutsource() != null ? rp.getIsOutsource() : "0");
             p.setNeedWorkstation(rp.getNeedWorkstation() != null ? rp.getNeedWorkstation() : ProConstants.NEED_WORKSTATION_YES);
+            p.setInputUnitCode(rp.getInputUnitCode());
+            p.setInputUnitName(rp.getInputUnitName());
+            p.setOutputUnitCode(rp.getOutputUnitCode());
+            p.setOutputUnitName(rp.getOutputUnitName());
+            p.setReportTemplateId(rp.getReportTemplateId());
+            p.setIsProductionEnd(rp.getIsProductionEnd() != null ? rp.getIsProductionEnd() : "N");
             p.setDocType(rp.getDocType() != null ? rp.getDocType() : "PROCESS");
             p.setVendorId(rp.getVendorId());
             p.setVendorCode(rp.getVendorCode());
@@ -673,6 +679,12 @@ public class ProWorkorderFullServiceImpl implements IProWorkorderFullService
         rp.setOrderNum(p.getOrderNum());
         rp.setIsOutsource(p.getIsOutsource());
         rp.setNeedWorkstation(p.getNeedWorkstation());
+        rp.setInputUnitCode(p.getInputUnitCode());
+        rp.setInputUnitName(p.getInputUnitName());
+        rp.setOutputUnitCode(p.getOutputUnitCode());
+        rp.setOutputUnitName(p.getOutputUnitName());
+        rp.setReportTemplateId(p.getReportTemplateId());
+        rp.setIsProductionEnd(p.getIsProductionEnd());
         rp.setDocType(p.getDocType());
         rp.setVendorId(p.getVendorId());
         rp.setVendorCode(p.getVendorCode());

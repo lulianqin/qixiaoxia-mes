@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.mes.pro.ProReportTemplateMapper">
+
+    <resultMap type="ProReportTemplate" id="ProReportTemplateResult">
+        <result property="templateId"    column="template_id"    />
+        <result property="factoryId"     column="factory_id"     />
+        <result property="templateCode"  column="template_code"  />
+        <result property="templateName"  column="template_name"  />
+        <result property="processId"     column="process_id"     />
+        <result property="processName"   column="process_name"   />
+        <result property="reportType"    column="report_type"    />
+        <result property="description"   column="description"    />
+        <result property="enableFlag"    column="enable_flag"    />
+        <result property="createBy"      column="create_by"      />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateBy"      column="update_by"      />
+        <result property="updateTime"    column="update_time"    />
+    </resultMap>
+
+    <sql id="selectProReportTemplateVo">
+        select template_id, factory_id, template_code, template_name, process_id, process_name, report_type,
+               description, enable_flag, create_by, create_time, update_by, update_time
+        from qxx_pro_report_template
+    </sql>
+
+    <select id="selectProReportTemplateList" parameterType="ProReportTemplate" resultMap="ProReportTemplateResult">
+        <include refid="selectProReportTemplateVo"/>
+        <where>
+            <if test="templateCode != null and templateCode != ''"> and template_code like concat('%', #{templateCode}, '%')</if>
+            <if test="templateName != null and templateName != ''"> and template_name like concat('%', #{templateName}, '%')</if>
+            <if test="processId != null"> and process_id = #{processId}</if>
+            <if test="reportType != null and reportType != ''"> and report_type = #{reportType}</if>
+            <if test="enableFlag != null and enableFlag != ''"> and enable_flag = #{enableFlag}</if>
+        </where>
+        order by template_id
+    </select>
+
+    <select id="selectProReportTemplateByTemplateId" parameterType="Long" resultMap="ProReportTemplateResult">
+        <include refid="selectProReportTemplateVo"/>
+        where template_id = #{templateId}
+    </select>
+
+    <select id="selectEnabledTemplates" parameterType="String" resultMap="ProReportTemplateResult">
+        <include refid="selectProReportTemplateVo"/>
+        where enable_flag = '1'
+        <if test="_parameter != null and _parameter != ''"> and report_type = #{_parameter}</if>
+        order by template_id
+    </select>
+
+    <insert id="insertProReportTemplate" parameterType="ProReportTemplate" useGeneratedKeys="true" keyProperty="templateId">
+        insert into qxx_pro_report_template
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="templateCode != null">template_code,</if>
+            <if test="templateName != null">template_name,</if>
+            <if test="processId != null">process_id,</if>
+            <if test="processName != null">process_name,</if>
+            <if test="reportType != null">report_type,</if>
+            <if test="description != null">description,</if>
+            <if test="enableFlag != null">enable_flag,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="templateCode != null">#{templateCode},</if>
+            <if test="templateName != null">#{templateName},</if>
+            <if test="processId != null">#{processId},</if>
+            <if test="processName != null">#{processName},</if>
+            <if test="reportType != null">#{reportType},</if>
+            <if test="description != null">#{description},</if>
+            <if test="enableFlag != null">#{enableFlag},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+        </trim>
+    </insert>
+
+    <update id="updateProReportTemplate" parameterType="ProReportTemplate">
+        update qxx_pro_report_template
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="templateCode != null">template_code = #{templateCode},</if>
+            <if test="templateName != null">template_name = #{templateName},</if>
+            <if test="processName != null">process_name = #{processName},</if>
+            <if test="reportType != null">report_type = #{reportType},</if>
+            process_id = #{processId},
+            <if test="description != null">description = #{description},</if>
+            <if test="enableFlag != null">enable_flag = #{enableFlag},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </trim>
+        where template_id = #{templateId}
+    </update>
+
+    <delete id="deleteProReportTemplateByTemplateIds" parameterType="String">
+        delete from qxx_pro_report_template where template_id in
+        <foreach item="templateId" collection="array" open="(" separator="," close=")">
+            #{templateId}
+        </foreach>
+    </delete>
+</mapper>

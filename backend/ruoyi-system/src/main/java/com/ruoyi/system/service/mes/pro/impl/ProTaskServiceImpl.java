@@ -32,6 +32,7 @@ import com.ruoyi.system.domain.mes.pro.ProRouteProduct;
 import com.ruoyi.system.domain.mes.md.MdWorkstation;
 import com.ruoyi.system.service.ISysUserService;
 import com.ruoyi.system.service.mes.pro.IProExceptionBlockService;
+import com.ruoyi.system.service.mes.pro.IProFollowService;
 import com.ruoyi.system.service.mes.pro.IProQcBlockService;
 import com.ruoyi.system.service.mes.pro.IProTaskService;
 import com.ruoyi.system.service.mes.pro.TaskReportDefaultsApplier;
@@ -77,6 +78,9 @@ public class ProTaskServiceImpl implements IProTaskService
 
     @Autowired
     private IProQcBlockService qcBlockService;
+
+    @Autowired
+    private IProFollowService proFollowService;
 
     @Override
     public ProTask selectProTaskByTaskId(Long taskId)
@@ -433,6 +437,9 @@ public class ProTaskServiceImpl implements IProTaskService
         task.setUpdateBy(SecurityUtils.getUsername());
         proTaskMapper.updateProTask(task);
 
+        // 跟单：完工确认 + 关闭该工序的周期巡检任务
+        proFollowService.onTaskCompleted(taskId);
+
         // 末工序任务完成 → 检查工单是否可自动完工（双保险，与报工审核的自动完工互补）
         tryAutoCompleteWorkorder(task);
     }
@@ -481,6 +488,15 @@ public class ProTaskServiceImpl implements IProTaskService
         task.setUpdateTime(now);
         task.setUpdateBy(SecurityUtils.getUsername());
         proTaskMapper.updateProTask(task);
+        // 跟单：开工触发首件拍照/首次巡检；完工触发完工确认并关闭巡检
+        if ("START".equals(action))
+        {
+            proFollowService.onTaskStarted(taskId);
+        }
+        else if ("COMPLETE".equals(action))
+        {
+            proFollowService.onTaskCompleted(taskId);
+        }
     }
 
     @Override

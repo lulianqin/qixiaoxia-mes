@@ -11,6 +11,8 @@ import com.ruoyi.common.core.page.TableDataInfo;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.common.utils.poi.ExcelUtil;
 import com.ruoyi.system.domain.mes.qc.QcIqc;
+import com.ruoyi.system.domain.mes.pro.ProException;
+import com.ruoyi.system.service.mes.pro.IProExceptionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -27,6 +29,9 @@ public class QcIqcController extends BaseController
 {
     @Autowired
     private IQcIqcService qcIqcService;
+
+    @Autowired
+    private IProExceptionService proExceptionService;
 
     /**
      * 查询来料检验单列表
@@ -82,6 +87,50 @@ public class QcIqcController extends BaseController
     public AjaxResult add(@RequestBody QcIqc qciqc)
     {
         return toAjax(qcIqcService.insertQcIqc(qciqc));
+    }
+
+    /**
+     * 手工建来料检验单（可早于入库单；入库单创建时按供应商+物料复用）
+     */
+    @PreAuthorize("@ss.hasPermi('mes:qc:iqc:add')")
+    @Log(title = "来料检验单", businessType = BusinessType.INSERT)
+    @PostMapping("/manual")
+    public AjaxResult manual(@RequestBody QcIqc qciqc)
+    {
+        return success(qcIqcService.createManualIqc(qciqc));
+    }
+
+    /**
+     * 来料检验不合格 → 上报异常单（复用生产异常台账，类型 INCOMING）
+     */
+    @PreAuthorize("@ss.hasPermi('mes:qc:iqc:edit')")
+    @Log(title = "来料检验异常上报", businessType = BusinessType.INSERT)
+    @PostMapping("/{iqcId}/reportException")
+    public AjaxResult reportException(@PathVariable Long iqcId, @RequestBody(required = false) ProException body)
+    {
+        QcIqc iqc = qcIqcService.selectQcIqcByIqcId(iqcId);
+        if (iqc == null)
+        {
+            return error("检验单不存在");
+        }
+        ProException input = body == null ? new ProException() : body;
+        input.setTargetId(iqcId);
+        input.setTargetCode(iqc.getIqcCode());
+        input.setVendorId(iqc.getVendorId());
+        input.setVendorName(iqc.getVendorName());
+        input.setBatchCode(iqc.getVendorBatch());
+        input.setItemId(iqc.getItemId());
+        input.setItemCode(iqc.getItemCode());
+        input.setItemName(iqc.getItemName());
+        if (input.getDescription() == null || input.getDescription().trim().isEmpty())
+        {
+            input.setDescription("来料检验不合格：" + iqc.getIqcCode());
+        }
+        if (input.getImpactQuantity() == null && iqc.getQuantityUnqualified() != null)
+        {
+            input.setImpactQuantity(java.math.BigDecimal.valueOf(iqc.getQuantityUnqualified()));
+        }
+        return success(proExceptionService.reportIncomingException(input));
     }
 
     /**

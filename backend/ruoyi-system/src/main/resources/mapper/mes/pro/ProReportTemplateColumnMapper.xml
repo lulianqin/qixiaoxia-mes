@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.mes.pro.ProReportTemplateColumnMapper">
+
+    <resultMap type="ProReportTemplateColumn" id="ProReportTemplateColumnResult">
+        <result property="columnId"      column="column_id"       />
+        <result property="factoryId"     column="factory_id"      />
+        <result property="templateId"    column="template_id"     />
+        <result property="columnKey"     column="column_key"      />
+        <result property="columnLabel"   column="column_label"    />
+        <result property="columnType"    column="column_type"     />
+        <result property="extParamName"  column="ext_param_name"  />
+        <result property="summaryType"   column="summary_type"    />
+        <result property="align"         column="align"           />
+        <result property="width"         column="width"           />
+        <result property="sortOrder"     column="sort_order"      />
+        <result property="visibleFlag"   column="visible_flag"    />
+        <result property="createBy"      column="create_by"       />
+        <result property="createTime"    column="create_time"     />
+        <result property="updateBy"      column="update_by"       />
+        <result property="updateTime"    column="update_time"     />
+    </resultMap>
+
+    <select id="selectColumnsByTemplateId" parameterType="Long" resultMap="ProReportTemplateColumnResult">
+        select column_id, factory_id, template_id, column_key, column_label, column_type,
+               ext_param_name, summary_type, align, width, sort_order, visible_flag,
+               create_by, create_time, update_by, update_time
+        from qxx_pro_report_template_column
+        where template_id = #{templateId}
+        order by sort_order, column_id
+    </select>
+
+    <insert id="insertProReportTemplateColumn" parameterType="ProReportTemplateColumn" useGeneratedKeys="true" keyProperty="columnId">
+        insert into qxx_pro_report_template_column
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="templateId != null">template_id,</if>
+            <if test="columnKey != null">column_key,</if>
+            <if test="columnLabel != null">column_label,</if>
+            <if test="columnType != null">column_type,</if>
+            <if test="extParamName != null">ext_param_name,</if>
+            <if test="summaryType != null">summary_type,</if>
+            <if test="align != null">align,</if>
+            <if test="width != null">width,</if>
+            <if test="sortOrder != null">sort_order,</if>
+            <if test="visibleFlag != null">visible_flag,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="templateId != null">#{templateId},</if>
+            <if test="columnKey != null">#{columnKey},</if>
+            <if test="columnLabel != null">#{columnLabel},</if>
+            <if test="columnType != null">#{columnType},</if>
+            <if test="extParamName != null">#{extParamName},</if>
+            <if test="summaryType != null">#{summaryType},</if>
+            <if test="align != null">#{align},</if>
+            <if test="width != null">#{width},</if>
+            <if test="sortOrder != null">#{sortOrder},</if>
+            <if test="visibleFlag != null">#{visibleFlag},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+        </trim>
+    </insert>
+
+    <delete id="deleteColumnsByTemplateId" parameterType="Long">
+        delete from qxx_pro_report_template_column where template_id = #{templateId}
+    </delete>
+</mapper>

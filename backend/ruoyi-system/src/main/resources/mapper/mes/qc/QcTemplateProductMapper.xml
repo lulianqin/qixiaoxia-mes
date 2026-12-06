@@ -21,6 +21,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="crRate"             column="cr_rate"             />
         <result property="majRate"            column="maj_rate"            />
         <result property="minRate"            column="min_rate"            />
+        <result property="checkMode"          column="check_mode"          />
+        <result property="samplingRule"       column="sampling_rule"       />
+        <result property="samplingValue"      column="sampling_value"      />
         <result property="remark"             column="remark"              />
         <result property="createBy"           column="create_by"           />
         <result property="createTime"         column="create_time"         />
@@ -31,7 +34,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <sql id="selectQcTemplateProductVo">
         select record_id, factory_id, template_id, item_id, item_code, item_name, specification,
                unit_of_measure, process_id, process_code, process_name, quantity_check,
-               quantity_unqualified, cr_rate, maj_rate, min_rate, remark,
+               quantity_unqualified, cr_rate, maj_rate, min_rate, check_mode, sampling_rule, sampling_value, remark,
                create_by, create_time, update_by, update_time
         from qxx_qc_template_product
     </sql>
@@ -59,6 +62,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="crRate != null">cr_rate,</if>
             <if test="majRate != null">maj_rate,</if>
             <if test="minRate != null">min_rate,</if>
+            <if test="checkMode != null">check_mode,</if>
+            <if test="samplingRule != null">sampling_rule,</if>
+            <if test="samplingValue != null">sampling_value,</if>
             <if test="remark != null">remark,</if>
             <if test="createBy != null">create_by,</if>
             <if test="createTime != null">create_time,</if>
@@ -80,6 +86,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="crRate != null">#{crRate},</if>
             <if test="majRate != null">#{majRate},</if>
             <if test="minRate != null">#{minRate},</if>
+            <if test="checkMode != null">#{checkMode},</if>
+            <if test="samplingRule != null">#{samplingRule},</if>
+            <if test="samplingValue != null">#{samplingValue},</if>
             <if test="remark != null">#{remark},</if>
             <if test="createBy != null">#{createBy},</if>
             <if test="createTime != null">#{createTime},</if>
@@ -97,6 +106,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         select tp.record_id, tp.factory_id, tp.template_id, tp.item_id, tp.item_code, tp.item_name,
                tp.specification, tp.unit_of_measure, tp.process_id, tp.process_code, tp.process_name,
                tp.quantity_check, tp.quantity_unqualified, tp.cr_rate, tp.maj_rate, tp.min_rate,
+               tp.check_mode, tp.sampling_rule, tp.sampling_value,
                tp.remark, tp.create_by, tp.create_time, tp.update_by, tp.update_time
         from qxx_qc_template_product tp
         join qxx_qc_template t on tp.template_id = t.template_id

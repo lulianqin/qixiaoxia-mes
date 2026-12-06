@@ -27,6 +27,16 @@ public class ProWorkorderProcess extends BaseEntity
     private String isOutsource;
     /** 是否需要机台(1-需要(默认),0-免机台)：与外协互斥，免机台优先 */
     private String needWorkstation;
+    /** 投入单位编码快照 */
+    private String inputUnitCode;
+    private String inputUnitName;
+    /** 产出单位编码快照 */
+    private String outputUnitCode;
+    private String outputUnitName;
+    /** 报工报表模板ID快照 */
+    private Long reportTemplateId;
+    /** 是否生产末道快照(Y-是,N-否) */
+    private String isProductionEnd;
     /** 开单类型：PROCESS-加工 / PURCHASE-采购 / SLITTING-分切 */
     private String docType;
     /** 工序业务类型（读库时由 qxx_pro_process.biz_type 带出）：NORMAL-普通 / SLITTING-分切 */
@@ -66,6 +76,18 @@ public class ProWorkorderProcess extends BaseEntity
     public void setIsOutsource(String v) { this.isOutsource = v; }
     public String getNeedWorkstation() { return needWorkstation; }
     public void setNeedWorkstation(String v) { this.needWorkstation = v; }
+    public String getInputUnitCode() { return inputUnitCode; }
+    public void setInputUnitCode(String v) { this.inputUnitCode = v; }
+    public String getInputUnitName() { return inputUnitName; }
+    public void setInputUnitName(String v) { this.inputUnitName = v; }
+    public String getOutputUnitCode() { return outputUnitCode; }
+    public void setOutputUnitCode(String v) { this.outputUnitCode = v; }
+    public String getOutputUnitName() { return outputUnitName; }
+    public void setOutputUnitName(String v) { this.outputUnitName = v; }
+    public Long getReportTemplateId() { return reportTemplateId; }
+    public void setReportTemplateId(Long v) { this.reportTemplateId = v; }
+    public String getIsProductionEnd() { return isProductionEnd; }
+    public void setIsProductionEnd(String v) { this.isProductionEnd = v; }
     public String getBizType() { return bizType; }
     public void setBizType(String v) { this.bizType = v; }
     public String getDocType() { return docType; }

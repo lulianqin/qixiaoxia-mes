@@ -57,6 +57,7 @@ const summary = ref<HomeTodoSummary>({
   quality: 0,
   purchase: 0,
   outsource: 0,
+  follow: 0,
   total: 0
 })
 
@@ -115,6 +116,17 @@ const cards = computed<TodoCard[]>(() => [
     path: '/mes/wm/outsource',
     query: { pending: '1' },
     count: summary.value.outsource
+  },
+  {
+    key: 'follow',
+    label: '跟单',
+    desc: '待执行/逾期',
+    icon: 'list',
+    color: '#4d6b8a',
+    bg: '#edf2f7',
+    path: '/mes/pro/follow',
+    query: { statusGroup: 'ACTIVE' },
+    count: summary.value.follow
   }
 ])
 
@@ -174,7 +186,7 @@ onMounted(loadSummary)
 
 .todo-cards {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px;
 }
 

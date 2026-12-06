@@ -281,6 +281,7 @@
                 <el-option label="枚举(ENUM)" value="ENUM" />
                 <el-option label="日期(DATE)" value="DATE" />
                 <el-option label="布尔(BOOLEAN)" value="BOOLEAN" />
+                <el-option label="人员(PERSON)" value="PERSON" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -292,6 +293,7 @@
                 <el-option label="材料参数" value="MATERIAL" />
                 <el-option label="质量参数" value="QUALITY" />
                 <el-option label="产品规格参数" value="PRODUCT" />
+                <el-option label="报工扩展属性" value="FEEDBACK_EXT" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -423,7 +425,7 @@ export default {
       paramOpen: false,
       paramTitle: '',
       paramFormData: {},
-      paramTypeMap: { INT: '整数', DECIMAL: '小数', VARCHAR: '文本', ENUM: '枚举', DATE: '日期', BOOLEAN: '布尔' },
+      paramTypeMap: { INT: '整数', DECIMAL: '小数', VARCHAR: '文本', ENUM: '枚举', DATE: '日期', BOOLEAN: '布尔', PERSON: '人员' },
       paramRules: {
         paramCode: [{ required: true, message: '参数编码不能为空', trigger: 'blur' }, { max: 64, message: '字段过长', trigger: 'blur' }],
         paramName: [{ required: true, message: '参数名称不能为空', trigger: 'blur' }, { max: 128, message: '字段过长', trigger: 'blur' }],

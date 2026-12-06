@@ -53,6 +53,12 @@
           <div class="sub-text">{{ s.row.taskCode }}<span v-if="s.row.processName"> · {{ s.row.processName }}</span></div>
         </template>
       </el-table-column>
+      <el-table-column label="来源" align="center" width="100">
+        <template #default="s">{{ sourceLabel(s.row.targetType) }}</template>
+      </el-table-column>
+      <el-table-column label="供应商" align="center" prop="vendorName" width="140" :show-overflow-tooltip="true">
+        <template #default="s">{{ s.row.vendorName || '-' }}</template>
+      </el-table-column>
       <el-table-column label="影响数量" align="center" prop="impactQuantity" width="90" :show-overflow-tooltip="true" />
       <el-table-column label="发生时间" align="center" prop="occurTime" width="180" :show-overflow-tooltip="true">
         <template #default="s">{{ parseTime(s.row.occurTime, '{y}-{m}-{d} {h}:{i}') }}</template>
@@ -123,6 +129,14 @@ function resetQuery() {
 function goDetail(row: any) {
   router.push({ path: '/mes/pro/exception_detail', query: { exceptionId: row.exceptionId } })
 }
+function sourceLabel(t: string) {
+  const m: Record<string, string> = {
+    TASK: '工序任务', QC: '来料检验', PRODUCT_RECPT: '产品入库',
+    SALES_SHIPMENT: '销售出库', SALES_ORDER: '销售订单'
+  }
+  return m[t] || '-'
+}
+
 function handleExport() {
   proxy.download('/mes/pro/exception/export',
     { ...proxy.addDateRange(queryParams, dateRange.value, 'occurTime') },

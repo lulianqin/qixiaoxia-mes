@@ -101,11 +101,12 @@
           <span>{{ parseTime(scope.row.feedbackTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column fixed="right" label="操作" align="center" width="310" class-name="small-padding fixed-width">
+      <el-table-column fixed="right" label="操作" align="center" width="380" class-name="small-padding fixed-width">
         <template #default="scope">
           <el-button link type="success" size="small" icon="CircleCheck" @click="handleConfirm(scope.row)" v-if="scope.row.status==='PREPARE'" v-hasPermi="['mes:pro:feedback:edit']">确认</el-button>
           <el-button link type="primary" size="small" icon="Check" @click="handleAudit(scope.row)" v-if="scope.row.status==='CONFIRMED'" v-hasPermi="['mes:pro:feedback:edit']">审核</el-button>
           <el-button link type="primary" size="small" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['mes:pro:feedback:edit']">修改</el-button>
+          <el-button link type="primary" size="small" icon="Box" @click="handleReceipt(scope.row)" v-hasPermi="['mes:pro:feedback:query']">入库</el-button>
           <el-button link type="info" size="small" icon="Document" @click="handleViewChanges(scope.row)" v-hasPermi="['mes:pro:feedback:query']">痕迹</el-button>
           <el-button link type="primary" size="small" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['mes:pro:feedback:remove']">删除</el-button>
         </template>
@@ -122,10 +123,11 @@
     />
 
     <!-- 新增/修改/查看对话框 -->
-    <el-dialog :title="title" v-model="open" width="860px" append-to-body :close-on-click-modal="false" @close="cancel">
-      <el-tabs v-model="activeTab" type="border-card">
-        <!-- Tab1: 报工信息 -->
-        <el-tab-pane label="报工信息" name="feedback">
+    <el-dialog :title="title" v-model="open" width="1000px" top="5vh" append-to-body :close-on-click-modal="false" @close="cancel">
+      <div class="feedback-body">
+        <!-- 区块1: 报工信息 -->
+        <section class="feedback-section">
+          <h4 class="section-title">报工信息</h4>
           <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
             <!-- 第1行：生产任务 + 填单联动提示 -->
             <el-row>
@@ -215,8 +217,24 @@
             <!-- 上机数量：选择任务后由后端按工艺位置权威预填，人工调整与默认值不一致时后端留痕 -->
             <el-row>
               <el-col :span="8">
-                <el-form-item label="上机数量" prop="quantityInput">
+                <el-form-item :label="form.inputUnitName ? '上机数量(' + form.inputUnitName + ')' : '上机数量'" prop="quantityInput">
                   <el-input-number v-model="form.quantityInput" :min="0" style="width: 100%" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="16" v-if="processIsProductionEnd === 'Y'">
+                <el-form-item label="完工">
+                  <el-checkbox v-model="form.completeFlag" true-value="Y" false-value="N" :disabled="optType === 'view'">
+                    本次报工后完成工单
+                  </el-checkbox>
+                  <span style="color: #909399; font-size: 12px; margin-left: 8px">生产完成不代表交付完成，后续入库/出库节点继续执行</span>
+                </el-form-item>
+              </el-col>
+            </el-row>
+
+            <el-row v-if="form.completeFlag === 'Y'">
+              <el-col :span="24">
+                <el-form-item label="完工原因">
+                  <el-input v-model="form.completeReason" placeholder="欠产强制完工时填写原因" :disabled="optType === 'view'" />
                 </el-form-item>
               </el-col>
             </el-row>
@@ -224,7 +242,7 @@
             <!-- 第7行：报工数量 + 合格 + 不合格 -->
             <el-row>
               <el-col :span="8">
-                <el-form-item label="报工数量" prop="quantityFeedback">
+                <el-form-item :label="form.outputUnitName ? '报工数量(' + form.outputUnitName + ')' : '报工数量'" prop="quantityFeedback">
                   <el-input-number v-model="form.quantityFeedback" :min="0" disabled style="width: 100%" />
                 </el-form-item>
               </el-col>
@@ -259,6 +277,66 @@
               </el-col>
             </el-row>
 
+            <!-- 报工扩展属性：工序参数模版中 paramGroup=FEEDBACK_EXT 的字段（收袋工/工时/件数等），按参数类型渲染 -->
+            <el-row v-for="p in feedbackExtParams" :key="'ext-' + p.templateId">
+              <el-col :span="8">
+                <el-form-item :label="p.paramName">
+                  <el-select
+                    v-if="p.paramType === 'PERSON'"
+                    v-model="p.actualUserId"
+                    filterable
+                    clearable
+                    :disabled="optType === 'view'"
+                    placeholder="请选择人员"
+                    style="width: 100%"
+                    @change="onExtPersonChange(p)"
+                  >
+                    <el-option v-for="u in personOptions" :key="u.userId" :label="u.nickName || u.userName" :value="u.userId" />
+                  </el-select>
+                  <el-select
+                    v-else-if="p.paramType === 'ENUM'"
+                    v-model="p.actualValue"
+                    :disabled="optType === 'view'"
+                    placeholder="请选择"
+                    style="width: 100%"
+                  >
+                    <el-option v-for="opt in parseEnumValues(p.enumValues)" :key="opt" :label="opt" :value="opt" />
+                  </el-select>
+                  <el-date-picker
+                    v-else-if="p.paramType === 'DATE'"
+                    v-model="p.actualValue"
+                    type="date"
+                    value-format="YYYY-MM-DD"
+                    :disabled="optType === 'view'"
+                    placeholder="请选择日期"
+                    style="width: 100%"
+                  />
+                  <el-select
+                    v-else-if="p.paramType === 'BOOLEAN'"
+                    v-model="p.actualValue"
+                    :disabled="optType === 'view'"
+                    placeholder="请选择"
+                    style="width: 100%"
+                  >
+                    <el-option label="是" value="1" />
+                    <el-option label="否" value="0" />
+                  </el-select>
+                  <el-input
+                    v-else-if="p.paramType === 'INT' || p.paramType === 'DECIMAL'"
+                    v-model="p.actualValue"
+                    type="number"
+                    :disabled="optType === 'view'"
+                    :placeholder="'请输入' + p.paramName"
+                  >
+                    <template #append v-if="p.unit">{{ p.unit }}</template>
+                  </el-input>
+                  <el-input v-else v-model="p.actualValue" :disabled="optType === 'view'" :placeholder="'请输入' + p.paramName">
+                    <template #append v-if="p.unit">{{ p.unit }}</template>
+                  </el-input>
+                </el-form-item>
+              </el-col>
+            </el-row>
+
             <!-- 第9行：报工渠道 + 操作工 + 生产批号 -->
             <el-row>
               <el-col :span="8">
@@ -273,12 +351,12 @@
               </el-col>
               <el-col :span="8">
                 <el-form-item label="操作工" prop="userName">
-                  <el-input v-model="form.userName" placeholder="请输入操作工" />
+                  <el-input v-model="form.userName" placeholder="默认当前报工人" :disabled="optType === 'add' || optType === 'view'" />
                 </el-form-item>
               </el-col>
               <el-col :span="8">
                 <el-form-item label="生产批号" prop="lotNumber">
-                  <el-input v-model="form.lotNumber" placeholder="请输入生产批号" />
+                  <el-input v-model="form.lotNumber" placeholder="按产品批次配置自动生成" :disabled="optType === 'add' || optType === 'view'" />
                 </el-form-item>
               </el-col>
             </el-row>
@@ -290,9 +368,10 @@
                   <el-date-picker
                     v-model="form.feedbackTime"
                     type="datetime"
-                    placeholder="请选择报工时间"
+                    placeholder="默认当前时间"
                     style="width: 100%"
                     value-format="YYYY-MM-DD HH:mm:ss"
+                    :disabled="optType === 'add' || optType === 'view'"
                   />
                 </el-form-item>
               </el-col>
@@ -307,32 +386,25 @@
               </el-col>
             </el-row>
           </el-form>
-        </el-tab-pane>
+        </section>
 
-        <!-- Tab2: 物料消耗 -->
-        <el-tab-pane label="物料消耗" name="consume">
+        <!-- 区块2: 物料消耗 -->
+        <section class="feedback-section">
+          <h4 class="section-title">物料消耗</h4>
           <div style="margin-bottom: 10px">
-            <el-button type="primary" size="small" icon="Plus" @click="handleAddConsume" v-hasPermi="['mes:pro:feedback:add']">新增物料</el-button>
+            <el-button type="primary" size="small" icon="Plus" @click="handleSelectOtherItem" v-hasPermi="['mes:pro:feedback:add']">选择其他物料</el-button>
+            <span style="color: #909399; font-size: 12px; margin-left: 8px">优先带出 工序BOM → 路线工序BOM → 产品BOM → 产品本身，可再选其他物料</span>
           </div>
-          <el-table :data="consumeList" border size="small" max-height="300">
-            <el-table-column label="物料编码" align="center" prop="itemCode" width="130">
+          <el-table :data="consumeList" border size="small">
+            <el-table-column label="物料" align="center" min-width="240">
               <template #default="scope">
-                <el-input v-model="scope.row.itemCode" size="small" placeholder="请输入" />
+                <div>{{ scope.row.itemCode }} {{ scope.row.itemName }}</div>
+                <el-tag v-if="scope.row.sourceLabel" size="small" :type="consumeSourceTagType(scope.row.sourceType)">{{ scope.row.sourceLabel }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="物料名称" align="center" prop="itemName" width="150">
-              <template #default="scope">
-                <el-input v-model="scope.row.itemName" size="small" placeholder="请输入" />
-              </template>
-            </el-table-column>
-            <el-table-column label="消耗数量" align="center" prop="quantity" width="120">
+            <el-table-column label="消耗数量" align="center" prop="quantity" width="140">
               <template #default="scope">
                 <el-input-number v-model="scope.row.quantity" :min="0" size="small" style="width: 100%" />
-              </template>
-            </el-table-column>
-            <el-table-column label="批次号" align="center" prop="batchCode" min-width="130">
-              <template #default="scope">
-                <el-input v-model="scope.row.batchCode" size="small" placeholder="请输入" />
               </template>
             </el-table-column>
             <el-table-column label="操作" align="center" width="80">
@@ -341,12 +413,42 @@
               </template>
             </el-table-column>
           </el-table>
-          <div v-if="consumeList.length === 0" style="text-align: center; padding: 20px; color: #909399;">暂无物料消耗数据</div>
-        </el-tab-pane>
+          <div v-if="consumeList.length === 0" style="text-align: center; padding: 20px; color: #909399;">暂无物料消耗数据，可点击「选择其他物料」添加</div>
+        </section>
 
-        <!-- Tab3: 工序参数 -->
-        <el-tab-pane label="工序参数" name="param">
-          <el-table :data="paramList" border size="small" max-height="320">
+        <!-- 区块3: 退料（有退料才生成退料单，审核后独立过账） -->
+        <section class="feedback-section">
+          <h4 class="section-title">退料</h4>
+          <div style="margin-bottom: 10px">
+            <el-button type="primary" size="small" icon="Plus" @click="handleAddReturn" v-hasPermi="['mes:pro:feedback:add']">新增退料</el-button>
+            <span style="color: #909399; font-size: 12px; margin-left: 8px">退料数量按物料主单位填写，提交生成退料单草稿，审核后独立过账</span>
+          </div>
+          <el-table :data="returnList" border size="small">
+            <el-table-column label="退料物料" align="center" min-width="220">
+              <template #default="scope">
+                <el-select v-model="scope.row.itemId" filterable size="small" placeholder="选择物料" style="width: 100%" @change="onReturnItemChange(scope.row)">
+                  <el-option v-for="c in consumeItemOptions" :key="c.itemId" :label="c.itemCode + ' ' + c.itemName" :value="c.itemId" />
+                </el-select>
+              </template>
+            </el-table-column>
+            <el-table-column label="退料数量" align="center" prop="quantityRt" width="130">
+              <template #default="scope">
+                <el-input-number v-model="scope.row.quantityRt" :min="0" size="small" style="width: 100%" />
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" align="center" width="80">
+              <template #default="scope">
+                <el-button link type="danger" size="small" icon="Delete" @click="handleDeleteReturn(scope.$index)" />
+              </template>
+            </el-table-column>
+          </el-table>
+          <div v-if="returnList.length === 0" style="text-align: center; padding: 20px; color: #909399;">暂无退料数据</div>
+        </section>
+
+        <!-- 区块4: 工序参数（无报工可见参数时整块隐藏） -->
+        <section v-if="processParams.length > 0" class="feedback-section">
+          <h4 class="section-title">工序参数</h4>
+          <el-table :data="processParams" border size="small">
             <el-table-column label="参数名称" align="center" prop="paramName" min-width="130"  :show-overflow-tooltip="true" />
             <el-table-column label="单位" align="center" prop="unit" width="80"  :show-overflow-tooltip="true" />
             <el-table-column label="标准范围" align="center" min-width="140">
@@ -373,19 +475,17 @@
               </template>
             </el-table-column>
           </el-table>
-          <div v-if="paramList.length === 0" style="text-align: center; padding: 20px; color: #909399;">
-            暂无工序参数{{ form.processId ? '' : '（请先选择工序）' }}
-          </div>
-          <div v-if="paramList.some(p => p.isDeviation === 'Y')" style="margin-top: 10px; color: #f56c6c; font-size: 12px;">
+          <div v-if="processParams.some(p => p.isDeviation === 'Y')" style="margin-top: 10px; color: #f56c6c; font-size: 12px;">
             <el-icon><Warning /></el-icon> 存在偏差参数，请核对实际值是否符合工艺要求
           </div>
-        </el-tab-pane>
-      </el-tabs>
+        </section>
+      </div>
 
       <!-- 工作站选择弹窗 -->
       <WorkstationSelect ref="wsSelectRef" @onSelected="onWorkstationSelected" />
       <taskSelect ref="taskSelectRef" @onSelected="onTaskSelected" />
       <workorderSelect ref="woSelectRef" @onSelected="onWorkorderSelected" />
+      <ItemSelect ref="itemSelectRef" @onSelected="onOtherItemSelected" />
 
       <template #footer>
         <div class="dialog-footer">
@@ -413,10 +513,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, getCurrentInstance } from 'vue'
+import { ref, reactive, computed, watch, getCurrentInstance } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { Warning } from '@element-plus/icons-vue'
-import { listFeedback, getFeedback, addFeedback, updateFeedback, delFeedback, confirmFeedback, auditFeedback, batchConfirmFeedback, batchAuditFeedback, getConsumeDefaults, getFeedbackChanges, getInputDefault, getQualifiedDefault } from '@/api/mes/pro/feedback'
+import { listFeedback, getFeedback, addFeedback, updateFeedback, delFeedback, confirmFeedback, auditFeedback, batchConfirmFeedback, batchAuditFeedback, getConsumeDefaults, getFeedbackChanges, getInputDefault, getQualifiedDefault, getProcessConfig, getReceiptDraft, getPersonOptions } from '@/api/mes/pro/feedback'
 import { getTask } from '@/api/mes/pro/task'
 import { listParamTemplateByProcessId } from '@/api/mes/pro/paramtemplate'
 import { genSerialCode } from '@/api/mes/sys/autocoderule'
@@ -424,10 +524,13 @@ import { listProcard } from '@/api/mes/pro/procard'
 import WorkstationSelect from '@/components/workstationSelect/single.vue'
 import taskSelect from '@/components/taskSelect/single.vue'
 import workorderSelect from '@/components/workorderSelect/single.vue'
+import ItemSelect from '@/components/itemSelect/single.vue'
+import useUserStore from '@/store/modules/user'
 
 const { proxy } = getCurrentInstance() as any
 const router = useRouter()
 const route = useRoute()
+const userStore = useUserStore()
 
 // 检验状态标签（聚合自关联工序检 IPQC）
 const QC_TAG: Record<string, { type: string; text: string }> = {
@@ -471,7 +574,6 @@ const multiple = ref(true)
 const total = ref(0)
 const title = ref('')
 const optType = ref('')
-const activeTab = ref('feedback')
 const genLoading = ref(false)
 const ids = ref<number[]>([])
 const dataList = ref<any[]>([])
@@ -487,6 +589,8 @@ const formRef = ref()
 const wsSelectRef = ref()
 const taskSelectRef = ref()
 const woSelectRef = ref()
+const itemSelectRef = ref()
+const itemSelectTarget = ref<any>(null)
 
 // 物料消耗列表（Tab2 内联编辑表格数据）
 interface ConsumeItem {
@@ -496,21 +600,73 @@ interface ConsumeItem {
   itemName: string
   quantity: number
   batchCode: string
+  sourceType?: string
+  sourceLabel?: string
 }
 const consumeList = ref<ConsumeItem[]>([])
+
+// 退料列表（退料页签，有数据才生成退料单）
+interface ReturnItem {
+  itemId: number | null
+  itemCode: string
+  itemName: string
+  quantityRt: number
+  batchCode: string
+}
+const returnList = ref<ReturnItem[]>([])
+// 当前工序是否生产末道（控制完工勾选框显隐）
+const processIsProductionEnd = ref('N')
 
 // 工序参数列表（Tab3，新增时从参数模板加载，提交时回传后端做偏差判定）
 interface ParamItem {
   templateId: number | null
   workorderParamId: number | null
   paramName: string
+  paramGroup?: string
+  paramType?: string
+  enumValues?: string
   unit: string
   minValue: number | null
   maxValue: number | null
   actualValue: string
+  actualUserId?: number | null
   isDeviation: string | null
 }
 const paramList = ref<ParamItem[]>([])
+// 人员候选（报工扩展属性 paramType=PERSON，如收袋工）
+const personOptions = ref<{ userId: number; userName: string; nickName: string }[]>([])
+function loadPersonOptions() {
+  if (personOptions.value.length > 0) return
+  getPersonOptions().then((res: any) => {
+    personOptions.value = res.data || []
+    syncPersonSelections()
+  }).catch(() => {})
+}
+/** 历史数据只有 actualValue（姓名）没有 actualUserId，按姓名回填选中项 */
+function syncPersonSelections() {
+  paramList.value.forEach(p => {
+    if (p.paramType !== 'PERSON' || p.actualUserId != null || !p.actualValue) return
+    const user = personOptions.value.find(u => u.nickName === p.actualValue || u.userName === p.actualValue)
+    if (user) p.actualUserId = user.userId
+  })
+}
+
+/** 解析枚举参数可选值（后端存 JSON 数组，兼容逗号分隔） */
+function parseEnumValues(raw?: string): string[] {
+  if (!raw) return []
+  try {
+    const arr = JSON.parse(raw)
+    return Array.isArray(arr) ? arr.map((v: any) => String(v)) : []
+  } catch {
+    return raw.split(',').map(s => s.trim()).filter(Boolean)
+  }
+}
+
+/** 人员参数选中后同步显示值（actualValue 存昵称，actualUserId 存用户ID） */
+function onExtPersonChange(p: ParamItem) {
+  const user = personOptions.value.find(u => u.userId === p.actualUserId)
+  p.actualValue = user ? (user.nickName || user.userName) : ''
+}
 
 /** 格式化参数标准范围显示 */
 function formatRange(row: ParamItem): string {
@@ -547,6 +703,14 @@ const form = reactive<any>({
   itemId: null,
   itemName: null,
   routeId: null,
+  inputUnitCode: null,
+  inputUnitName: null,
+  outputUnitCode: null,
+  outputUnitName: null,
+  rtIssueId: null,
+  rtIssueCode: null,
+  completeFlag: 'N',
+  completeReason: null,
   quantityInput: null,
   quantityFeedback: 0,
   quantityQualified: 0,
@@ -646,6 +810,8 @@ function handleTaskChange(taskId: number | null | undefined) {
       form.itemId = task.itemId
       form.itemName = task.itemName || null
       form.routeId = task.routeId || null
+      loadProcessConfig(task.routeId, task.processId)
+      fetchConsumeDefaults(task.workorderId, task.processId)
     }
   }).catch(() => {
     // 任务查询失败不做处理，用户可手动填写
@@ -682,9 +848,28 @@ function onTaskSelected(row: any) {
     getQualifiedDefault(row.taskId).then((res: any) => {
       if (form.taskId === row.taskId && res.data != null) form.quantityQualified = Number(res.data)
     }).catch(() => {})
-    fetchConsumeDefaults(row.workorderId)
+    fetchConsumeDefaults(row.workorderId, row.processId)
     if (row.processId) loadParamTemplates(row.processId)
+    loadProcessConfig(row.routeId, row.processId)
   }
+}
+
+/** 加载工序报工配置：投入/产出单位、是否生产末道 */
+function loadProcessConfig(routeId: number | null, processId: number | null) {
+  if (!routeId || !processId) {
+    processIsProductionEnd.value = 'N'
+    return
+  }
+  getProcessConfig(routeId, processId).then((res: any) => {
+    const cfg = res.data || {}
+    form.inputUnitCode = cfg.inputUnitCode || null
+    form.inputUnitName = cfg.inputUnitName || null
+    form.outputUnitCode = cfg.outputUnitCode || null
+    form.outputUnitName = cfg.outputUnitName || null
+    processIsProductionEnd.value = cfg.isProductionEnd || 'N'
+  }).catch(() => {
+    processIsProductionEnd.value = 'N'
+  })
 }
 
 /** 加载工序参数模板（只加载报工可见 isReportVisible=Y 的），填充到 paramList 供操作工填报 */
@@ -695,13 +880,18 @@ function loadParamTemplates(processId: number) {
       templateId: t.templateId,
       workorderParamId: null,
       paramName: t.paramName,
+      paramGroup: t.paramGroup || '',
+      paramType: t.paramType || '',
+      enumValues: t.enumValues || '',
       unit: t.unit || '',
       minValue: t.minValue,
       maxValue: t.maxValue,
       imageUrl: t.imageUrl,
       actualValue: '',
+      actualUserId: null,
       isDeviation: null,
     }))
+    syncPersonSelections()
   })
 }
 
@@ -744,28 +934,96 @@ function onWorkstationSelected(row: any) {
   }
 }
 
-// ==================== 物料消耗管理（Tab2） ====================
-function handleAddConsume() {
+// ==================== 物料消耗管理 ====================
+/** 选择其他物料（工序BOM/产品BOM之外） */
+function handleSelectOtherItem() {
+  itemSelectRef.value?.open()
+}
+
+function onOtherItemSelected(item: any) {
+  if (!item) return
+  if (consumeList.value.some((c: any) => c.itemId === item.itemId)) {
+    proxy.$modal.msgWarning('该物料已在消耗列表中')
+    return
+  }
   consumeList.value.push({
-    itemId: null,
-    itemCode: '',
-    itemName: '',
+    itemId: item.itemId,
+    itemCode: item.itemCode || '',
+    itemName: item.itemName || '',
     quantity: 0,
     batchCode: '',
+    sourceType: 'OTHER',
+    sourceLabel: '其他',
   })
+}
+
+function consumeSourceTagType(sourceType?: string) {
+  if (sourceType === 'PROCESS_BOM') return 'success'
+  if (sourceType === 'ROUTE_BOM') return 'warning'
+  if (sourceType === 'PRODUCT_BOM') return 'info'
+  if (sourceType === 'PRODUCT_ITEM') return ''
+  return 'info'
 }
 
 function handleDeleteConsume(index: number) {
   consumeList.value.splice(index, 1)
 }
 
+// ==================== 退料管理（Tab3） ====================
+// 退料物料只能从本工单物料消耗中选，保证能取到领料单与物料主单位
+const consumeItemOptions = computed(() => consumeList.value.filter((c: any) => c.itemId))
+// 报工扩展属性（收袋工/工时/件数等）与工序参数分开渲染
+const feedbackExtParams = computed(() => paramList.value.filter(p => p.paramGroup === 'FEEDBACK_EXT'))
+const processParams = computed(() => paramList.value.filter(p => p.paramGroup !== 'FEEDBACK_EXT'))
+
+function onReturnItemChange(row: ReturnItem) {
+  const c = consumeList.value.find((x: any) => x.itemId === row.itemId)
+  if (c) {
+    row.itemCode = c.itemCode
+    row.itemName = c.itemName
+  }
+}
+
+function handleAddReturn() {
+  returnList.value.push({
+    itemId: null,
+    itemCode: '',
+    itemName: '',
+    quantityRt: 0,
+    batchCode: '',
+  })
+}
+
+function handleDeleteReturn(index: number) {
+  returnList.value.splice(index, 1)
+}
+
+/** 报工行「入库」入口：带出工单/工序/报工打开生产入库单 */
+function handleReceipt(row: any) {
+  if (!row || !row.recordId) return
+  getReceiptDraft(row.recordId).then((res: any) => {
+    const d = res.data || {}
+    router.push({
+      path: '/mes/wm/item_recpt',
+      query: {
+        autoCreate: '1',
+        workorderId: d.workorderId,
+        workorderCode: d.workorderCode,
+        processId: d.processId,
+        processCode: d.processCode,
+        feedbackId: d.feedbackId,
+      },
+    })
+  }).catch(() => {})
+}
+
 /** 根据工单ID从后端获取默认物料消耗（新增报工时预填） */
-async function fetchConsumeDefaults(workorderId: number | null) {
+async function fetchConsumeDefaults(workorderId: number | null, processId?: number | null) {
   if (!workorderId) return
   try {
-    const response: any = await getConsumeDefaults(workorderId)
+    const response: any = await getConsumeDefaults(workorderId, processId)
     const data = response.data || response || []
-    if (Array.isArray(data) && data.length > 0) {
+    if (Array.isArray(data)) {
       consumeList.value = data.map((item: any) => ({
         consumeId: item.consumeId,
         feedbackId: item.feedbackId,
@@ -774,6 +1032,8 @@ async function fetchConsumeDefaults(workorderId: number | null) {
         itemName: item.itemName ?? '',
         quantity: Number(item.quantity ?? 0),
         batchCode: item.batchCode ?? '',
+        sourceType: item.sourceType ?? 'OTHER',
+        sourceLabel: item.sourceLabel ?? '其他',
         workorderId: item.workorderId ?? workorderId,
       }))
     }
@@ -804,6 +1064,15 @@ function reset() {
   form.itemId = null
   form.itemName = null
   form.routeId = null
+  form.inputUnitCode = null
+  form.inputUnitName = null
+  form.outputUnitCode = null
+  form.outputUnitName = null
+  form.rtIssueId = null
+  form.rtIssueCode = null
+  form.completeFlag = 'N'
+  form.completeReason = null
+  processIsProductionEnd.value = 'N'
   form.quantityInput = null
   form.quantityFeedback = 0
   form.quantityQualified = 0
@@ -819,8 +1088,8 @@ function reset() {
   // 编辑/查看时 Object.assign 会把后端返回的 status 挂进 form，必须删掉，否则新增提交携带残留状态
   delete form.status
   consumeList.value = []
+  returnList.value = []
   paramList.value = []
-  activeTab.value = 'feedback'
   // 不能用 resetForm/resetFields：它会把字段恢复成弹窗首次挂载时捕获的"初始值"，
   // 若首次打开的是修改弹窗，编辑值会被当成初始值恢复，污染新增表单
   formRef.value?.clearValidate()
@@ -828,9 +1097,14 @@ function reset() {
 
 function handleAdd() {
   reset()
+  loadPersonOptions()
   open.value = true
   title.value = '新增报工'
   optType.value = 'add'
+  // 操作工默认当前登录人、报工时间默认当前时间，新增时不允许选择
+  form.userName = userStore.name || userStore.nickName || null
+  form.feedbackTime = proxy.parseTime(new Date(), '{y}-{m}-{d} {h}:{i}:{s}')
+  form.lotNumber = null
   // 自动生成报工编码，避免用户忘记点击生成按钮
   generateFeedbackCode()
 }
@@ -851,6 +1125,7 @@ function handleViewChanges(row: any) {
 
 function handleView(row: any) {
   reset()
+  loadPersonOptions()
   const recordId = row.recordId || ids.value[0]
   getFeedback(recordId).then((response: any) => {
     Object.assign(form, response.data)
@@ -864,13 +1139,28 @@ function handleView(row: any) {
         templateId: p.templateId,
         workorderParamId: p.workorderParamId,
         paramName: p.paramName || '',
+        paramGroup: p.paramGroup || '',
+        paramType: p.paramType || '',
+        enumValues: p.enumValues || '',
         unit: p.unit || '',
         minValue: p.minValue,
         maxValue: p.maxValue,
         actualValue: p.actualValue || '',
+        actualUserId: p.actualUserId ?? null,
         isDeviation: p.isDeviation,
       }))
+      syncPersonSelections()
     }
+    if (response.data.returnList) {
+      returnList.value = response.data.returnList.map((r: any) => ({
+        itemId: r.itemId,
+        itemCode: r.itemCode || '',
+        itemName: r.itemName || '',
+        quantityRt: Number(r.quantityRt || 0),
+        batchCode: r.batchCode || '',
+      }))
+    }
+    loadProcessConfig(form.routeId, form.processId)
     open.value = true
     title.value = '查看报工'
     optType.value = 'view'
@@ -879,6 +1169,7 @@ function handleView(row: any) {
 
 function handleUpdate(row?: any) {
   reset()
+  loadPersonOptions()
   const recordId = row ? row.recordId : ids.value[0]
   getFeedback(recordId).then((response: any) => {
     Object.assign(form, response.data)
@@ -892,13 +1183,28 @@ function handleUpdate(row?: any) {
         templateId: p.templateId,
         workorderParamId: p.workorderParamId,
         paramName: p.paramName || '',
+        paramGroup: p.paramGroup || '',
+        paramType: p.paramType || '',
+        enumValues: p.enumValues || '',
         unit: p.unit || '',
         minValue: p.minValue,
         maxValue: p.maxValue,
         actualValue: p.actualValue || '',
+        actualUserId: p.actualUserId ?? null,
         isDeviation: p.isDeviation,
       }))
+      syncPersonSelections()
     }
+    if (response.data.returnList) {
+      returnList.value = response.data.returnList.map((r: any) => ({
+        itemId: r.itemId,
+        itemCode: r.itemCode || '',
+        itemName: r.itemName || '',
+        quantityRt: Number(r.quantityRt || 0),
+        batchCode: r.batchCode || '',
+      }))
+    }
+    loadProcessConfig(form.routeId, form.processId)
     open.value = true
     title.value = '修改报工'
     optType.value = 'edit'
@@ -909,7 +1215,12 @@ function submitForm() {
   formRef.value?.validate((valid: boolean) => {
     if (valid) {
       // 将物料消耗列表和工序参数列表合并到表单数据
-      const submitData = { ...form, consumeList: consumeList.value, paramList: paramList.value }
+      const submitData = {
+        ...form,
+        consumeList: consumeList.value.filter((c: any) => c.itemId && Number(c.quantity) > 0),
+        returnList: returnList.value,
+        paramList: paramList.value,
+      }
       if (form.recordId != null) {
         updateFeedback(submitData).then(() => {
           proxy.$modal.msgSuccess('修改成功')
@@ -1018,3 +1329,30 @@ if (q.add === '1' && q.taskId) {
   router.replace({ path: route.path, query: {} })
 }
 </script>
+
+<style scoped>
+.feedback-body {
+  max-height: 68vh;
+  overflow-y: auto;
+  padding-right: 12px;
+}
+.feedback-section + .feedback-section {
+  margin-top: 8px;
+  border-top: 1px solid #ebeef5;
+  padding-top: 8px;
+}
+.section-title {
+  margin: 16px 0 12px;
+  padding-left: 8px;
+  border-left: 3px solid #409eff;
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
+.feedback-section:first-child .section-title {
+  margin-top: 0;
+}
+:deep(.el-form-item__label) {
+  padding-right: 16px !important;
+}
+</style>

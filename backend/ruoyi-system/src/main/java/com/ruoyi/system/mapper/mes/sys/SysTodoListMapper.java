@@ -29,6 +29,9 @@ public interface SysTodoListMapper
     /** 生产-我报的工或我负责任务上的报工（待审核） */
     public int countHomePendingFeedback(@Param("factoryId") Long factoryId, @Param("userId") Long userId);
 
+    /** 生产跟单-我负责的待执行/逾期任务 */
+    public int countHomePendingFollow(@Param("factoryId") Long factoryId, @Param("userId") Long userId);
+
     /** 质检-我创建的过程检验单（待检验） */
     public int countHomePendingIpqc(@Param("factoryId") Long factoryId, @Param("username") String username);
 

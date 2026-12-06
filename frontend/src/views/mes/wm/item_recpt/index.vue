@@ -203,7 +203,22 @@ async function handlePrintLabels(row: WmItemRecpt) {
 onMounted(() => {
   loadVendorOptions()
   // 工单看板「收料单号」入口：自动打开只读详情
-  if (route.query.openId) formDialogRef.value?.openView(Number(route.query.openId))
+  if (route.query.openId) {
+    formDialogRef.value?.openView(Number(route.query.openId))
+    return
+  }
+  // 报工「入库」入口：带出工单/工序/报工，打开生产入库新增
+  if (route.query.autoCreate === '1') {
+    formDialogRef.value?.openAdd({
+      recptType: 'PRODUCE',
+      workorderId: route.query.workorderId ? Number(route.query.workorderId) : undefined,
+      workorderCode: (route.query.workorderCode as string) || undefined,
+      processId: route.query.processId ? Number(route.query.processId) : undefined,
+      processCode: (route.query.processCode as string) || undefined,
+      feedbackId: route.query.feedbackId ? Number(route.query.feedbackId) : undefined
+    } as Partial<WmItemRecpt>)
+    router.replace({ path: route.path, query: {} })
+  }
 })
 getList()
 </script>

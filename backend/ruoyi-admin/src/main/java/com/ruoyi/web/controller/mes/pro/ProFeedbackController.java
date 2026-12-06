@@ -1,6 +1,9 @@
 package com.ruoyi.web.controller.mes.pro;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,8 +20,10 @@ import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.enums.BusinessType;
+import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.system.domain.mes.pro.ProFeedback;
 import com.ruoyi.system.domain.mes.pro.ProTask;
+import com.ruoyi.system.service.ISysUserService;
 import com.ruoyi.system.service.mes.pro.IProFeedbackService;
 import com.ruoyi.system.service.mes.pro.IProTaskService;
 import com.ruoyi.system.service.mes.pro.TaskReportDefaultsApplier;
@@ -50,14 +55,60 @@ public class ProFeedbackController extends BaseController
     @Autowired
     private TaskReportDefaultsApplier defaultsApplier;
 
+    @Autowired
+    private ISysUserService sysUserService;
+
+    /**
+     * 人员候选（报工扩展属性 paramType=PERSON，如收袋工）
+     */
+    @PreAuthorize("@ss.hasPermi('mes:pro:feedback:query')")
+    @GetMapping("/personOptions")
+    public AjaxResult personOptions()
+    {
+        SysUser query = new SysUser();
+        query.setStatus("0");
+        List<SysUser> users = sysUserService.selectUserList(query);
+        List<Map<String, Object>> options = new ArrayList<>(users.size());
+        for (SysUser user : users)
+        {
+            Map<String, Object> option = new LinkedHashMap<>();
+            option.put("userId", user.getUserId());
+            option.put("userName", user.getUserName());
+            option.put("nickName", user.getNickName());
+            options.add(option);
+        }
+        return success(options);
+    }
+
     /**
      * 获取工单默认物料消耗（新增报工时预填）
      */
     @PreAuthorize("@ss.hasPermi('mes:pro:feedback:query')")
     @GetMapping("/consumeDefaults/{workorderId}")
-    public AjaxResult consumeDefaults(@PathVariable Long workorderId)
+    public AjaxResult consumeDefaults(@PathVariable Long workorderId,
+                                      @RequestParam(required = false) Long processId)
     {
-        return success(proFeedbackService.getDefaultConsume(workorderId));
+        return success(proFeedbackService.getDefaultConsume(workorderId, processId));
+    }
+
+    /**
+     * 人工入库草稿：按报工带出工单/工序/物料/建议数量（入库单页面预填）
+     */
+    @PreAuthorize("@ss.hasPermi('mes:pro:feedback:query')")
+    @GetMapping("/receiptDraft/{recordId}")
+    public AjaxResult receiptDraft(@PathVariable Long recordId)
+    {
+        return success(proFeedbackService.buildReceiptDraft(recordId));
+    }
+
+    /**
+     * 工序报工配置：投入/产出单位、是否生产末道、报表模板
+     */
+    @PreAuthorize("@ss.hasPermi('mes:pro:feedback:query')")
+    @GetMapping("/processConfig/{routeId}/{processId}")
+    public AjaxResult processConfig(@PathVariable Long routeId, @PathVariable Long processId)
+    {
+        return success(proFeedbackService.getProcessConfig(routeId, processId));
     }
 
     /**

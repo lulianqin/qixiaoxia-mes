@@ -7,6 +7,7 @@
       <el-form-item label="待办类型" prop="todoType">
         <el-select v-model="queryParams.todoType" placeholder="待办类型" clearable style="width: 200px">
           <el-option label="审批" value="APPROVAL" /><el-option label="质检" value="QC_CHECK" />
+          <el-option label="生产跟单" value="PRO_FOLLOW" />
           <el-option label="点检" value="DV_CHECK" /><el-option label="保养" value="MAINTEN" />
           <el-option label="维修" value="REPAIR" /><el-option label="其他" value="OTHER" />
         </el-select>
@@ -44,7 +45,7 @@
       <el-table-column label="待办标题" align="center" prop="todoTitle" show-overflow-tooltip />
       <el-table-column label="待办类型" align="center" prop="todoType" width="100">
         <template #default="scope">
-          <el-tag>{{ scope.row.todoType }}</el-tag>
+          <el-tag>{{ todoTypeLabel(scope.row.todoType) }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="优先级" align="center" prop="priority" width="80">
@@ -82,6 +83,7 @@
         <el-form-item label="待办类型" prop="todoType">
           <el-select v-model="form.todoType" placeholder="请选择" style="width: 100%">
             <el-option label="审批" value="APPROVAL" /><el-option label="质检" value="QC_CHECK" />
+            <el-option label="生产跟单" value="PRO_FOLLOW" />
             <el-option label="点检" value="DV_CHECK" /><el-option label="保养" value="MAINTEN" />
             <el-option label="维修" value="REPAIR" /><el-option label="其他" value="OTHER" />
           </el-select>
@@ -164,6 +166,13 @@ const { queryParams, form, handleForm, rules } = toRefs(data)
 
 function priorityType(p: string) { const m: Record<string,string> = { URGENT:'danger', HIGH:'warning', NORMAL:'info', LOW:'' }; return m[p] || '' }
 function statusType(s: string) { const m: Record<string,string> = { PENDING:'warning', PROCESSING:'info', COMPLETED:'success', REJECTED:'danger' }; return m[s] || '' }
+function todoTypeLabel(t: string) {
+  const m: Record<string,string> = {
+    APPROVAL:'审批', QC_CHECK:'质检', PRO_FOLLOW:'生产跟单', PRO_QC_BLOCK:'质检拦截',
+    DV_CHECK:'点检', MAINTEN:'保养', REPAIR:'维修', OTHER:'其他'
+  }
+  return m[t] || t || '-'
+}
 
 function getList() { loading.value = true; listTodoList(queryParams.value).then(r => { todoList.value = r.rows; total.value = r.total; loading.value = false }) }
 function cancel() { open.value = false; reset() }

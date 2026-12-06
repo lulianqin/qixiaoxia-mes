@@ -26,6 +26,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="quantityReceived"        column="quantity_received"        />
         <result property="quantityCheck"           column="quantity_check"           />
         <result property="quantityMinCheck"        column="quantity_min_check"       />
+        <result property="checkMode"               column="check_mode"               />
         <result property="quantityMaxUnqualified"  column="quantity_max_unqualified" />
         <result property="quantityQualified"       column="quantity_qualified"       />
         <result property="quantityUnqualified"     column="quantity_unqualified"     />
@@ -55,7 +56,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         select iqc_id, factory_id, iqc_code, iqc_name, template_id, source_doc_id, source_doc_type,
                source_doc_code, source_line_id, vendor_id, vendor_code, vendor_name, vendor_batch,
                item_id, item_code, item_name, specification, unit_of_measure, quantity_received,
-               quantity_check, quantity_min_check, quantity_max_unqualified, quantity_qualified, quantity_unqualified,
+               check_mode, quantity_check, quantity_min_check, quantity_max_unqualified, quantity_qualified, quantity_unqualified,
                cr_rate_limit, maj_rate_limit, min_rate_limit, cr_quantity, maj_quantity, min_quantity,
                cr_rate, maj_rate, min_rate, check_result, concession_reason, receive_date, inspect_date,
                inspector, status, remark, create_by, create_time, update_by, update_time
@@ -93,6 +94,17 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where iqc_code = #{iqcCode} limit 1
     </select>
 
+    <select id="selectPendingManualIqc" resultMap="QcIqcResult">
+        <include refid="selectQcIqcVo"/>
+        where source_doc_id is null
+          and status in ('PENDING', 'INSPECTING', 'COMPLETED')
+          and (check_result is null or check_result in ('PASS', 'CONCESSION'))
+          and item_id = #{itemId}
+          <if test="vendorId != null"> and vendor_id = #{vendorId}</if>
+        order by iqc_id desc
+        limit 1
+    </select>
+
     <select id="selectBySource" resultMap="QcIqcResult">
         <include refid="selectQcIqcVo"/>
         where source_doc_type = #{sourceDocType} and source_doc_id = #{sourceDocId}
@@ -128,6 +140,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="specification != null">specification,</if>
             <if test="unitOfMeasure != null">unit_of_measure,</if>
             <if test="quantityReceived != null">quantity_received,</if>
+            <if test="checkMode != null">check_mode,</if>
             <if test="quantityCheck != null">quantity_check,</if>
             <if test="quantityMinCheck != null">quantity_min_check,</if>
             <if test="quantityMaxUnqualified != null">quantity_max_unqualified,</if>
@@ -172,6 +185,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="specification != null">#{specification},</if>
             <if test="unitOfMeasure != null">#{unitOfMeasure},</if>
             <if test="quantityReceived != null">#{quantityReceived},</if>
+            <if test="checkMode != null">#{checkMode},</if>
             <if test="quantityCheck != null">#{quantityCheck},</if>
             <if test="quantityMinCheck != null">#{quantityMinCheck},</if>
             <if test="quantityMaxUnqualified != null">#{quantityMaxUnqualified},</if>
@@ -220,6 +234,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="specification != null">specification = #{specification},</if>
             <if test="unitOfMeasure != null">unit_of_measure = #{unitOfMeasure},</if>
             <if test="quantityReceived != null">quantity_received = #{quantityReceived},</if>
+            <if test="checkMode != null">check_mode = #{checkMode},</if>
             <if test="quantityCheck != null">quantity_check = #{quantityCheck},</if>
             <if test="quantityMinCheck != null">quantity_min_check = #{quantityMinCheck},</if>
             <if test="quantityMaxUnqualified != null">quantity_max_unqualified = #{quantityMaxUnqualified},</if>

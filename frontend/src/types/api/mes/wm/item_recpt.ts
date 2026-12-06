@@ -29,6 +29,14 @@ export interface WmItemRecpt extends BaseEntity {
   recptDate?: string
   recptType?: string
   totalQuantity?: number
+  /** 关联工单（生产入库） */
+  workorderId?: number
+  workorderCode?: string
+  /** 来源工序（生产入库） */
+  processId?: number
+  processCode?: string
+  /** 来源报工 */
+  feedbackId?: number
   iqcId?: number
   iqcCode?: string
   status?: string

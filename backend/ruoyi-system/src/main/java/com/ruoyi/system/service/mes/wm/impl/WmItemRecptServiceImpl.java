@@ -226,6 +226,8 @@ public class WmItemRecptServiceImpl implements IWmItemRecptService
             wmItemRecptLineService.deleteWmItemRecptLineByRecptId(entity.getRecptId());
             if (!entity.getLines().isEmpty()) {
                 saveRecptLines(entity, entity.getLines());
+                // 补行防漏检：草稿阶段新增/修改物料行后，同步补生成 IQC（已存在则幂等跳过）
+                qcFactoryService.generateIqcForItemRecpt(entity, entity.getLines());
             }
         }
         return rows;

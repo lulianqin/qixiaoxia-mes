@@ -105,55 +105,163 @@
         </view>
         <view v-show="!isBlocked">
         <input-qty-row v-model="form.quantityInput" :default-val="selectedTask.defaultQuantityInput"
-          :unit="workorder.unitName || 'PCS'" />
+          :unit="inputUnitName" />
         <view class="qty-row">
           <text class="qty-label"><text class="required">*</text>合格数</text>
           <view class="qty-input">
             <uni-number-box v-model="form.quantityQualified" :min="0" :max="99999999" :step="1" :width="110" />
-            <text class="unit">{{ workorder.unitName || 'PCS' }}</text>
+            <text class="unit">{{ outputUnitName }}</text>
           </view>
         </view>
         <view class="qty-row">
           <text class="qty-label">不合格数</text>
           <view class="qty-input">
             <uni-number-box v-model="form.quantityUnqualified" :min="0" :max="99999999" :step="1" :width="110" />
-            <text class="unit">{{ workorder.unitName || 'PCS' }}</text>
+            <text class="unit">{{ outputUnitName }}</text>
           </view>
         </view>
         <view class="qty-row">
           <text class="qty-label">工废</text>
           <view class="qty-input">
             <uni-number-box v-model="form.quantityLaborScrap" :min="0" :max="99999999" :step="1" :width="110" />
-            <text class="unit">{{ workorder.unitName || 'PCS' }}</text>
+            <text class="unit">{{ outputUnitName }}</text>
           </view>
         </view>
         <view class="qty-row">
           <text class="qty-label">料废</text>
           <view class="qty-input">
             <uni-number-box v-model="form.quantityMaterialScrap" :min="0" :max="99999999" :step="1" :width="110" />
-            <text class="unit">{{ workorder.unitName || 'PCS' }}</text>
+            <text class="unit">{{ outputUnitName }}</text>
           </view>
         </view>
         <view class="qty-row">
           <text class="qty-label">待检测</text>
           <view class="qty-input">
             <uni-number-box v-model="form.quantityUncheck" :min="0" :max="99999999" :step="1" :width="110" />
-            <text class="unit">{{ workorder.unitName || 'PCS' }}</text>
+            <text class="unit">{{ outputUnitName }}</text>
           </view>
         </view>
         <view class="qty-row total-row">
           <text class="qty-label">本次报工</text>
-          <text class="total-val">{{ totalQuantity }} {{ workorder.unitName || 'PCS' }}</text>
+          <text class="total-val">{{ totalQuantity }} {{ outputUnitName }}</text>
         </view>
         </view>
       </view>
     </view>
 
+    <!-- 物料消耗（默认带出本工单物料，可调整数量；支持选择其他物料） -->
+    <view v-if="selectedTask && !isBlocked" class="section">
+      <uni-section title="物料消耗" type="line">
+        <template #right>
+          <text class="scan-tip">优先带出BOM物料</text>
+        </template>
+      </uni-section>
+      <view class="form-box">
+        <view v-for="(c, idx) in consumeList" :key="'consume-' + idx" class="qty-row">
+          <text class="qty-label">{{ c.itemName }}<text v-if="c.sourceLabel" class="source-tag">{{ c.sourceLabel }}</text></text>
+          <view class="qty-input">
+            <uni-number-box v-model="c.quantity" :min="0" :max="99999999" :step="1" :width="110" />
+            <text class="unit">{{ c.unitName || 'KG' }}</text>
+            <text class="return-del" @click="removeConsume(idx)">删除</text>
+          </view>
+        </view>
+        <view v-if="consumeList.length === 0" class="empty-tip">暂无BOM物料，可手动选择</view>
+        <button class="add-return-btn" size="mini" @click="goSelectItem">+ 选择其他物料</button>
+      </view>
+    </view>
+
+    <!-- 退料（有退料才生成退料单，审核后独立过账） -->
+    <view v-if="selectedTask && !isBlocked && consumeList.length > 0" class="section">
+      <uni-section title="退料" type="line">
+        <template #right>
+          <text class="scan-tip">有退料才填写</text>
+        </template>
+      </uni-section>
+      <view class="form-box">
+        <view v-for="(r, idx) in returnList" :key="'return-' + idx" class="return-row">
+          <picker :range="consumeOptions" range-key="label" @change="onReturnItemChange(r, $event)">
+            <view class="return-picker">{{ returnItemLabel(r) }}</view>
+          </picker>
+          <view class="qty-input">
+            <uni-number-box v-model="r.quantityRt" :min="0" :max="99999999" :step="1" :width="100" />
+          </view>
+          <text class="return-del" @click="removeReturn(idx)">删除</text>
+        </view>
+        <button class="add-return-btn" size="mini" @click="addReturn">+ 新增退料</button>
+      </view>
+    </view>
+
+    <!-- 报工扩展属性（工序参数模版中 paramGroup=FEEDBACK_EXT：收袋工/工时/件数等），按参数类型渲染 -->
+    <view v-if="selectedTask && !isBlocked && feedbackExtParams.length > 0" class="section">
+      <uni-section title="报工扩展属性" type="line"></uni-section>
+      <view class="form-box">
+        <view v-for="(p, idx) in feedbackExtParams" :key="'ext-' + idx" class="qty-row">
+          <text class="qty-label">{{ p.paramName }}</text>
+          <view class="qty-input">
+            <picker
+              v-if="p.paramType === 'PERSON'"
+              :range="personOptions"
+              range-key="displayName"
+              @change="onExtPersonPick(p, $event)"
+            >
+              <view class="ext-picker">{{ personDisplay(p) || '请选择人员' }}</view>
+            </picker>
+            <picker
+              v-else-if="p.paramType === 'ENUM'"
+              :range="extEnumOptions(p)"
+              @change="onExtEnumPick(p, $event)"
+            >
+              <view class="ext-picker">{{ p.actualValue || '请选择' }}</view>
+            </picker>
+            <picker
+              v-else-if="p.paramType === 'DATE'"
+              mode="date"
+              :value="p.actualValue || ''"
+              @change="p.actualValue = $event.detail.value"
+            >
+              <view class="ext-picker">{{ p.actualValue || '请选择日期' }}</view>
+            </picker>
+            <switch
+              v-else-if="p.paramType === 'BOOLEAN'"
+              :checked="p.actualValue === '1'"
+              color="#409eff"
+              @change="p.actualValue = $event.detail.value ? '1' : '0'"
+            />
+            <uni-easyinput
+              v-else
+              v-model="p.actualValue"
+              :type="p.paramType === 'INT' || p.paramType === 'DECIMAL' ? 'digit' : 'text'"
+              placeholder="请输入"
+              :inputBorder="false"
+              class="param-easyinput"
+            />
+            <text v-if="p.unit" class="unit">{{ p.unit }}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 完工（仅生产末道工序可勾选） -->
+    <view v-if="selectedTask && !isBlocked && isProductionEnd" class="section">
+      <uni-section title="完工" type="line"></uni-section>
+      <view class="form-box">
+        <view class="qty-row">
+          <text class="qty-label">本次报工后完成工单</text>
+          <switch :checked="form.completeFlag === 'Y'" color="#409eff" @change="onCompleteChange" />
+        </view>
+        <view v-if="form.completeFlag === 'Y'" class="qty-row">
+          <text class="qty-label">完工原因</text>
+          <input v-model="form.completeReason" class="reason-input" placeholder="欠产强制完工时填写原因" />
+        </view>
+        <text class="complete-tip">生产完成不代表交付完成，后续入库/出库节点继续执行</text>
+      </view>
+    </view>
+
     <!-- 步骤 3.5：工序参数填报 -->
-    <view v-if="selectedTask && !isBlocked && paramList.length > 0" class="section">
+    <view v-if="selectedTask && !isBlocked && processParams.length > 0" class="section">
       <uni-section title="工序参数" type="line"></uni-section>
       <view class="form-box">
-        <view v-for="(p, idx) in paramList" :key="idx" class="param-row">
+        <view v-for="(p, idx) in processParams" :key="idx" class="param-row">
           <view class="param-head">
             <view class="param-title">
               <text class="param-name">{{ p.paramName }}</text>
@@ -199,7 +307,7 @@
 <script setup>
 import { ref, reactive, computed, watch, getCurrentInstance } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
-import { addFeedback, getFeedbackEntry } from '@/api/mes/pro/feedback'
+import { addFeedback, getFeedbackEntry, getProcessConfig, getConsumeDefaults, getPersonOptions } from '@/api/mes/pro/feedback'
 import { getCardScanResult } from '@/api/mes/pro/procard'
 import { parseQrPayload } from '@/utils/qrPayload'
 import { listParamTemplateByProcessId } from '@/api/mes/pro/paramtemplate'
@@ -226,9 +334,62 @@ const form = reactive({
   quantityMaterialScrap: 0,
   quantityUncheck: 0,
   overReason: '',
-  remark: ''
+  remark: '',
+  completeFlag: 'N',
+  completeReason: ''
 })
 const paramList = ref([])
+const processConfig = ref({})
+const consumeList = ref([])
+const returnList = ref([])
+// 人员候选（报工扩展属性 paramType=PERSON，如收袋工）
+const personOptions = ref([])
+
+function loadPersonOptions() {
+  if (personOptions.value.length > 0) return
+  getPersonOptions().then(res => {
+    personOptions.value = (res.data || []).map(u => ({
+      ...u,
+      displayName: u.nickName || u.userName || ''
+    }))
+  }).catch(() => {})
+}
+
+function personDisplay(p) {
+  const u = personOptions.value.find(x => x.userId === p.actualUserId)
+  return u ? u.displayName : ''
+}
+
+function onExtPersonPick(p, e) {
+  const u = personOptions.value[Number(e.detail.value)]
+  if (!u) return
+  p.actualUserId = u.userId
+  p.actualValue = u.displayName
+}
+
+function extEnumOptions(p) {
+  if (!p.enumValues) return []
+  try {
+    const arr = JSON.parse(p.enumValues)
+    return Array.isArray(arr) ? arr.map(v => String(v)) : []
+  } catch (e) {
+    return p.enumValues.split(',').map(s => s.trim()).filter(Boolean)
+  }
+}
+
+function onExtEnumPick(p, e) {
+  p.actualValue = extEnumOptions(p)[Number(e.detail.value)] || ''
+}
+
+const inputUnitName = computed(() => processConfig.value.inputUnitName || workorder.value?.unitName || 'PCS')
+const outputUnitName = computed(() => processConfig.value.outputUnitName || workorder.value?.unitName || 'PCS')
+const isProductionEnd = computed(() => processConfig.value.isProductionEnd === 'Y')
+const consumeOptions = computed(() => consumeList.value.map(c => ({
+  ...c,
+  label: (c.itemCode || '') + ' ' + (c.itemName || '')
+})))
+const feedbackExtParams = computed(() => paramList.value.filter(p => p.paramGroup === 'FEEDBACK_EXT'))
+const processParams = computed(() => paramList.value.filter(p => p.paramGroup !== 'FEEDBACK_EXT'))
 const card = ref(null)                       // 扫码得到的流转卡
 const reportedQualifiedSum = ref(0)          // 该卡该工序已报合格数
 const pendingTaskId = ref(null)              // 待报工列表带入的 taskId，加载后自动选中
@@ -282,6 +443,7 @@ function taskStatusTagType(s) {
 
 // 页面入口：扫码分发（Task 5）带入 cardCode / workorderCode / rawCode
 onLoad((options) => {
+  loadPersonOptions()
   if (!options) return
   // 待报工列表带入 taskId：加载完工单任务后自动选中该工序
   if (options.taskId) pendingTaskId.value = Number(options.taskId)
@@ -339,7 +501,10 @@ function scanByCard(cardCode) {
     selectedTaskId.value = null
     selectedTask.value = null
     paramList.value = []
-    Object.assign(form, { quantityInput: null, quantityQualified: 0, quantityUnqualified: 0, quantityLaborScrap: 0, quantityMaterialScrap: 0, quantityUncheck: 0, overReason: '', remark: '' })
+    Object.assign(form, { quantityInput: null, quantityQualified: 0, quantityUnqualified: 0, quantityLaborScrap: 0, quantityMaterialScrap: 0, quantityUncheck: 0, overReason: '', remark: '', completeFlag: 'N', completeReason: '' })
+    processConfig.value = {}
+    consumeList.value = []
+    returnList.value = []
 
     card.value = data.card
     // 用卡的冗余字段填充 workorder 供 doSubmit 复用 + 页面展示工单信息/外协任务（字段名与 doSubmit body 一致）
@@ -424,7 +589,10 @@ function searchWorkorder() {
   selectedTaskId.value = null
   selectedTask.value = null
   paramList.value = []
-  Object.assign(form, { quantityInput: null, quantityQualified: 0, quantityUnqualified: 0, quantityLaborScrap: 0, quantityMaterialScrap: 0, quantityUncheck: 0, overReason: '', remark: '' })
+  Object.assign(form, { quantityInput: null, quantityQualified: 0, quantityUnqualified: 0, quantityLaborScrap: 0, quantityMaterialScrap: 0, quantityUncheck: 0, overReason: '', remark: '', completeFlag: 'N', completeReason: '' })
+  processConfig.value = {}
+  consumeList.value = []
+  returnList.value = []
 
   getFeedbackEntry(workorderCode.value.trim()).then(res => {
     proxy.$modal.closeLoading()
@@ -479,6 +647,98 @@ function selectTask(task) {
   if (task.processId) {
     loadParams(task.processId)
   }
+  // 工序单位/生产末道配置 + 工单物料（退料/消耗）
+  returnList.value = []
+  loadProcessConfig(task.routeId, task.processId)
+  loadConsumeDefaults(workorder.value?.workorderId, task.processId)
+}
+
+/** 加载工序报工配置：投入/产出单位、是否生产末道 */
+function loadProcessConfig(routeId, processId) {
+  processConfig.value = {}
+  form.completeFlag = 'N'
+  form.completeReason = ''
+  if (!routeId || !processId) return
+  getProcessConfig(routeId, processId).then(res => {
+    processConfig.value = res.data || {}
+  }).catch(() => { processConfig.value = {} })
+}
+
+/** 加载工单默认物料：用于物料消耗与退料物料选择 */
+function loadConsumeDefaults(workorderId, processId) {
+  consumeList.value = []
+  if (!workorderId) return
+  getConsumeDefaults(workorderId, processId).then(res => {
+    consumeList.value = (res.data || []).map(c => ({
+      itemId: c.itemId,
+      itemCode: c.itemCode || '',
+      itemName: c.itemName || '',
+      quantity: Number(c.quantity || 0),
+      batchCode: c.batchCode || '',
+      unitName: c.unitName || '',
+      sourceType: c.sourceType || 'OTHER',
+      sourceLabel: c.sourceLabel || '其他'
+    }))
+  }).catch(() => { consumeList.value = [] })
+}
+
+/** 打开物料主数据搜索页，选中后回填到物料消耗 */
+function goSelectItem() {
+  uni.navigateTo({
+    url: '/pages/mes/pro/item-select',
+    events: {
+      itemSelected: (item) => addConsumeItem(item)
+    }
+  })
+}
+
+function addConsumeItem(item) {
+  if (!item || !item.itemId) return
+  if (consumeList.value.some(c => c.itemId === item.itemId)) {
+    proxy.$modal.msgWarning('该物料已在消耗列表中')
+    return
+  }
+  consumeList.value.push({
+    itemId: item.itemId,
+    itemCode: item.itemCode || '',
+    itemName: item.itemName || '',
+    quantity: 1,
+    batchCode: '',
+    unitName: item.unitName || item.unitOfMeasure || '',
+    sourceType: 'OTHER',
+    sourceLabel: '其他'
+  })
+}
+
+function removeConsume(index) {
+  consumeList.value.splice(index, 1)
+}
+
+function addReturn() {
+  returnList.value.push({ itemId: null, itemCode: '', itemName: '', quantityRt: 0, batchCode: '' })
+}
+
+function removeReturn(index) {
+  returnList.value.splice(index, 1)
+}
+
+function onReturnItemChange(row, e) {
+  const c = consumeOptions.value[Number(e.detail.value)]
+  if (c) {
+    row.itemId = c.itemId
+    row.itemCode = c.itemCode
+    row.itemName = c.itemName
+  }
+}
+
+function returnItemLabel(row) {
+  const c = consumeList.value.find(x => x.itemId === row.itemId)
+  return c ? (c.itemCode + ' ' + c.itemName) : '选择退料物料'
+}
+
+function onCompleteChange(e) {
+  form.completeFlag = e.detail.value ? 'Y' : 'N'
+  if (!e.detail.value) form.completeReason = ''
 }
 
 // 携当前任务跳转异常上报页
@@ -496,11 +756,15 @@ function loadParams(processId) {
         templateId: t.templateId,
         workorderParamId: null,
         paramName: t.paramName,
+        paramGroup: t.paramGroup || '',
+        paramType: t.paramType || '',
+        enumValues: t.enumValues || '',
         unit: t.unit || '',
         minValue: t.minValue,
         maxValue: t.maxValue,
         imageUrl: t.imageUrl,
         actualValue: '',
+        actualUserId: null,
         isDeviation: null
       }))
   }).catch(() => { paramList.value = [] })
@@ -613,13 +877,26 @@ function doSubmit() {
       feedbackTime: null,
       userName: null,
       remark: form.remark || null,
+      inputUnitCode: processConfig.value.inputUnitCode || null,
+      inputUnitName: inputUnitName.value,
+      outputUnitCode: processConfig.value.outputUnitCode || null,
+      outputUnitName: outputUnitName.value,
+      completeFlag: isProductionEnd.value ? form.completeFlag : 'N',
+      completeReason: form.completeFlag === 'Y' ? (form.completeReason || null) : null,
+      consumeList: consumeList.value
+        .filter(c => c.itemId && Number(c.quantity) > 0)
+        .map(c => ({ ...c })),
+      returnList: returnList.value
+        .filter(r => r.itemId && Number(r.quantityRt) > 0)
+        .map(r => ({ ...r, quantityRt: Number(r.quantityRt) })),
       status: 'PREPARE',
       paramList: paramList.value
         .filter(p => p.actualValue !== null && p.actualValue !== '')
         .map(p => ({
           templateId: p.templateId,
           workorderParamId: p.workorderParamId,
-          actualValue: p.actualValue
+          actualValue: p.actualValue,
+          actualUserId: p.actualUserId || null
         }))
     }
     return addFeedback(body)
@@ -780,6 +1057,7 @@ page { background-color: #f5f6f7; min-height: 100%; }
   display: flex; align-items: center; gap: 16rpx;
 }
 .param-easyinput { flex: 1; }
+.ext-picker { font-size: 28rpx; color: #303133; min-width: 160rpx; text-align: right; }
 
 .qty-row {
   display: flex; justify-content: space-between; align-items: center;
@@ -799,11 +1077,34 @@ page { background-color: #f5f6f7; min-height: 100%; }
   display: flex; align-items: center; gap: 12rpx;
 }
 .unit { color: #666; font-size: 24rpx; }
+.source-tag {
+  margin-left: 8rpx; padding: 2rpx 8rpx;
+  font-size: 20rpx; color: #409eff;
+  background: #ecf5ff; border-radius: 6rpx;
+}
 .total-row {
   padding-top: 24rpx;
   border-top: 2rpx solid #e5e5e5;
 }
 .total-val { font-size: 32rpx; font-weight: 700; color: #409eff; }
+
+.return-row {
+  display: flex; align-items: center; gap: 12rpx;
+  padding: 12rpx 0;
+  border-bottom: 1px solid #f5f5f5;
+}
+.return-picker {
+  flex: 1; min-height: 64rpx; line-height: 64rpx;
+  padding: 0 16rpx; background: #f7f8fa; border-radius: 8rpx;
+  font-size: 26rpx; color: #333;
+}
+.return-del { color: #f56c6c; font-size: 24rpx; }
+.add-return-btn { margin-top: 16rpx; }
+.reason-input {
+  flex: 1; height: 64rpx; padding: 0 16rpx;
+  background: #f7f8fa; border-radius: 8rpx; font-size: 26rpx;
+}
+.complete-tip { display: block; margin-top: 8rpx; font-size: 22rpx; color: #909399; }
 
 .footer-bar {
   position: fixed; bottom: 0; left: 0; right: 0;

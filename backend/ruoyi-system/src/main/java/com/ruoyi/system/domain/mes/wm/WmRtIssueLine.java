@@ -24,6 +24,11 @@ public class WmRtIssueLine extends BaseEntity
     private String rtCode;
     private Long issueId;
     private Long issueLineId;
+    /** 来源报工ID（报工生成退料单时填写） */
+    private Long feedbackId;
+    /** 工序ID/编码 */
+    private Long processId;
+    private String processCode;
     private Long itemId;
     private String itemCode;
     private String itemName;
@@ -58,6 +63,12 @@ public class WmRtIssueLine extends BaseEntity
     public void setIssueId(Long v) { this.issueId = v; }
     public Long getIssueLineId() { return issueLineId; }
     public void setIssueLineId(Long v) { this.issueLineId = v; }
+    public Long getFeedbackId() { return feedbackId; }
+    public void setFeedbackId(Long v) { this.feedbackId = v; }
+    public Long getProcessId() { return processId; }
+    public void setProcessId(Long v) { this.processId = v; }
+    public String getProcessCode() { return processCode; }
+    public void setProcessCode(String v) { this.processCode = v; }
     public Long getItemId() { return itemId; }
     public void setItemId(Long v) { this.itemId = v; }
     public String getItemCode() { return itemCode; }

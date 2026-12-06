@@ -157,6 +157,17 @@
                 <span :style="{color:scope.row.needWorkstation==='0'?'#E6A23C':'#909399'}">{{ scope.row.needWorkstation==='0'?'免机台':'需机台' }}</span>
               </template>
             </el-table-column>
+            <el-table-column label="投入/产出单位" align="center" width="120">
+              <template #default="scope">
+                <span>{{ scope.row.inputUnitName || '主单位' }} / {{ scope.row.outputUnitName || '主单位' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="生产末道" align="center" width="90">
+              <template #default="scope">
+                <el-tag v-if="scope.row.isProductionEnd==='Y'" type="success" size="small">是</el-tag>
+                <span v-else style="color:#909399">—</span>
+              </template>
+            </el-table-column>
             <el-table-column label="外协供应商" align="center" min-width="120">
               <template #default="scope">
                 <el-tag v-if="scope.row.isOutsource==='1'" type="warning" size="small">{{ scope.row.vendorName || '未指定' }}</el-tag>
@@ -263,6 +274,28 @@
             <el-form-item label="机台要求"><el-radio-group v-model="rpForm.needWorkstation" @change="onRpNeedWorkstationChange"><el-radio label="1">需机台</el-radio><el-radio label="0">免机台</el-radio></el-radio-group></el-form-item>
           </el-col>
         </el-row>
+        <el-row>
+          <el-col :span="12">
+            <el-form-item label="投入单位">
+              <el-select v-model="rpForm.inputUnitCode" clearable placeholder="默认取物料主单位" style="width:100%" @change="onInputUnitChange">
+                <el-option v-for="u in unitOptions" :key="u.dictValue" :label="u.dictLabel" :value="u.dictValue" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="产出单位">
+              <el-select v-model="rpForm.outputUnitCode" clearable placeholder="默认取物料主单位" style="width:100%" @change="onOutputUnitChange">
+                <el-option v-for="u in unitOptions" :key="u.dictValue" :label="u.dictLabel" :value="u.dictValue" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-form-item label="生产末道">
+          <el-radio-group v-model="rpForm.isProductionEnd">
+            <el-radio label="Y">是</el-radio><el-radio label="N">否</el-radio>
+          </el-radio-group>
+          <span style="color:#909399;font-size:12px;margin-left:8px">标记后该工序报工可勾选完工，一条路线最多一个</span>
+        </el-form-item>
         <el-form-item v-if="rpForm.isOutsource === '1'" label="外协供应商">
           <el-select v-model="rpForm.vendorId" placeholder="请选择外协供应商" filterable clearable style="width:100%" @change="onRpVendorChange">
             <el-option v-for="v in vendorOptions" :key="v.vendorId" :label="v.vendorName + ' (' + v.vendorCode + ')'" :value="v.vendorId" />
@@ -505,6 +538,7 @@ export default {
       productSearchKey: '',
       // 销售订单类型字典(mes_sal_order_type), 绑定维度用
       orderTypeOptions: [],
+      unitOptions: [],
       // 关联产品弹窗
       prodOpen: false, prodTitle: '', prodForm: {},
       // BOM弹窗
@@ -539,7 +573,7 @@ export default {
       prodRules: { itemId: [{ required: true, message: '产品物料不能为空', trigger: 'blur' }], quantity: [{ required: true, message: '批量不能为空', trigger: 'blur' }] },
     }
   },
-  created() { this.getList(); this.loadAllProcess(); this.loadOrderTypeDict() },
+  created() { this.getList(); this.loadAllProcess(); this.loadOrderTypeDict(); this.loadUnitDict() },
   computed: {
     filteredProductList() {
       if (!this.productSearchKey) return this.productList
@@ -566,6 +600,17 @@ export default {
     loadAllProcess() { listAllProcess().then(r => { this.allProcessOptions = r.data || [] }) },
     /** 订单类型字典, 用于绑定维度下拉与标签 */
     loadOrderTypeDict() { getDicts('mes_sal_order_type').then(r => { this.orderTypeOptions = r.data || [] }) },
+    loadUnitDict() { getDicts('mes_process_unit').then(r => { this.unitOptions = r.data || [] }) },
+    onInputUnitChange(code) {
+      const d = this.unitOptions.find(o => o.dictValue === code)
+      this.rpForm.inputUnitCode = code || null
+      this.rpForm.inputUnitName = d ? d.dictLabel : null
+    },
+    onOutputUnitChange(code) {
+      const d = this.unitOptions.find(o => o.dictValue === code)
+      this.rpForm.outputUnitCode = code || null
+      this.rpForm.outputUnitName = d ? d.dictLabel : null
+    },
     orderTypeLabel(v) { const d = this.orderTypeOptions.find(o => o.dictValue === v); return d ? d.dictLabel : v },
     /** 下拉展开时懒加载用户列表 */
     handleOwnerVisible(visible) { if (visible) this.searchOwnerOptions() },
@@ -648,7 +693,7 @@ export default {
     // 工序组成
     loadProcessList(routeId) { this.processLoading = true; listRouteProcessByRouteId(routeId).then(r => { this.processList = r.data || []; this.processLoading = false }).catch(() => { this.processLoading = false }) },
     handleAddRouteProcess() {
-      this.rpForm = { routeId: this.form.routeId, processId: null, processCode: null, processName: null, orderNum: this.processList.length + 1, linkType: 'SS', defaultPreTime: 0, defaultSufTime: 0, colorCode: '#00AEF3', keyFlag: 'N', isCheck: 'N', isOutsource: '0', needWorkstation: '1', vendorId: null, vendorCode: null, vendorName: null, remark: null }
+      this.rpForm = { routeId: this.form.routeId, processId: null, processCode: null, processName: null, orderNum: this.processList.length + 1, linkType: 'SS', defaultPreTime: 0, defaultSufTime: 0, colorCode: '#00AEF3', keyFlag: 'N', isCheck: 'N', isOutsource: '0', needWorkstation: '1', inputUnitCode: null, inputUnitName: null, outputUnitCode: null, outputUnitName: null, reportTemplateId: null, isProductionEnd: 'N', vendorId: null, vendorCode: null, vendorName: null, remark: null }
       this.loadVendorOptions()
       this.rpTitle = '添加工序'; this.rpOpen = true
     },
@@ -691,6 +736,13 @@ export default {
       this.rpForm.vendorName = null
     },
     submitRpForm() {
+      if (this.rpForm.isProductionEnd === 'Y') {
+        const other = this.processList.find(p => p.isProductionEnd === 'Y' && p.recordId !== this.rpForm.recordId)
+        if (other) {
+          this.$modal.msgWarning('同一路线只能有一个生产末道工序，请先取消「' + (other.processName || other.processCode) + '」的标记')
+          return
+        }
+      }
       if (this.rpForm.isOutsource === '1' && !this.rpForm.vendorId) {
         this.$modal.msgWarning('外发工序请选择外协供应商')
         return

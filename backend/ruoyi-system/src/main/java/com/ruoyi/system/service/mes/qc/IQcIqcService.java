@@ -18,6 +18,9 @@ public interface IQcIqcService
 
     public int insertQcIqc(QcIqc qciqc);
 
+    /** 手工建来料检验单（可早于入库单创建，入库单创建时按供应商+物料复用） */
+    public Long createManualIqc(QcIqc qciqc);
+
     public int updateQcIqc(QcIqc qciqc);
 
     public int deleteQcIqcByIqcId(Long iqcId);

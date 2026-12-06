@@ -12,6 +12,12 @@
         <result property="orderNum" column="order_num" />
         <result property="isOutsource" column="is_outsource" />
         <result property="needWorkstation" column="need_workstation" />
+        <result property="inputUnitCode" column="input_unit_code" />
+        <result property="inputUnitName" column="input_unit_name" />
+        <result property="outputUnitCode" column="output_unit_code" />
+        <result property="outputUnitName" column="output_unit_name" />
+        <result property="reportTemplateId" column="report_template_id" />
+        <result property="isProductionEnd" column="is_production_end" />
         <result property="docType" column="doc_type" />
         <result property="bizType" column="biz_type" />
         <result property="vendorId" column="vendor_id" />
@@ -31,7 +37,10 @@
 
     <select id="selectByWorkorderId" resultMap="ProWorkorderProcessResult">
         select w.record_id, w.factory_id, w.workorder_id, w.process_id, w.process_code, w.process_name, w.order_num,
-               w.is_outsource, w.need_workstation, w.doc_type, w.vendor_id, w.vendor_code, w.vendor_name,
+               w.is_outsource, w.need_workstation,
+               w.input_unit_code, w.input_unit_name, w.output_unit_code, w.output_unit_name,
+               w.report_template_id, w.is_production_end,
+               w.doc_type, w.vendor_id, w.vendor_code, w.vendor_name,
                w.default_workstation_id, w.default_workstation_code, w.default_workstation_name,
                w.default_leader_id, w.default_leader_name, w.default_leader_nick,
                w.unit_price, w.plan_qty, w.expected_date, w.remark, p.biz_type
@@ -48,7 +57,10 @@
     <insert id="insertBatch">
         insert into qxx_pro_workorder_process
             (workorder_id, process_id, process_code, process_name, order_num,
-             is_outsource, need_workstation, doc_type, vendor_id, vendor_code, vendor_name,
+             is_outsource, need_workstation,
+             input_unit_code, input_unit_name, output_unit_code, output_unit_name,
+             report_template_id, is_production_end,
+             doc_type, vendor_id, vendor_code, vendor_name,
              default_workstation_id, default_workstation_code, default_workstation_name,
              default_leader_id, default_leader_name, default_leader_nick,
              unit_price, plan_qty, expected_date, remark,
@@ -56,7 +68,10 @@
         values
         <foreach collection="list" item="it" separator=",">
             (#{it.workorderId}, #{it.processId}, #{it.processCode}, #{it.processName}, #{it.orderNum},
-             #{it.isOutsource}, #{it.needWorkstation}, #{it.docType}, #{it.vendorId}, #{it.vendorCode}, #{it.vendorName},
+             #{it.isOutsource}, #{it.needWorkstation},
+             #{it.inputUnitCode}, #{it.inputUnitName}, #{it.outputUnitCode}, #{it.outputUnitName},
+             #{it.reportTemplateId}, #{it.isProductionEnd},
+             #{it.docType}, #{it.vendorId}, #{it.vendorCode}, #{it.vendorName},
              #{it.defaultWorkstationId}, #{it.defaultWorkstationCode}, #{it.defaultWorkstationName},
              #{it.defaultLeaderId}, #{it.defaultLeaderName}, #{it.defaultLeaderNick},
              #{it.unitPrice}, #{it.planQty}, #{it.expectedDate}, #{it.remark},

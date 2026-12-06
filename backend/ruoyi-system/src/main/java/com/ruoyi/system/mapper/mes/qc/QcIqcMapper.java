@@ -41,6 +41,11 @@ public interface QcIqcMapper
                                       @Param("itemId") Long itemId);
 
     /**
+     * 查手工建且未绑来源的检验单（待检/检验中/已合格），供入库单创建时复用，实现“检验单早于入库单”。
+     */
+    public QcIqc selectPendingManualIqc(@Param("vendorId") Long vendorId, @Param("itemId") Long itemId);
+
+    /**
      * 按来源单据批量反查多个物料的检验单（gate/生成路径消除 N+1）
      */
     public List<QcIqc> selectBySourceItems(@Param("sourceDocType") String sourceDocType,

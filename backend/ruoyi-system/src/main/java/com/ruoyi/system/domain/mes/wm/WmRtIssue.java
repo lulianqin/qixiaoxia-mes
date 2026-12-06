@@ -25,8 +25,13 @@ public class WmRtIssue extends BaseEntity
     private String rtCode;
     @Excel(name = "退料单名称")
     private String rtName;
+    /** 来源报工ID（报工生成退料单时填写） */
+    private Long feedbackId;
     private Long issueId;
     private String issueCode;
+    /** 工序ID/编码 */
+    private Long processId;
+    private String processCode;
     @Excel(name = "工单ID")
     private Long workorderId;
     private String workorderCode;
@@ -63,8 +68,14 @@ public class WmRtIssue extends BaseEntity
     public void setRtCode(String v) { this.rtCode = v; }
     public String getRtName() { return rtName; }
     public void setRtName(String v) { this.rtName = v; }
+    public Long getFeedbackId() { return feedbackId; }
+    public void setFeedbackId(Long v) { this.feedbackId = v; }
     public Long getIssueId() { return issueId; }
     public void setIssueId(Long v) { this.issueId = v; }
+    public Long getProcessId() { return processId; }
+    public void setProcessId(Long v) { this.processId = v; }
+    public String getProcessCode() { return processCode; }
+    public void setProcessCode(String v) { this.processCode = v; }
     public String getIssueCode() { return issueCode; }
     public void setIssueCode(String v) { this.issueCode = v; }
     public Long getWorkorderId() { return workorderId; }

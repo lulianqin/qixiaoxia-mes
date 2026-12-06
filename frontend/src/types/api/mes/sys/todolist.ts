@@ -58,6 +58,8 @@ export interface HomeTodoSummary {
   purchase: number;
   /** 外协代录 */
   outsource: number;
+  /** 生产跟单 */
+  follow: number;
   /** 合计 */
   total: number;
 }

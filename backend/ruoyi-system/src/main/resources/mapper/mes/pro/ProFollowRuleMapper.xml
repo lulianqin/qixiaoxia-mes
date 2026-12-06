@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.mes.pro.ProFollowRuleMapper">
+
+    <resultMap type="com.ruoyi.system.domain.mes.pro.ProFollowRule" id="ProFollowRuleResult">
+        <result property="ruleId"          column="rule_id"          />
+        <result property="factoryId"       column="factory_id"       />
+        <result property="ruleCode"        column="rule_code"        />
+        <result property="ruleName"        column="rule_name"        />
+        <result property="scopeType"       column="scope_type"       />
+        <result property="processId"       column="process_id"       />
+        <result property="processCode"     column="process_code"     />
+        <result property="processName"     column="process_name"     />
+        <result property="taskType"        column="task_type"        />
+        <result property="triggerType"     column="trigger_type"     />
+        <result property="intervalMinutes" column="interval_minutes" />
+        <result property="needPhoto"       column="need_photo"       />
+        <result property="needQty"         column="need_qty"         />
+        <result property="dueMinutes"      column="due_minutes"      />
+        <result property="assigneeType"    column="assignee_type"    />
+        <result property="enableFlag"      column="enable_flag"      />
+        <result property="remark"          column="remark"           />
+    </resultMap>
+
+    <select id="selectEnabledRules" resultMap="ProFollowRuleResult">
+        select rule_id, factory_id, rule_code, rule_name, scope_type, process_id, process_code, process_name,
+               task_type, trigger_type, interval_minutes, need_photo, need_qty, due_minutes, assignee_type,
+               enable_flag, remark
+        from qxx_pro_follow_rule
+        where enable_flag = '1'
+        order by case when scope_type = 'PROCESS' then 0 else 1 end, rule_id
+    </select>
+
+    <select id="selectProFollowRuleList" parameterType="com.ruoyi.system.domain.mes.pro.ProFollowRule" resultMap="ProFollowRuleResult">
+        select rule_id, factory_id, rule_code, rule_name, scope_type, process_id, process_code, process_name,
+               task_type, trigger_type, interval_minutes, need_photo, need_qty, due_minutes, assignee_type,
+               enable_flag, remark
+        from qxx_pro_follow_rule
+        <where>
+            <if test="ruleCode != null and ruleCode != ''"> and rule_code like concat('%', #{ruleCode}, '%')</if>
+            <if test="ruleName != null and ruleName != ''"> and rule_name like concat('%', #{ruleName}, '%')</if>
+            <if test="taskType != null and taskType != ''"> and task_type = #{taskType}</if>
+            <if test="scopeType != null and scopeType != ''"> and scope_type = #{scopeType}</if>
+            <if test="enableFlag != null and enableFlag != ''"> and enable_flag = #{enableFlag}</if>
+            <if test="processId != null"> and process_id = #{processId}</if>
+        </where>
+        order by case when scope_type = 'PROCESS' then 0 else 1 end, rule_id
+    </select>
+
+    <insert id="insertProFollowRule" parameterType="com.ruoyi.system.domain.mes.pro.ProFollowRule" useGeneratedKeys="true" keyProperty="ruleId">
+        insert into qxx_pro_follow_rule
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="ruleCode != null">rule_code,</if>
+            <if test="ruleName != null">rule_name,</if>
+            <if test="scopeType != null">scope_type,</if>
+            <if test="processId != null">process_id,</if>
+            <if test="processCode != null">process_code,</if>
+            <if test="processName != null">process_name,</if>
+            <if test="taskType != null">task_type,</if>
+            <if test="triggerType != null">trigger_type,</if>
+            <if test="intervalMinutes != null">interval_minutes,</if>
+            <if test="needPhoto != null">need_photo,</if>
+            <if test="needQty != null">need_qty,</if>
+            <if test="dueMinutes != null">due_minutes,</if>
+            <if test="assigneeType != null">assignee_type,</if>
+            <if test="enableFlag != null">enable_flag,</if>
+            <if test="remark != null">remark,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="ruleCode != null">#{ruleCode},</if>
+            <if test="ruleName != null">#{ruleName},</if>
+            <if test="scopeType != null">#{scopeType},</if>
+            <if test="processId != null">#{processId},</if>
+            <if test="processCode != null">#{processCode},</if>
+            <if test="processName != null">#{processName},</if>
+            <if test="taskType != null">#{taskType},</if>
+            <if test="triggerType != null">#{triggerType},</if>
+            <if test="intervalMinutes != null">#{intervalMinutes},</if>
+            <if test="needPhoto != null">#{needPhoto},</if>
+            <if test="needQty != null">#{needQty},</if>
+            <if test="dueMinutes != null">#{dueMinutes},</if>
+            <if test="assigneeType != null">#{assigneeType},</if>
+            <if test="enableFlag != null">#{enableFlag},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+        </trim>
+    </insert>
+
+    <update id="updateProFollowRule" parameterType="com.ruoyi.system.domain.mes.pro.ProFollowRule">
+        update qxx_pro_follow_rule
+        set rule_code = #{ruleCode},
+            rule_name = #{ruleName},
+            scope_type = #{scopeType},
+            process_id = #{processId},
+            process_code = #{processCode},
+            process_name = #{processName},
+            task_type = #{taskType},
+            trigger_type = #{triggerType},
+            interval_minutes = #{intervalMinutes},
+            need_photo = #{needPhoto},
+            need_qty = #{needQty},
+            due_minutes = #{dueMinutes},
+            assignee_type = #{assigneeType},
+            enable_flag = #{enableFlag},
+            remark = #{remark},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        where rule_id = #{ruleId}
+    </update>
+
+    <delete id="deleteProFollowRuleByRuleIds" parameterType="Long">
+        delete from qxx_pro_follow_rule where rule_id in
+        <foreach collection="array" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <select id="selectProFollowRuleByRuleId" parameterType="Long" resultMap="ProFollowRuleResult">
+        select rule_id, factory_id, rule_code, rule_name, scope_type, process_id, process_code, process_name,
+               task_type, trigger_type, interval_minutes, need_photo, need_qty, due_minutes, assignee_type,
+               enable_flag, remark
+        from qxx_pro_follow_rule
+        where rule_id = #{ruleId}
+    </select>
+</mapper>

@@ -241,6 +241,11 @@ public class QcFactoryServiceImpl implements IQcFactoryService
         {
             return;  // 幂等：同来源+物料已有未关闭单
         }
+        // 先检后单：入库前手工建的待检单（source 为空）优先复用，把来源绑到本次入库单
+        if (reuseManualIqc(header, group))
+        {
+            return;
+        }
         QcIqc iqc = buildIqc(header, group, bind);
         iqcMapper.insertQcIqc(iqc);
         lineMapper.batchInsert(buildLinesFromTemplate(bind.getTemplateId(), QcConstants.TYPE_IQC, iqc.getIqcId()));
@@ -271,7 +276,11 @@ public class QcFactoryServiceImpl implements IQcFactoryService
         iqc.setSpecification(first.getSpecification());
         iqc.setUnitOfMeasure(first.getUnitOfMeasure());
         iqc.setQuantityReceived(received);
-        iqc.setQuantityMinCheck(bind.getQuantityCheck());
+        applyCheckMode(iqc, bind, received);
+        if (iqc.getQuantityMinCheck() == null)
+        {
+            iqc.setQuantityMinCheck(bind.getQuantityCheck());
+        }
         iqc.setQuantityMaxUnqualified(bind.getQuantityUnqualified());
         iqc.setCrRateLimit(bind.getCrRate());
         iqc.setMajRateLimit(bind.getMajRate());
@@ -280,6 +289,65 @@ public class QcFactoryServiceImpl implements IQcFactoryService
         iqc.setCreateTime(now);
         iqc.setStatus(QcConstants.STATUS_PENDING);
         return iqc;
+    }
+
+    /**
+     * 复用“先于入库单创建”的手工待检单：按物料+供应商匹配 source 为空的 PENDING 单，
+     * 回填来源单据与接收数量，避免同一批来料重复建两张检验单。
+     */
+    private boolean reuseManualIqc(WmItemRecpt header, List<WmItemRecptLine> group)
+    {
+        WmItemRecptLine first = group.get(0);
+        QcIqc manual = iqcMapper.selectPendingManualIqc(header.getVendorId(), first.getItemId());
+        if (manual == null)
+        {
+            return false;
+        }
+        BigDecimal received = group.stream().map(WmItemRecptLine::getQuantityRecpt).map(this::nvl)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        QcIqc update = new QcIqc();
+        update.setIqcId(manual.getIqcId());
+        update.setSourceDocId(header.getRecptId());
+        update.setSourceDocType(QcConstants.SOURCE_ITEM_RECPT);
+        update.setSourceDocCode(header.getRecptCode());
+        update.setQuantityReceived(received);
+        update.setReceiveDate(new Date());
+        update.setVendorId(manual.getVendorId() != null ? manual.getVendorId() : header.getVendorId());
+        update.setVendorCode(manual.getVendorCode() != null ? manual.getVendorCode() : header.getVendorCode());
+        update.setVendorName(manual.getVendorName() != null ? manual.getVendorName() : header.getVendorName());
+        update.setUpdateTime(new Date());
+        iqcMapper.updateQcIqc(update);
+        backfillHeaderRefs(header, manual);
+        return true;
+    }
+
+    /** 按模板的检验方式/抽样规则计算抽检样本量；全检时实检数=到货数 */
+    private void applyCheckMode(QcIqc iqc, QcTemplateProduct bind, BigDecimal received)
+    {
+        String mode = bind.getCheckMode() == null ? "SAMPLE" : bind.getCheckMode();
+        iqc.setCheckMode(mode);
+        if ("FULL".equals(mode))
+        {
+            int qty = received == null ? 0 : received.intValue();
+            iqc.setQuantityMinCheck(qty);
+            iqc.setQuantityCheck(qty);
+            return;
+        }
+        int min = bind.getQuantityCheck() == null ? 1 : bind.getQuantityCheck();
+        BigDecimal samplingValue = bind.getSamplingValue();
+        if (samplingValue != null && received != null)
+        {
+            if ("RATIO".equals(bind.getSamplingRule()))
+            {
+                min = received.multiply(samplingValue)
+                    .divide(new BigDecimal("100"), 0, java.math.RoundingMode.CEILING).intValue();
+            }
+            else if ("FIXED".equals(bind.getSamplingRule()))
+            {
+                min = samplingValue.intValue();
+            }
+        }
+        iqc.setQuantityMinCheck(Math.max(1, min));
     }
 
     /** 回填入库单头 IQC 挂点（仅首张；两列专用 UPDATE 避免并发覆盖整头） */
@@ -371,7 +439,11 @@ public class QcFactoryServiceImpl implements IQcFactoryService
         iqc.setSpecification(first.getSpecification());
         iqc.setUnitOfMeasure(first.getUnitOfMeasure());
         iqc.setQuantityReceived(received);
-        iqc.setQuantityMinCheck(bind.getQuantityCheck());
+        applyCheckMode(iqc, bind, received);
+        if (iqc.getQuantityMinCheck() == null)
+        {
+            iqc.setQuantityMinCheck(bind.getQuantityCheck());
+        }
         iqc.setQuantityMaxUnqualified(bind.getQuantityUnqualified());
         iqc.setCrRateLimit(bind.getCrRate());
         iqc.setMajRateLimit(bind.getMajRate());
