@@ -272,6 +272,7 @@ public class WmTransactionServiceImpl implements IWmTransactionService
             stock.setAreaId(tx.getAreaId());
         }
         stock.setVendorId(tx.getVendorId() != null ? tx.getVendorId() : 0L);
+        stock.setUsageDesc(tx.getUsageDesc() != null ? tx.getUsageDesc() : "");
         stock.setWorkorderId(tx.getWorkorderId() != null ? tx.getWorkorderId() : 0L);
         stock.setQualityStatus("NORMAL");
         return stock;

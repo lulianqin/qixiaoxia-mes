@@ -1,5 +1,7 @@
 package com.ruoyi.web.controller.mes.md;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import jakarta.servlet.http.HttpServletResponse;
@@ -105,6 +107,56 @@ public class MdItemController extends BaseController
     public AjaxResult specVariant(@RequestBody MdItem spec)
     {
         return AjaxResult.success(mdItemService.findOrCreateSpecVariant(spec));
+    }
+
+    /**
+     * 批量按规格建档：逐条命中复用/未命中新建，单次最多 500 条。
+     * 部分失败不回滚已成功的，返回成功/失败明细供前端展示。
+     */
+    @PreAuthorize("@ss.hasPermi('mes:md:item:add')")
+    @Log(title = "物料规格批量建档", businessType = BusinessType.INSERT)
+    @PostMapping("/specVariant/batch")
+    public AjaxResult specVariantBatch(@RequestBody List<MdItem> specs)
+    {
+        if (specs == null || specs.isEmpty())
+        {
+            return AjaxResult.error("请提交要生成的规格组合");
+        }
+        if (specs.size() > 500)
+        {
+            return AjaxResult.error("单次最多生成 500 个规格");
+        }
+        List<Map<String, Object>> rows = new ArrayList<>(specs.size());
+        int success = 0;
+        int failed = 0;
+        for (MdItem spec : specs)
+        {
+            Map<String, Object> row = new HashMap<>();
+            try
+            {
+                MdItem item = mdItemService.findOrCreateSpecVariant(spec);
+                row.put("success", true);
+                row.put("itemId", item.getItemId());
+                row.put("itemCode", item.getItemCode());
+                row.put("itemName", item.getItemName());
+                row.put("specification", item.getSpecification());
+                success++;
+            }
+            catch (Exception e)
+            {
+                row.put("success", false);
+                row.put("specification", spec == null ? null : spec.getSpecification());
+                row.put("message", e.getMessage());
+                failed++;
+            }
+            rows.add(row);
+        }
+        Map<String, Object> summary = new HashMap<>();
+        summary.put("total", specs.size());
+        summary.put("success", success);
+        summary.put("failed", failed);
+        summary.put("items", rows);
+        return AjaxResult.success(summary);
     }
 
     @PreAuthorize("@ss.hasPermi('mes:md:item:edit')")

@@ -18,10 +18,12 @@ import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.domain.mes.md.MdItem;
 import com.ruoyi.system.domain.mes.md.MdItemBatchConfig;
 import com.ruoyi.system.domain.mes.md.MdItemType;
+import com.ruoyi.system.domain.mes.md.MdItemTypeAttr;
 import com.ruoyi.system.mapper.mes.md.MdItemMapper;
 import com.ruoyi.system.mapper.mes.md.MdItemTypeMapper;
 import com.ruoyi.system.service.mes.md.IMdItemBatchConfigService;
 import com.ruoyi.system.service.mes.md.IMdItemService;
+import com.ruoyi.system.service.mes.md.IMdItemTypeAttrService;
 import com.ruoyi.system.service.mes.md.IMdItemTypeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +52,8 @@ public class MdItemServiceImpl implements IMdItemService
     private MdItemTypeMapper itemTypeMapper;
     @Autowired
     private IMdItemTypeService mdItemTypeService;
+    @Autowired
+    private IMdItemTypeAttrService mdItemTypeAttrService;
     @Autowired
     private IMdItemBatchConfigService mdItemBatchConfigService;
 
@@ -141,6 +145,13 @@ public class MdItemServiceImpl implements IMdItemService
                 if (mdItem.getExtAttrs() == null)
                     mdItem.setExtAttrs(parent.getExtAttrs());
             }
+        }
+
+        // 只有变体或身份维度已填满的独立物料才生成指纹；SPU（空规格模板）不生成，
+        // 否则同分类多个 SPU 会因子集为空而撞唯一索引
+        if (StringUtils.isEmpty(mdItem.getSpecFingerprint()) && shouldFingerprint(mdItem))
+        {
+            mdItem.setSpecFingerprint(buildSpecFingerprint(mdItem));
         }
 
         // 分类默认单位兜底：变体优先继承父物料，仍为空的字段才按分类（含父链继承）补默认值
@@ -281,23 +292,36 @@ public class MdItemServiceImpl implements IMdItemService
             throw new ServiceException("请选择产品大类(SPU)");
         MdItem parent = mdItemMapper.selectMdItemById(spec.getParentId());
         if (parent == null) throw new ServiceException("产品大类不存在");
+        // 变体的分类固定继承父 SPU；身份维度按父分类的 sku_dimension 配置取
+        spec.setItemTypeId(parent.getItemTypeId());
+        spec.setItemTypeCode(parent.getItemTypeCode());
+        spec.setItemTypeName(parent.getItemTypeName());
+        validateIdentityAttrs(spec);
+        fillVariantDefaults(spec, parent);
+        String fingerprint = buildSpecFingerprint(spec);
 
-        // 统一规则匹配兄弟变体；扩展属性严格比对（属性项/值任一变化即视为不同物料）
-        // 印刷/包装作为变体额外判据（双方都有值时比较）
+        // 先按规格指纹精确命中（唯一索引，O(1)）
+        MdItem fpQuery = new MdItem();
+        fpQuery.setSpecFingerprint(fingerprint);
+        MdItem hit = mdItemMapper.selectBySpecFingerprint(fpQuery);
+        if (hit != null && isSameItem(hit, spec, true)) return hit;
+
+        // 再按父 SPU 兜底匹配历史无指纹的兄弟变体
+        boolean identityBased = !identityAttrs(parent.getItemTypeId()).isEmpty();
         MdItem query = new MdItem();
         query.setParentId(spec.getParentId());
         for (MdItem candidate : mdItemMapper.selectMdItemList(query))
         {
             if (isSameItem(candidate, spec, true)
-                && normalize(candidate.getProductSize()).equals(normalize(spec.getProductSize()))
-                && valuesCompatible(candidate.getPrintingReq(), spec.getPrintingReq())
-                && valuesCompatible(candidate.getPackageSpec(), spec.getPackageSpec()))
+                && (identityBased
+                    || (normalize(candidate.getProductSize()).equals(normalize(spec.getProductSize()))
+                        && valuesCompatible(candidate.getPrintingReq(), spec.getPrintingReq())
+                        && valuesCompatible(candidate.getPackageSpec(), spec.getPackageSpec()))))
             {
                 return candidate;
             }
         }
-        fillVariantDefaults(spec, parent);
-        spec.setSpecFingerprint(buildSpecFingerprint(spec));
+        spec.setSpecFingerprint(fingerprint);
         insertMdItem(spec);
         return spec;
     }
@@ -316,6 +340,7 @@ public class MdItemServiceImpl implements IMdItemService
         spec.setItemName(spec.getItemName().trim());
         spec.setItemTypeCode(type.getItemTypeCode());
         spec.setItemTypeName(type.getItemTypeName());
+        validateIdentityAttrs(spec);
 
         // 手工新增：扩展属性严格比对（属性值或属性项变化即视为新物料）
         MdItem existed = matchItem(spec, true);
@@ -417,13 +442,30 @@ public class MdItemServiceImpl implements IMdItemService
         // 分类/父产品：双方都有值时才要求一致，避免外部单据没带分类导致匹配失败
         if (hasType(a) && hasType(b) && !a.getItemTypeId().equals(b.getItemTypeId())) return false;
         if (hasParent(a) && hasParent(b) && !a.getParentId().equals(b.getParentId())) return false;
-        // 名称/规格：双方都有值时才比较，空值视为"未提供该维度"
+
+        // 分类配置了身份维度（sku_dimension=1）时，只用身份维度判定是否同一 SKU。
+        // 规格型号/名称/供应商/分切厂/用途等非身份信息不参与，避免同规格裂成多个物料。
+        List<MdItemTypeAttr> identity = identityAttrs(a);
+        if (identity.isEmpty()) identity = identityAttrs(b);
+        if (!identity.isEmpty())
+        {
+            for (MdItemTypeAttr attr : identity)
+            {
+                String va = attrText(a.getExtAttrs(), attr.getAttrCode());
+                String vb = attrText(b.getExtAttrs(), attr.getAttrCode());
+                if (strictAttrs ? !va.equals(vb) : (!va.isEmpty() && !vb.isEmpty() && !va.equals(vb)))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // 未配置身份维度：沿用旧口径（名称/规格型号/产品尺寸 + 全部扩展属性）
         if (StringUtils.isNotEmpty(a.getItemName()) && StringUtils.isNotEmpty(b.getItemName())
             && !normalize(a.getItemName()).equals(normalize(b.getItemName()))) return false;
-        // 规格型号、产品尺寸：必须完全一致（规范化后精确比较，空值与空值视为一致）
         if (!normalize(a.getSpecification()).equals(normalize(b.getSpecification()))) return false;
         if (!normalize(a.getProductSize()).equals(normalize(b.getProductSize()))) return false;
-        // 扩展属性：严格模式要求属性项/值完全一致；宽松模式只比较双方都有的 key
         return strictAttrs
             ? attrsKey(a.getExtAttrs()).equals(attrsKey(b.getExtAttrs()))
             : attrsCompatible(a.getExtAttrs(), b.getExtAttrs());
@@ -447,11 +489,32 @@ public class MdItemServiceImpl implements IMdItemService
                 if (code.equals(candidate.getItemCode())) return candidate;
             }
         }
-        // 2. 名称/规格候选，再按统一规则逐一判定
+        // 2. 配置身份维度时，优先用规格指纹精确命中；再按分类兜底匹配历史无指纹物料
+        List<MdItemTypeAttr> identity = identityAttrs(spec.getItemTypeId());
         MdItem query = new MdItem();
-        if (StringUtils.isNotEmpty(spec.getItemName())) query.setItemName(spec.getItemName().trim());
-        else if (StringUtils.isNotEmpty(spec.getSpecification())) query.setSpecification(spec.getSpecification().trim());
-        else return null;
+        if (!identity.isEmpty())
+        {
+            if (shouldFingerprint(spec))
+            {
+                MdItem fpQuery = new MdItem();
+                fpQuery.setSpecFingerprint(buildSpecFingerprint(spec));
+                MdItem hit = mdItemMapper.selectBySpecFingerprint(fpQuery);
+                if (hit != null && isSameItem(hit, spec, strictAttrs)) return hit;
+            }
+            query.setItemTypeId(spec.getItemTypeId());
+        }
+        else if (StringUtils.isNotEmpty(spec.getItemName()))
+        {
+            query.setItemName(spec.getItemName().trim());
+        }
+        else if (StringUtils.isNotEmpty(spec.getSpecification()))
+        {
+            query.setSpecification(spec.getSpecification().trim());
+        }
+        else
+        {
+            return null;
+        }
         for (MdItem candidate : mdItemMapper.selectMdItemList(query))
         {
             if (isSameItem(candidate, spec, strictAttrs)) return candidate;
@@ -526,12 +589,26 @@ public class MdItemServiceImpl implements IMdItemService
         return prefix + "-" + DateUtils.dateTimeNow("yyyyMMddHHmmssSSS");
     }
 
-    /** 规格指纹：SPU + 尺寸/印刷/包装/规格 + 扩展属性（按 key 排序）的 SHA-256 */
+    /**
+     * 规格指纹：SPU + 身份维度（sku_dimension=1）的 SHA-256。
+     * <p>供应商、分切厂、用途等库存属性不进入指纹；分类未配置身份维度时回退旧口径。
+     */
     private String buildSpecFingerprint(MdItem spec)
     {
         StringBuilder sb = new StringBuilder();
-        sb.append(spec.getParentId()).append('|')
-          .append(nullToEmpty(spec.getProductSize())).append('|')
+        Long parentId = spec.getParentId() == null ? 0L : spec.getParentId();
+        sb.append(parentId).append('|');
+        List<MdItemTypeAttr> identity = identityAttrs(spec.getItemTypeId());
+        if (!identity.isEmpty())
+        {
+            for (MdItemTypeAttr attr : identity)
+            {
+                sb.append(attr.getAttrCode()).append('=')
+                  .append(attrText(spec.getExtAttrs(), attr.getAttrCode())).append(';');
+            }
+            return sha256(sb.toString());
+        }
+        sb.append(nullToEmpty(spec.getProductSize())).append('|')
           .append(nullToEmpty(spec.getPrintingReq())).append('|')
           .append(nullToEmpty(spec.getPackageSpec())).append('|')
           .append(nullToEmpty(spec.getSpecification()));
@@ -543,8 +620,75 @@ public class MdItemServiceImpl implements IMdItemService
         return sha256(sb.toString());
     }
 
+    /** 身份维度中标记为“必填”的属性必须填写；非必填身份维度允许为空 */
+    private void validateIdentityAttrs(MdItem spec)
+    {
+        List<MdItemTypeAttr> identity = identityAttrs(spec.getItemTypeId());
+        for (MdItemTypeAttr attr : identity)
+        {
+            if ("1".equals(attr.getRequired())
+                && StringUtils.isEmpty(attrText(spec.getExtAttrs(), attr.getAttrCode())))
+            {
+                throw new ServiceException("规格属性[" + attr.getAttrName() + "]不能为空");
+            }
+        }
+    }
+
+    /** 取某分类的有效身份维度（sku_dimension=1），按分类配置顺序 */
+    private List<MdItemTypeAttr> identityAttrs(Long itemTypeId)
+    {
+        if (itemTypeId == null || itemTypeId <= 0 || mdItemTypeAttrService == null)
+        {
+            return Collections.emptyList();
+        }
+        List<MdItemTypeAttr> schema =
+            mdItemTypeAttrService.selectEffAttrSchema(SecurityUtils.getFactoryId(), itemTypeId);
+        if (schema == null || schema.isEmpty())
+        {
+            return Collections.emptyList();
+        }
+        return schema.stream()
+            .filter(a -> "1".equals(a.getSkuDimension()) && StringUtils.isNotEmpty(a.getAttrCode()))
+            .collect(Collectors.toList());
+    }
+
+    private List<MdItemTypeAttr> identityAttrs(MdItem item)
+    {
+        return item == null ? Collections.emptyList() : identityAttrs(item.getItemTypeId());
+    }
+
+    /** 从 ext_attrs 取属性值并规范化；缺失返回空串 */
+    private String attrText(Map<String, Object> attrs, String attrCode)
+    {
+        if (attrs == null || StringUtils.isEmpty(attrCode)) return "";
+        return attrValue(attrs.get(attrCode));
+    }
+
+    /** 由身份维度拼装展示规格，如 联盛/925mm/120g */
+    private String buildSpecification(MdItem spec, List<MdItemTypeAttr> identity)
+    {
+        StringBuilder sb = new StringBuilder();
+        for (MdItemTypeAttr attr : identity)
+        {
+            String value = attrText(spec.getExtAttrs(), attr.getAttrCode());
+            if (value.isEmpty()) continue;
+            if (sb.length() > 0) sb.append('/');
+            sb.append(value);
+            String unit = attr.getAttrUnit();
+            if (StringUtils.isNotEmpty(unit) && !value.endsWith(unit)) sb.append(unit);
+        }
+        return sb.toString();
+    }
+
     private void fillVariantDefaults(MdItem spec, MdItem parent)
     {
+        // 身份维度存在时，规格展示串由维度自动拼装，避免手填造成同规格不同字面量
+        List<MdItemTypeAttr> identity = identityAttrs(parent.getItemTypeId());
+        if (!identity.isEmpty())
+        {
+            String generated = buildSpecification(spec, identity);
+            if (StringUtils.isNotEmpty(generated)) spec.setSpecification(generated);
+        }
         if (StringUtils.isEmpty(spec.getItemCode())) {
             String base = StringUtils.isNotEmpty(parent.getItemCode()) ? parent.getItemCode() : "ITEM";
             if (base.length() > 48) base = base.substring(0, 48);
@@ -599,11 +743,56 @@ public class MdItemServiceImpl implements IMdItemService
     public int updateMdItem(MdItem mdItem)
     {
         resolveItemTypeId(mdItem);
+        recomputeFingerprint(mdItem);
         mdItem.setUpdateTime(DateUtils.getNowDate());
         int rows = mdItemMapper.updateMdItem(mdItem);
         // 物料档案里调整实物件管理方式：直接落物料级批次配置（允许任意方向切换）
         syncItemInstanceMode(mdItem.getItemId(), mdItem.getInstanceFlag());
         return rows;
+    }
+
+    /** 修改物料时重算规格指纹：身份维度变化后必须同步，否则同规格查重失效 */
+    private void recomputeFingerprint(MdItem mdItem)
+    {
+        if (mdItem == null || mdItem.getItemId() == null) return;
+        MdItem existing = mdItemMapper.selectMdItemById(mdItem.getItemId());
+        if (existing == null) return;
+        Long typeId = mdItem.getItemTypeId() != null && mdItem.getItemTypeId() > 0
+            ? mdItem.getItemTypeId() : existing.getItemTypeId();
+        if (identityAttrs(typeId).isEmpty()) return;
+
+        MdItem merged = new MdItem();
+        merged.setParentId(mdItem.getParentId() != null ? mdItem.getParentId() : existing.getParentId());
+        merged.setItemTypeId(typeId);
+        merged.setProductSize(mdItem.getProductSize() != null ? mdItem.getProductSize() : existing.getProductSize());
+        merged.setPrintingReq(mdItem.getPrintingReq() != null ? mdItem.getPrintingReq() : existing.getPrintingReq());
+        merged.setPackageSpec(mdItem.getPackageSpec() != null ? mdItem.getPackageSpec() : existing.getPackageSpec());
+        merged.setSpecification(mdItem.getSpecification() != null ? mdItem.getSpecification() : existing.getSpecification());
+        merged.setExtAttrs(mdItem.getExtAttrs() != null ? mdItem.getExtAttrs() : existing.getExtAttrs());
+        if (!shouldFingerprint(merged)) return;
+        mdItem.setSpecFingerprint(buildSpecFingerprint(merged));
+    }
+
+    /**
+     * 指纹生成条件：
+     * 1) 变体（parentId>0）必生成；
+     * 2) 独立物料要求“必填身份维度”已填，且至少有一个身份维度有值；
+     *    全空视为 SPU 模板，不生成指纹，避免同分类多个 SPU 互撞。
+     */
+    private boolean shouldFingerprint(MdItem item)
+    {
+        if (item == null) return false;
+        if (item.getParentId() != null && item.getParentId() > 0) return true;
+        List<MdItemTypeAttr> identity = identityAttrs(item.getItemTypeId());
+        if (identity.isEmpty()) return false;
+        boolean anyValue = false;
+        for (MdItemTypeAttr attr : identity)
+        {
+            boolean empty = StringUtils.isEmpty(attrText(item.getExtAttrs(), attr.getAttrCode()));
+            if ("1".equals(attr.getRequired()) && empty) return false;
+            if (!empty) anyValue = true;
+        }
+        return anyValue;
     }
 
     /**

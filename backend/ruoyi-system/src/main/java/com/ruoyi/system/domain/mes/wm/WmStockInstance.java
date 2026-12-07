@@ -66,6 +66,9 @@ public class WmStockInstance extends BaseEntity
     @Excel(name = "供应商名称")
     private String vendorName;
 
+    @Excel(name = "用途")
+    private String usageDesc;
+
     @Excel(name = "供应商原始编号")
     private String vendorInstanceNo;
 
@@ -159,6 +162,9 @@ public class WmStockInstance extends BaseEntity
     public void setVendorCode(String v) { this.vendorCode = v; }
     public String getVendorName() { return vendorName; }
     public void setVendorName(String v) { this.vendorName = v; }
+
+    public String getUsageDesc() { return usageDesc; }
+    public void setUsageDesc(String v) { this.usageDesc = v; }
     public String getVendorInstanceNo() { return vendorInstanceNo; }
     public void setVendorInstanceNo(String v) { this.vendorInstanceNo = v; }
     public Long getParentInstanceId() { return parentInstanceId; }

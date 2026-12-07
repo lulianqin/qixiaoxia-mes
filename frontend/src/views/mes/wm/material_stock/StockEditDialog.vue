@@ -109,6 +109,13 @@
         </el-col>
       </el-row>
       <el-row :gutter="12">
+        <el-col :span="8">
+          <el-form-item label="用途">
+            <el-input v-model="form.usageDesc" placeholder="订单/备货等，可空" clearable />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      <el-row :gutter="12">
         <el-col :span="12">
           <el-form-item label="客户PO号"><el-input v-model="form.poNo" placeholder="客户下单PO号，可空" clearable /></el-form-item>
         </el-col>
@@ -260,6 +267,7 @@ function init() {
     vendorId: Number(r.vendorId) || null,
     vendorCode: r.vendorCode || '',
     vendorName: r.vendorName || '',
+    usageDesc: r.usageDesc || '',
     clientId: Number(r.clientId) || null,
     clientName: r.clientName || '',
     batchCode: r.batchCode,
@@ -346,9 +354,11 @@ async function submit() {
     // 供应商/客户可空：编辑态清空时传 0，后端 nullif 置空；新增态保持 null 走默认值
     if (isEdit.value) {
       payload.vendorId = payload.vendorId || 0
+      payload.usageDesc = payload.usageDesc || ''
       payload.clientId = payload.clientId || 0
     } else {
       payload.vendorId = payload.vendorId || null
+      payload.usageDesc = payload.usageDesc || ''
       payload.clientId = payload.clientId || null
     }
     payload.itemExtAttrs = form.extAttrs || {}

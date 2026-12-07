@@ -29,6 +29,9 @@ public class MdItemTypeAttr extends BaseEntity
     /** 是否必填(1-是,0-否) */
     private String required;
 
+    /** 是否参与SKU身份(1-是,0-否)：仅身份维度进入规格指纹与查重 */
+    private String skuDimension;
+
     /** 本分类内排序 */
     private Integer sortOrder;
 
@@ -75,6 +78,9 @@ public class MdItemTypeAttr extends BaseEntity
 
     public String getRequired() { return required; }
     public void setRequired(String required) { this.required = required; }
+
+    public String getSkuDimension() { return skuDimension; }
+    public void setSkuDimension(String skuDimension) { this.skuDimension = skuDimension; }
 
     public Integer getSortOrder() { return sortOrder; }
     public void setSortOrder(Integer sortOrder) { this.sortOrder = sortOrder; }

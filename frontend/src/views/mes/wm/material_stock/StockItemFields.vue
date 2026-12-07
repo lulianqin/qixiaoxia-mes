@@ -9,9 +9,14 @@
                        :label="`${it.itemCode} ${it.itemName}`" :value="it.itemId" />
           </el-select>
         </el-form-item>
+        <el-form-item label="按规格选">
+          <el-button type="primary" plain icon="Search" @click="skuPickerOpen = true">按规格选择/新增 SKU</el-button>
+          <span class="item-tip-inline">选择 SPU + 规格选项，自动查找或创建 SKU，无需先到物料档案维护</span>
+        </el-form-item>
         <div class="item-tip">选中已有物料后：改「主单位 / 辅助单位 / 装箱规格」会同步更新该物料档案；改「名称 / 分类 / 规格型号 / 产品尺寸 / 扩展属性」则按新物料建档，原物料不动</div>
       </el-col>
     </el-row>
+    <SkuPickerDialog v-model="skuPickerOpen" @selected="onSkuSelected" />
     <el-row :gutter="12">
       <el-col :span="12">
         <el-form-item label="物料名称" prop="itemName">
@@ -83,6 +88,7 @@ import { treeselect } from '@/api/mes/md/itemtype'
 import { getEffAttrSchema } from '@/api/mes/md/attr'
 import { listAllUnitmeasure } from '@/api/mes/md/unitmeasure'
 import ExtAttrForm from '@/components/ExtAttrForm/index.vue'
+import SkuPickerDialog from '@/components/SkuPickerDialog/index.vue'
 
 /** 物料的展示/编辑字段由父弹窗统一维护，子组件只负责交互与下拉数据 */
 const props = defineProps<{
@@ -94,6 +100,7 @@ const props = defineProps<{
 
 const itemLoading = ref(false)
 const itemOptions = ref<any[]>([])
+const skuPickerOpen = ref(false)
 const itemTypeTree = ref<any[]>([])
 const unitOptions = ref<any[]>([])
 const attrSchema = ref<any[]>([])
@@ -144,6 +151,18 @@ function onItemChange(itemId: number | null) {
   if (!itemId) return
   const it = itemOptions.value.find((x: any) => x.itemId === itemId)
   if (!it) return
+  applyItem(it)
+}
+
+/** SKU 选择器返回：直接带入物料字段，保存时按同一 SKU 入库 */
+function onSkuSelected(row: any) {
+  if (!row) return
+  itemOptions.value = [row]
+  props.form.itemId = row.itemId
+  applyItem(row)
+}
+
+function applyItem(it: any) {
   Object.assign(props.form, {
     itemCode: it.itemCode,
     itemName: it.itemName,
@@ -196,6 +215,11 @@ defineExpose({ validate })
   margin: -10px 0 10px 110px;
   font-size: 12px;
   line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+.item-tip-inline {
+  margin-left: 10px;
+  font-size: 12px;
   color: var(--el-text-color-secondary);
 }
 </style>

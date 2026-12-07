@@ -107,6 +107,9 @@ public class WmMaterialStock extends BaseEntity
     @Excel(name = "供应商名称")
     private String vendorName;
 
+    @Excel(name = "用途")
+    private String usageDesc;
+
     @Excel(name = "客户ID")
     private Long clientId;
 
@@ -256,6 +259,9 @@ public class WmMaterialStock extends BaseEntity
 
     public String getVendorName() { return vendorName; }
     public void setVendorName(String v) { this.vendorName = v; }
+
+    public String getUsageDesc() { return usageDesc; }
+    public void setUsageDesc(String v) { this.usageDesc = v; }
 
     public Long getClientId() { return clientId; }
     public void setClientId(Long v) { this.clientId = v; }

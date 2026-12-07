@@ -20,6 +20,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="vendorId" column="vendor_id" />
         <result property="vendorCode" column="vendor_code" />
         <result property="vendorName" column="vendor_name" />
+        <result property="usageDesc" column="usage_desc" />
         <result property="vendorInstanceNo" column="vendor_instance_no" />
         <result property="parentInstanceId" column="parent_instance_id" />
         <result property="originalQuantity" column="original_quantity" />
@@ -47,7 +48,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <sql id="selectWmStockInstanceVo">
         select instance_id, factory_id, instance_code, instance_type, item_id, item_code, item_name,
                specification, batch_id, batch_code, recpt_id, recpt_detail_id, vendor_id, vendor_code,
-               vendor_name, vendor_instance_no, parent_instance_id, original_quantity, remaining_quantity,
+               vendor_name, usage_desc,
+               vendor_instance_no, parent_instance_id, original_quantity, remaining_quantity,
                quantity_uom, warehouse_id, warehouse_code, warehouse_name, location_id, area_id,
                material_stock_id, last_issue_id, last_workorder_id, last_workorder_code, status,
                ext_attrs, remark, create_by, create_time, update_by, update_time
@@ -144,6 +146,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="vendorId != null">vendor_id,</if>
             <if test="vendorCode != null">vendor_code,</if>
             <if test="vendorName != null">vendor_name,</if>
+            <if test="usageDesc != null">usage_desc,</if>
             <if test="vendorInstanceNo != null">vendor_instance_no,</if>
             <if test="parentInstanceId != null">parent_instance_id,</if>
             <if test="originalQuantity != null">original_quantity,</if>
@@ -175,6 +178,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="vendorId != null">#{vendorId},</if>
             <if test="vendorCode != null">#{vendorCode},</if>
             <if test="vendorName != null">#{vendorName},</if>
+            <if test="usageDesc != null">#{usageDesc},</if>
             <if test="vendorInstanceNo != null">#{vendorInstanceNo},</if>
             <if test="parentInstanceId != null">#{parentInstanceId},</if>
             <if test="originalQuantity != null">#{originalQuantity},</if>
@@ -205,6 +209,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="specification != null">specification = #{specification},</if>
             <if test="batchId != null">batch_id = #{batchId},</if>
             <if test="batchCode != null">batch_code = #{batchCode},</if>
+            <if test="usageDesc != null">usage_desc = #{usageDesc},</if>
             <if test="vendorInstanceNo != null">vendor_instance_no = #{vendorInstanceNo},</if>
             <if test="originalQuantity != null">original_quantity = #{originalQuantity},</if>
             <if test="remainingQuantity != null">remaining_quantity = #{remainingQuantity},</if>

@@ -164,6 +164,7 @@ public class WmStockInstanceServiceImpl implements IWmStockInstanceService
         inst.setVendorId(template.getVendorId());
         inst.setVendorCode(template.getVendorCode());
         inst.setVendorName(template.getVendorName());
+        inst.setUsageDesc(template.getUsageDesc());
         inst.setVendorInstanceNo(isBlank(row.getVendorInstanceNo()) ? null : row.getVendorInstanceNo());
         inst.setParentInstanceId(row.getParentInstanceId());
         inst.setOriginalQuantity(qty);

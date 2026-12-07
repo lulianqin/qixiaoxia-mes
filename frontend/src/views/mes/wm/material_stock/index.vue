@@ -26,6 +26,9 @@
           <el-option v-for="w in warehouseOptions" :key="w.warehouseId" :label="w.warehouseName" :value="w.warehouseId" />
         </el-select>
       </el-form-item>
+      <el-form-item label="用途" prop="usageDesc">
+        <el-input v-model="queryParams.usageDesc" placeholder="订单/备货等" clearable style="width:120px" @keyup.enter="handleQuery" />
+      </el-form-item>
       <el-form-item label="质量状态" prop="qualityStatus">
         <el-select v-model="queryParams.qualityStatus" placeholder="请选择" clearable style="width:110px">
           <el-option label="正常" value="NORMAL" />
@@ -128,6 +131,9 @@
       </el-table-column>
       <el-table-column label="供应商" align="center" prop="vendorName" width="120" :show-overflow-tooltip="true">
         <template #default="scope">{{ scope.row.vendorName || '-' }}</template>
+      </el-table-column>
+      <el-table-column label="用途" align="center" prop="usageDesc" width="100" :show-overflow-tooltip="true">
+        <template #default="scope">{{ scope.row.usageDesc || '-' }}</template>
       </el-table-column>
       <el-table-column label="客户" align="center" prop="clientName" width="120" :show-overflow-tooltip="true">
         <template #default="scope">{{ scope.row.clientName || '-' }}</template>

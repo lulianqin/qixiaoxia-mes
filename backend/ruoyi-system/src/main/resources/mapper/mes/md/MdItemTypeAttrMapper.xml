@@ -11,6 +11,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="itemTypeId"    column="item_type_id"   />
         <result property="attrId"        column="attr_id"        />
         <result property="required"      column="required"       />
+        <result property="skuDimension"  column="sku_dimension"  />
         <result property="sortOrder"     column="sort_order"     />
         <result property="enableFlag"    column="enable_flag"    />
         <result property="attrCode"      column="attr_code"      />
@@ -25,8 +26,17 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <!-- 查某分类直接绑定的属性（不含继承，配置页展示用）。@SkipFactoryId，显式按 factory_id 隔离 -->
     <select id="selectBindByTypeId" parameterType="com.ruoyi.system.domain.mes.md.MdItemTypeAttr" resultMap="ItemTypeAttrResult">
-        select ta.id, ta.factory_id, ta.item_type_id, ta.attr_id, ta.required, ta.sort_order, ta.enable_flag,
-               d.attr_code, d.attr_name, d.attr_type, d.attr_scope, d.widget_type, d.attr_unit, CAST(d.options_json AS CHAR) as options_json_str,
+        select ta.id, ta.factory_id, ta.item_type_id, ta.attr_id, ta.required, ta.sku_dimension, ta.sort_order, ta.enable_flag,
+               d.attr_code, d.attr_name, d.attr_type, d.attr_scope, d.widget_type, d.attr_unit,
+               coalesce(
+                   (select concat('[', group_concat(json_quote(o.option_value) order by o.sort_order, o.option_id separator ','), ']')
+                      from qxx_md_item_spec_option o
+                     where o.factory_id = ta.factory_id
+                       and o.item_type_id = ta.item_type_id
+                       and o.attr_id = ta.attr_id
+                       and o.enable_flag = '1'),
+                   cast(d.options_json as char)
+               ) as options_json_str,
                0 as inherit_depth
           from qxx_md_item_type_attr ta
           join qxx_md_attr_def d on d.attr_id = ta.attr_id
@@ -54,11 +64,20 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
              where t.factory_id = #{factoryId}
         )
         select merged.id, merged.factory_id, merged.item_type_id, merged.attr_id, merged.required,
-               merged.sort_order, merged.enable_flag, merged.attr_code, merged.attr_name, merged.attr_type,
+               merged.sku_dimension, merged.sort_order, merged.enable_flag, merged.attr_code, merged.attr_name, merged.attr_type,
                merged.attr_scope, merged.widget_type, merged.attr_unit, merged.options_json_str, merged.inherit_depth
         from (
-            select ta.id, ta.factory_id, ta.item_type_id, ta.attr_id, ta.required, ta.sort_order, ta.enable_flag,
-                   d.attr_code, d.attr_name, d.attr_type, d.attr_scope, d.widget_type, d.attr_unit, CAST(d.options_json AS CHAR) as options_json_str,
+            select ta.id, ta.factory_id, ta.item_type_id, ta.attr_id, ta.required, ta.sku_dimension, ta.sort_order, ta.enable_flag,
+                   d.attr_code, d.attr_name, d.attr_type, d.attr_scope, d.widget_type, d.attr_unit,
+                   coalesce(
+                       (select concat('[', group_concat(json_quote(o.option_value) order by o.sort_order, o.option_id separator ','), ']')
+                          from qxx_md_item_spec_option o
+                         where o.factory_id = ta.factory_id
+                           and o.item_type_id = ta.item_type_id
+                           and o.attr_id = ta.attr_id
+                           and o.enable_flag = '1'),
+                       cast(d.options_json as char)
+                   ) as options_json_str,
                    a.depth as inherit_depth,
                    row_number() over (partition by ta.attr_id order by a.depth asc) as rn
               from qxx_md_item_type_attr ta
@@ -73,8 +92,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <!-- @SkipFactoryId：factory_id 显式写入列，不依赖拦截器注入 -->
     <insert id="insertItemTypeAttr" parameterType="com.ruoyi.system.domain.mes.md.MdItemTypeAttr">
-        insert into qxx_md_item_type_attr (factory_id, item_type_id, attr_id, required, sort_order, enable_flag, create_by, create_time)
-        values (#{factoryId}, #{itemTypeId}, #{attrId}, #{required}, #{sortOrder}, #{enableFlag}, #{createBy}, sysdate())
+        insert into qxx_md_item_type_attr (factory_id, item_type_id, attr_id, required, sku_dimension, sort_order, enable_flag, create_by, create_time)
+        values (#{factoryId}, #{itemTypeId}, #{attrId}, #{required}, #{skuDimension}, #{sortOrder}, #{enableFlag}, #{createBy}, sysdate())
     </insert>
 
     <delete id="deleteItemTypeAttrById" parameterType="Long">

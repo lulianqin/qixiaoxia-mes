@@ -173,7 +173,7 @@
     </el-dialog>
 
     <!-- 扩展属性配置对话框 -->
-    <el-dialog :title="'扩展属性配置 - ' + (attrBindRow?.itemTypeName || '')" v-model="attrBindOpen" width="760px" append-to-body>
+    <el-dialog :title="'扩展属性配置 - ' + (attrBindRow?.itemTypeName || '')" v-model="attrBindOpen" width="1100px" append-to-body>
       <el-alert type="info" :closable="false" style="margin-bottom: 12px">
         为本分类勾选需要填写的扩展属性。父分类已绑定的属性子类会自动继承，通常只需在大类配置。
         「移除」只解除本类关联（属性仍留在全局字典）；「删除」会把属性从全局字典彻底删除。
@@ -196,6 +196,12 @@
             <el-checkbox v-model="scope.row.checked" true-value="1" false-value="0" :disabled="scope.row.inheritFromParent" />
           </template>
         </el-table-column>
+        <el-table-column label="SKU规格" width="85" align="center">
+          <template #default="scope">
+            <el-checkbox v-model="scope.row.skuDimension" true-value="1" false-value="0"
+                         :disabled="scope.row.inheritFromParent" />
+          </template>
+        </el-table-column>
         <el-table-column label="启用" width="70" align="center">
           <template #default="scope">
             <el-checkbox v-model="scope.row.enableFlag" true-value="1" false-value="0" :disabled="scope.row.inheritFromParent" />
@@ -207,9 +213,11 @@
             <el-tag v-else type="success" size="small">本类</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="130" align="center">
+        <el-table-column label="操作" width="220" align="center" class-name="attr-op-cell">
           <template #default="scope">
             <template v-if="!scope.row.inheritFromParent">
+              <el-button v-if="isSelectWidget(scope.row)" link type="primary" size="small"
+                         @click="openSpecOptions(scope.row)">选项</el-button>
               <el-button link type="primary" size="small" @click="removeAttrFromBind(scope.$index)">移除</el-button>
               <el-button link type="danger" size="small" @click="confirmDeleteAttr(scope.row)">删除</el-button>
             </template>
@@ -294,6 +302,21 @@
       </template>
     </el-dialog>
 
+    <!-- 规格选项维护：每行一个值，支持从 Excel 直接粘贴 -->
+    <el-dialog :title="'规格选项 - ' + (specOptionRow?.attrName || '')" v-model="specOptionOpen"
+               width="560px" append-to-body>
+      <el-alert type="info" :closable="false" show-icon style="margin-bottom:12px"
+                title="每行一个选项，支持从 Excel 直接粘贴。保存后只维护选项字典，不会生成任何物料；SKU 在实际使用该组合时才创建。" />
+      <el-input v-model="specOptionText" type="textarea" :rows="16"
+                placeholder="每行一个值，如：&#10;925&#10;1200&#10;1400" />
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" :loading="specOptionSaving" @click="saveSpecOptionForm">保 存</el-button>
+          <el-button @click="specOptionOpen = false">取 消</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
     <!-- 全局属性字典管理（彻底删除属性定义） -->
     <el-dialog title="属性字典管理" v-model="attrDictOpen" width="820px" append-to-body>
       <el-alert type="warning" :closable="false" style="margin-bottom: 12px">
@@ -343,7 +366,7 @@ import type { TreeSelect } from '@/types/api/common'
 import type { MdAttrDef, MdItemTypeAttr } from '@/types/api/mes/md/attr'
 import { listItemtype, treeselect, listExcludeChild, getItemtype, delItemtype, addItemtype, updateItemtype } from '@/api/mes/md/itemtype'
 import { listAllUnitmeasure } from '@/api/mes/md/unitmeasure'
-import { listAttrDef, getAttrBind, saveAttrBind, getEffAttrSchema, createAttrAndBind, delAttrDef, getAttrUsage } from '@/api/mes/md/attr'
+import { listAttrDef, getAttrBind, saveAttrBind, getEffAttrSchema, createAttrAndBind, delAttrDef, getAttrUsage, listSpecOptions, saveSpecOptions } from '@/api/mes/md/attr'
 import { handleTree } from '@/utils/ruoyi'
 
 const { proxy } = getCurrentInstance() as any
@@ -522,6 +545,11 @@ const attrBindLoading = ref(false)
 const attrBindList = ref<Array<MdItemTypeAttr & { checked?: string; inheritFromParent?: boolean }>>([])
 const attrDefOptions = ref<MdAttrDef[]>([])
 const addAttrId = ref<number | undefined>(undefined)
+// 规格选项维护弹窗
+const specOptionOpen = ref(false)
+const specOptionSaving = ref(false)
+const specOptionRow = ref<MdItemTypeAttr | null>(null)
+const specOptionText = ref('')
 // 全局属性字典管理弹窗
 const attrDictOpen = ref(false)
 const attrDictLoading = ref(false)
@@ -596,6 +624,41 @@ function handleAttrBind(row: MdItemType) {
   reloadBind()
 }
 
+/** 是否下拉类属性（可维护规格选项） */
+function isSelectWidget(row: MdItemTypeAttr) {
+  return row.widgetType === 'SELECT' || row.widgetType === 'MULTI_SELECT' || row.attrType === 'SELECT'
+}
+
+/** 打开规格选项维护：每行一个值，支持从 Excel 直接粘贴 */
+function openSpecOptions(row: MdItemTypeAttr) {
+  if (!attrBindRow.value?.itemTypeId || !row.attrId) return
+  specOptionRow.value = row
+  specOptionOpen.value = true
+  specOptionText.value = ''
+  listSpecOptions(attrBindRow.value.itemTypeId, row.attrId).then(res => {
+    specOptionText.value = (res.data || []).map(o => o.optionValue).join('\n')
+  })
+}
+
+/** 保存规格选项：去空、去重；全为数字时按数值排序 */
+function saveSpecOptionForm() {
+  if (!attrBindRow.value?.itemTypeId || !specOptionRow.value?.attrId) return
+  const values = specOptionText.value.split(/\r?\n|,/).map(v => v.trim()).filter(Boolean)
+  const numeric = values.length > 0 && values.every(v => !Number.isNaN(Number(v)))
+  const ordered = numeric ? [...values].sort((a, b) => Number(a) - Number(b)) : values
+  specOptionSaving.value = true
+  saveSpecOptions({
+    itemTypeId: attrBindRow.value.itemTypeId,
+    attrId: specOptionRow.value.attrId,
+    options: ordered.map((v, i) => ({ optionValue: v, sortOrder: i, enableFlag: '1' }))
+  }).then(() => {
+    proxy.$modal.msgSuccess('规格选项已保存')
+    specOptionOpen.value = false
+  }).finally(() => {
+    specOptionSaving.value = false
+  })
+}
+
 /** 加载全局属性字典（"添加已有属性"下拉数据源） */
 function loadAttrDict() {
   return listAttrDef({ enableFlag: '1' }).then(res => {
@@ -618,12 +681,12 @@ function reloadBind() {
     const merged: Array<MdItemTypeAttr & { checked?: string; inheritFromParent?: boolean }> = []
     // 本类绑定项
     for (const b of binds) {
-      merged.push({ ...b, checked: b.required || '0', enableFlag: b.enableFlag || '1', inheritFromParent: false })
+      merged.push({ ...b, checked: b.required || '0', skuDimension: b.skuDimension || '0', enableFlag: b.enableFlag || '1', inheritFromParent: false })
     }
     // 继承项（在 effSchema 但不在本类 binds 中的）
     for (const e of effs) {
       if (!bindCodes.has(e.attrCode) && e.inheritDepth && e.inheritDepth > 0) {
-        merged.push({ ...e, checked: e.required || '0', enableFlag: e.enableFlag || '1', inheritFromParent: true })
+        merged.push({ ...e, checked: e.required || '0', skuDimension: e.skuDimension || '0', enableFlag: e.enableFlag || '1', inheritFromParent: true })
       }
     }
     attrBindList.value = merged
@@ -645,7 +708,7 @@ function addAttrToBind() {
     attrId: def.attrId!, attrCode: def.attrCode, attrName: def.attrName, attrType: def.attrType,
     attrScope: def.attrScope, widgetType: def.widgetType,
     attrUnit: def.attrUnit, optionsJson: def.optionsJson,
-    checked: '0', enableFlag: '1', inheritFromParent: false
+    checked: '0', skuDimension: '0', enableFlag: '1', inheritFromParent: false
   })
   addAttrId.value = undefined
 }
@@ -660,7 +723,7 @@ function persistBinds(msg = '保存成功', showMsg = true) {
   if (!attrBindRow.value) return
   const binds = attrBindList.value
     .filter(b => !b.inheritFromParent && b.enableFlag === '1')
-    .map(b => ({ attrId: b.attrId, required: b.checked || '0', sortOrder: b.sortOrder || 0, enableFlag: b.enableFlag || '1' }))
+    .map(b => ({ attrId: b.attrId, required: b.checked || '0', skuDimension: b.skuDimension || '0', sortOrder: b.sortOrder || 0, enableFlag: b.enableFlag || '1' }))
   return saveAttrBind({ typeId: attrBindRow.value.itemTypeId!, binds }).then(() => {
     if (showMsg) proxy.$modal.msgSuccess(msg)
   })
@@ -789,6 +852,13 @@ getList()
 
 <style scoped>
 :deep(.el-form-item__label) { padding-right: 16px !important; }
+/* 扩展属性操作列：3 个按钮一行，覆盖全局 .el-button--small 的 15px 内边距 */
+:deep(.attr-op-cell .cell) { white-space: nowrap; }
+:deep(.attr-op-cell .el-button--small) {
+  padding: 0 6px !important;
+  margin-left: 6px;
+}
+:deep(.attr-op-cell .el-button--small:first-child) { margin-left: 0; }
 .attr-opt { display: flex; align-items: center; }
 .attr-opt-name { flex: 0 0 auto; }
 .ml6 { margin-left: 6px; }

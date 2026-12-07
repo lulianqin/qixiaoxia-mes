@@ -68,6 +68,7 @@ public class MdItemTypeAttrServiceImpl implements IMdItemTypeAttrService
             bind.setCreateTime(DateUtils.getNowDate());
             if (bind.getEnableFlag() == null) bind.setEnableFlag("1");
             if (bind.getRequired() == null) bind.setRequired("0");
+            if (bind.getSkuDimension() == null) bind.setSkuDimension("0");
             rows += mdItemTypeAttrMapper.insertItemTypeAttr(bind);
         }
         return rows;
@@ -126,6 +127,7 @@ public class MdItemTypeAttrServiceImpl implements IMdItemTypeAttrService
         bind.setItemTypeId(itemTypeId);
         bind.setAttrId(attrId);
         bind.setRequired(required ? "1" : "0");
+        bind.setSkuDimension("0");
         bind.setSortOrder(existed.size());
         bind.setEnableFlag("1");
         bind.setCreateBy(SecurityUtils.getUsername());

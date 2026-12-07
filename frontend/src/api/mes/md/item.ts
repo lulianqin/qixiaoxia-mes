@@ -30,3 +30,22 @@ export function delItem(itemId: number | number[]): Promise<AjaxResult> {
 export function specVariantItem(data: Partial<MdItem>): Promise<AjaxResult<MdItem>> {
   return request({ url: '/mes/md/item/specVariant', method: 'post', data })
 }
+
+export interface SpecVariantBatchResult {
+  total: number
+  success: number
+  failed: number
+  items: Array<{
+    success: boolean
+    itemId?: number
+    itemCode?: string
+    itemName?: string
+    specification?: string
+    message?: string
+  }>
+}
+
+/** 批量按规格建档：逐条命中复用/未命中新建，单次最多 500 条 */
+export function specVariantBatch(data: Partial<MdItem>[]): Promise<AjaxResult<SpecVariantBatchResult>> {
+  return request({ url: '/mes/md/item/specVariant/batch', method: 'post', data })
+}

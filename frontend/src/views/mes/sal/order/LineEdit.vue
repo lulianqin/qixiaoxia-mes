@@ -10,6 +10,7 @@
                   <template #append><el-button icon="Search" @click="itemSelectRef?.open()" /></template>
                 </el-input>
                 <el-button link type="primary" size="small" @click="openSpecDialog">按规格建档</el-button>
+                <el-button link type="primary" size="small" @click="skuPickerVisible = true">选择/新增 SKU</el-button>
               </el-form-item>
             </el-col>
             <el-col :span="8">
@@ -99,6 +100,7 @@
       <el-button @click="showFlag = false">取 消</el-button>
     </template>
     <ItemSelect ref="itemSelectRef" @onSelected="onProductSelected" />
+    <SkuPickerDialog v-model="skuPickerVisible" title="销售订单选择/新增 SKU" @selected="onSkuPicked" />
   </el-dialog>
 
   <el-dialog v-model="specVisible" title="按规格建档" width="680px" append-to-body :close-on-click-modal="false">
@@ -136,6 +138,7 @@
 
 <script setup lang="ts" name="SalOrderLineEdit">
 import ItemSelect from '@/components/itemSelect/single.vue'
+import SkuPickerDialog from '@/components/SkuPickerDialog/index.vue'
 import ExtAttrForm from '@/components/ExtAttrForm/index.vue'
 import { ElMessage } from 'element-plus'
 import { getItem, listItem, specVariantItem } from '@/api/mes/md/item'
@@ -175,6 +178,7 @@ let routeReqSeq = 0
 let attrReqSeq = 0
 const form = reactive<SalOrderLine>({})
 const specVisible = ref(false)
+const skuPickerVisible = ref(false)
 const specSaving = ref(false)
 const spuOptions = ref<any[]>([])
 const specForm = reactive<any>({ parentId: null, specification: '', productSize: '', printingReq: '', packageSpec: '', unitName: '' })
@@ -368,6 +372,14 @@ function onProductSelected(row: any) {
     loadExtAttrsByProduct(row.itemId, undefined, true)
     loadRouteOptions(true)
   }
+}
+
+/** SKU 选择器：已按规格查找/创建 SKU，直接作为订单行产品 */
+function onSkuPicked(row: any) {
+  skuPickerVisible.value = false
+  if (!row) return
+  onProductSelected(row)
+  ElMessage.success(`已关联 SKU：${row.itemCode} ${row.itemName}`)
 }
 function calcAmount() {
   if (form.unitPrice != null && form.quantity != null) {

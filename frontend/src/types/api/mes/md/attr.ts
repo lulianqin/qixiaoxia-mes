@@ -39,6 +39,8 @@ export interface MdItemTypeAttr {
   itemTypeId?: number
   attrId: number
   required?: string
+  /** 是否参与 SKU 身份（1-是，0-否） */
+  skuDimension?: string
   sortOrder?: number
   enableFlag?: string
   // 关联 attr_def 带出
@@ -56,5 +58,17 @@ export interface MdItemTypeAttr {
 /** 保存绑定的请求体 */
 export interface SaveAttrBindRequest {
   typeId: number
-  binds: Array<Pick<MdItemTypeAttr, 'attrId' | 'required' | 'sortOrder' | 'enableFlag'>>
+  binds: Array<Pick<MdItemTypeAttr, 'attrId' | 'required' | 'skuDimension' | 'sortOrder' | 'enableFlag'>>
+}
+
+/** 规格选项 */
+export interface MdItemSpecOption {
+  optionId?: number
+  factoryId?: number
+  itemTypeId?: number
+  attrId?: number
+  optionValue: string
+  sortOrder?: number
+  enableFlag?: string
+  remark?: string
 }

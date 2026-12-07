@@ -85,9 +85,10 @@
           <el-switch v-model="scope.row.enableFlag" active-value="1" inactive-value="0" @change="handleEnableChange(scope.row)" />
         </template>
       </el-table-column>
-      <el-table-column fixed="right" label="操作" align="center" width="180" class-name="small-padding fixed-width">
+      <el-table-column fixed="right" label="操作" align="center" width="260" class-name="small-padding fixed-width">
             <template #default="scope">
               <el-button v-if="scope.row.parentId === 0" link type="primary" size="small" @click="handleAddSku(scope.row)" v-hasPermi="['mes:md:item:add']">新建SKU</el-button>
+              <el-button v-if="scope.row.parentId === 0" link type="primary" size="small" @click="handleBatchSku(scope.row)" v-hasPermi="['mes:md:item:add']">批量生成</el-button>
               <el-button link type="primary" size="small" @click="handleUpdate(scope.row)" v-hasPermi="['mes:md:item:edit']">修改</el-button>
             </template>
           </el-table-column>
@@ -268,8 +269,11 @@
         </el-row>
         <el-row>
           <el-col :span="12">
-            <el-form-item label="规格型号" prop="specification">
+            <el-form-item v-if="!skuIdentityAttrs.length" label="规格型号" prop="specification">
               <el-input v-model="skuForm.specification" placeholder="请输入规格型号" />
+            </el-form-item>
+            <el-form-item v-else label="规格预览">
+              <el-input :model-value="skuSpecPreview" disabled placeholder="按规格维度自动生成" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -295,12 +299,53 @@
                        v-model="skuForm.extAttrs" scope="PRODUCT" :columns="2" />
         </el-form-item>
         <el-alert type="info" :closable="false" show-icon
-                  title="编码/名称自动生成，分类和单位继承父产品；扩展属性默认带出父产品值、可修改，属性项或值不同会创建新SKU。" />
+                  title="编码/名称自动生成，分类和单位继承父产品；勾选「SKU规格」的属性决定 SKU 唯一性，供应商/分切厂/用途请在库存表维护。" />
       </el-form>
       <template #footer>
         <div class="dialog-footer">
           <el-button type="primary" :loading="skuSaving" @click="submitSku">确 定</el-button>
           <el-button @click="skuOpen = false">取 消</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 批量生成 SKU：每个身份维度选多个值，只生成所选组合 -->
+    <el-dialog title="批量生成 SKU" v-model="batchOpen" width="720px" append-to-body destroy-on-close>
+      <el-alert type="info" :closable="false" show-icon style="margin-bottom:12px"
+                :title="`父产品：${batchParent?.itemCode || ''} ${batchParent?.itemName || ''}；只生成所选值组合，不做全量笛卡尔。`" />
+      <el-form label-width="120px">
+        <el-form-item v-for="attr in batchIdentityAttrs" :key="attr.attrCode"
+                      :label="attr.attrName + (attr.attrUnit ? `(${attr.attrUnit})` : '')">
+          <el-select v-if="parseOptions(attr.optionsJson).length"
+                     v-model="batchValues[attr.attrCode!]" multiple filterable allow-create
+                     placeholder="选择或输入多个值" style="width:100%">
+            <el-option v-for="opt in parseOptions(attr.optionsJson)" :key="opt" :label="opt" :value="opt" />
+          </el-select>
+          <el-input v-else v-model="batchTextValues[attr.attrCode!]" type="textarea" :rows="3"
+                    placeholder="每行一个值" />
+        </el-form-item>
+      </el-form>
+      <el-alert v-if="batchIdentityAttrs.length" type="warning" :closable="false" show-icon
+                :title="`将生成 ${batchComboCount} 个组合${batchComboCount > 500 ? '（超过单次 500 上限，请减少选择）' : ''}`" />
+      <el-empty v-if="!batchIdentityAttrs.length"
+                description="该分类未配置 SKU 规格身份维度，请先在分类扩展属性里勾选「SKU规格」" />
+      <el-table v-if="batchResult" :data="batchResult.items" size="small" border style="margin-top:12px" max-height="260">
+        <el-table-column label="结果" width="70" align="center">
+          <template #default="scope">
+            <el-tag :type="scope.row.success ? 'success' : 'danger'" size="small">
+              {{ scope.row.success ? '成功' : '失败' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="规格" prop="specification" min-width="160" />
+        <el-table-column label="物料编码" prop="itemCode" width="150" />
+        <el-table-column label="说明" prop="message" min-width="180" />
+      </el-table>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" :loading="batchSaving" :disabled="!batchComboCount || batchComboCount > 500"
+                     @click="generateBatch">生 成</el-button>
+          <el-button @click="batchOpen = false">关 闭</el-button>
         </div>
       </template>
     </el-dialog>
@@ -314,7 +359,8 @@ import { genSerialCode } from '@/api/mes/sys/autocoderule'
 import type { MdItem, ItemQueryParams } from '@/types/api/mes/md/item'
 import type { MdItemTypeAttr } from '@/types/api/mes/md/attr'
 import type { TreeSelect } from '@/types/api/common'
-import { listItem, getItem, delItem, addItem, updateItem, specVariantItem } from '@/api/mes/md/item'
+import { listItem, getItem, delItem, addItem, updateItem, specVariantItem, specVariantBatch } from '@/api/mes/md/item'
+import type { SpecVariantBatchResult } from '@/api/mes/md/item'
 import { treeselect, getItemtype, getEffUnitDefaults } from '@/api/mes/md/itemtype'
 import { getBatchConfigByItemId } from '@/api/mes/md/batchconfig'
 import { getEffAttrSchema, listAttrDef } from '@/api/mes/md/attr'
@@ -375,7 +421,36 @@ const skuOpen = ref(false)
 const skuSaving = ref(false)
 const skuFormRef = ref<any>(null)
 const skuForm = ref<SkuForm>({ specification: '', productSize: '', packageSpec: '', printingReq: '', extAttrs: {} })
-const skuRules = { specification: [{ required: true, message: '请输入规格型号', trigger: 'blur' }] }
+
+/** SKU 身份维度：只有这些属性参与 SKU 唯一性，供应商/分切厂/用途不在此 */
+const skuIdentityAttrs = computed(() => skuAttrSchema.value.filter(a => a.skuDimension === '1' && a.attrCode))
+/** 按身份维度自动拼装的规格展示串 */
+const skuSpecPreview = computed(() => {
+  const attrs = skuForm.value.extAttrs || {}
+  return skuIdentityAttrs.value
+    .map(a => {
+      const v = attrs[a.attrCode!]
+      if (v === null || v === undefined || v === '') return ''
+      const text = String(v)
+      return a.attrUnit && !text.endsWith(a.attrUnit) ? text + a.attrUnit : text
+    })
+    .filter(Boolean)
+    .join('/')
+})
+const skuRules = computed(() => skuIdentityAttrs.value.length
+  ? {}
+  : { specification: [{ required: true, message: '请输入规格型号', trigger: 'blur' }] })
+
+// 批量生成 SKU
+const batchOpen = ref(false)
+const batchSaving = ref(false)
+const batchParent = ref<MdItem | null>(null)
+const batchSchema = ref<MdItemTypeAttr[]>([])
+const batchValues = ref<Record<string, string[]>>({})
+const batchTextValues = ref<Record<string, string>>({})
+const batchResult = ref<SpecVariantBatchResult | null>(null)
+const batchIdentityAttrs = computed(() =>
+  batchSchema.value.filter(a => a.skuDimension === '1' && a.attrCode && (!a.attrScope || a.attrScope === 'PRODUCT')))
 
 const data = reactive({
   form: {
@@ -652,6 +727,89 @@ function handleAddSku(row: MdItem) {
   skuOpen.value = true
 }
 
+/** 解析属性下拉选项 JSON */
+function parseOptions(optionsJson?: string): string[] {
+  if (!optionsJson) return []
+  try {
+    const arr = JSON.parse(optionsJson)
+    return Array.isArray(arr) ? arr : []
+  } catch {
+    return []
+  }
+}
+
+/** 批量生成：取某维度已选值（下拉取多选，文本取每行一个） */
+function batchAttrValues(attr: MdItemTypeAttr): string[] {
+  const code = attr.attrCode!
+  if (parseOptions(attr.optionsJson).length) return batchValues.value[code] || []
+  return (batchTextValues.value[code] || '').split(/\r?\n|,/).map(v => v.trim()).filter(Boolean)
+}
+
+/** 批量组合数（任一维度为空则为 0） */
+const batchComboCount = computed(() => {
+  if (!batchIdentityAttrs.value.length) return 0
+  return batchIdentityAttrs.value.reduce((total, attr) => total * batchAttrValues(attr).length, 1)
+})
+
+/** 打开批量生成：只加载该 SPU 分类的身份维度 */
+function handleBatchSku(row: MdItem) {
+  batchParent.value = row
+  batchOpen.value = true
+  batchResult.value = null
+  batchValues.value = {}
+  batchTextValues.value = {}
+  batchSchema.value = []
+  fetchEffAttrSchema(row.itemTypeId).then(list => {
+    batchSchema.value = list.filter(a => a.skuDimension === '1' && a.attrCode
+      && (!a.attrScope || a.attrScope === 'PRODUCT'))
+    for (const attr of batchSchema.value) {
+      const code = attr.attrCode!
+      if (parseOptions(attr.optionsJson).length) batchValues.value[code] = []
+      else batchTextValues.value[code] = ''
+    }
+  })
+}
+
+/** 笛卡尔积：仅对用户选中的值生成组合 */
+function cartesian(lists: string[][]): string[][] {
+  return lists.reduce<string[][]>((acc, list) => {
+    const next: string[][] = []
+    for (const prefix of acc) {
+      for (const value of list) next.push([...prefix, value])
+    }
+    return next
+  }, [[]])
+}
+
+/** 提交批量生成：只生成所选组合，单次最多 500 */
+async function generateBatch() {
+  if (!batchParent.value || !batchComboCount.value) return
+  if (batchComboCount.value > 500) {
+    proxy.$modal.msgWarning('单次最多生成 500 个组合，请减少选择')
+    return
+  }
+  const attrs = batchIdentityAttrs.value
+  const combos = cartesian(attrs.map(attr => batchAttrValues(attr)))
+  const payload = combos.map(values => {
+    const extAttrs: Record<string, string> = {}
+    attrs.forEach((attr, index) => { extAttrs[attr.attrCode!] = values[index] })
+    return {
+      parentId: batchParent.value!.itemId,
+      itemTypeId: batchParent.value!.itemTypeId,
+      extAttrs
+    } as Partial<MdItem>
+  })
+  batchSaving.value = true
+  try {
+    const res: any = await specVariantBatch(payload)
+    batchResult.value = res.data || res
+    proxy.$modal.msgSuccess(`生成完成：成功 ${batchResult.value?.success || 0}，失败 ${batchResult.value?.failed || 0}`)
+    getList()
+  } finally {
+    batchSaving.value = false
+  }
+}
+
 async function submitSku() {
   if (skuFormRef.value) {
     const valid = await new Promise<boolean>(resolve =>
@@ -668,7 +826,7 @@ async function submitSku() {
   try {
     const r: any = await specVariantItem({
       parentId: f.parentId,
-      specification: f.specification,
+      specification: skuIdentityAttrs.value.length ? skuSpecPreview.value : f.specification,
       productSize: f.productSize,
       packageSpec: f.packageSpec,
       printingReq: f.printingReq,

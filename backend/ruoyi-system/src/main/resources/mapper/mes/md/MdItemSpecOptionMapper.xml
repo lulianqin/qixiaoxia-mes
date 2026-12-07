@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.mes.md.MdItemSpecOptionMapper">
+
+    <resultMap type="com.ruoyi.system.domain.mes.md.MdItemSpecOption" id="MdItemSpecOptionResult">
+        <result property="optionId"    column="option_id"    />
+        <result property="factoryId"   column="factory_id"   />
+        <result property="itemTypeId"  column="item_type_id" />
+        <result property="attrId"      column="attr_id"      />
+        <result property="optionValue" column="option_value" />
+        <result property="sortOrder"   column="sort_order"   />
+        <result property="enableFlag"  column="enable_flag"  />
+        <result property="remark"      column="remark"       />
+        <result property="createBy"    column="create_by"    />
+        <result property="createTime"  column="create_time"  />
+        <result property="updateBy"    column="update_by"    />
+        <result property="updateTime"  column="update_time"  />
+    </resultMap>
+
+    <sql id="selectMdItemSpecOptionVo">
+        select option_id, factory_id, item_type_id, attr_id, option_value, sort_order, enable_flag,
+               remark, create_by, create_time, update_by, update_time
+          from qxx_md_item_spec_option
+    </sql>
+
+    <select id="selectByTypeAndAttr" parameterType="com.ruoyi.system.domain.mes.md.MdItemSpecOption"
+            resultMap="MdItemSpecOptionResult">
+        <include refid="selectMdItemSpecOptionVo"/>
+        where factory_id = #{factoryId}
+          and item_type_id = #{itemTypeId}
+          and attr_id = #{attrId}
+        <if test="enableFlag != null and enableFlag != ''"> and enable_flag = #{enableFlag}</if>
+        order by sort_order, option_id
+    </select>
+
+    <insert id="insertMdItemSpecOption" parameterType="com.ruoyi.system.domain.mes.md.MdItemSpecOption"
+            useGeneratedKeys="true" keyProperty="optionId">
+        insert into qxx_md_item_spec_option
+            (item_type_id, attr_id, option_value, sort_order, enable_flag, remark, create_by, create_time)
+        values
+            (#{itemTypeId}, #{attrId}, #{optionValue}, #{sortOrder}, #{enableFlag}, #{remark}, #{createBy}, sysdate())
+    </insert>
+
+    <update id="updateMdItemSpecOption" parameterType="com.ruoyi.system.domain.mes.md.MdItemSpecOption">
+        update qxx_md_item_spec_option
+        <set>
+            <if test="optionValue != null">option_value = #{optionValue},</if>
+            <if test="sortOrder != null">sort_order = #{sortOrder},</if>
+            <if test="enableFlag != null">enable_flag = #{enableFlag},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            update_time = sysdate()
+        </set>
+        where option_id = #{optionId} and factory_id = #{factoryId}
+    </update>
+
+    <delete id="deleteByTypeAndAttr" parameterType="com.ruoyi.system.domain.mes.md.MdItemSpecOption">
+        delete from qxx_md_item_spec_option
+        where factory_id = #{factoryId}
+          and item_type_id = #{itemTypeId}
+          and attr_id = #{attrId}
+    </delete>
+
+    <delete id="deleteByIds">
+        delete from qxx_md_item_spec_option
+        where factory_id = #{factoryId}
+          and option_id in
+        <foreach collection="optionIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <select id="countByAttrId" parameterType="Long" resultType="int">
+        select count(1) from qxx_md_item_spec_option where attr_id = #{attrId}
+    </select>
+
+</mapper>

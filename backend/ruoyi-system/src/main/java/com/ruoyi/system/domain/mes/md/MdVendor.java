@@ -32,7 +32,7 @@ public class MdVendor extends BaseEntity
     @Excel(name = "英文名称")
     private String vendorEn;
 
-    @Excel(name = "供应商类型", readConverterExp = "MATERIAL=原材料供应商,OUTSOURCE=外协加工商,BOTH=两者皆是")
+    @Excel(name = "供应商类型", readConverterExp = "MATERIAL=原材料供应商,OUTSOURCE=外协加工商,BOTH=两者皆是,SLITTING=分切厂")
     private String vendorType;
 
     @Excel(name = "简介")

@@ -39,9 +39,19 @@
 
     <pagination v-show="total>0" :total="total" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" @pagination="getList" />
 
+    <SkuPickerDialog v-model="skuPickerVisible" title="新增 SKU 并选择" @selected="onSkuSelected" />
+
     <template #footer>
-      <el-button type="primary" @click="confirmSelect">确 定</el-button>
-      <el-button @click="showFlag = false">取 消</el-button>
+      <div class="item-select-footer">
+        <el-button v-if="allowCreateSku" type="success" plain icon="Plus" @click="skuPickerVisible = true">
+          没有找到？按 SKU 新增
+        </el-button>
+        <span v-else />
+        <div>
+          <el-button type="primary" @click="confirmSelect">确 定</el-button>
+          <el-button @click="showFlag = false">取 消</el-button>
+        </div>
+      </div>
     </template>
   </el-dialog>
 </template>
@@ -52,10 +62,13 @@ import { listItem } from '@/api/mes/md/item'
 import { treeselect } from '@/api/mes/md/itemtype'
 import type { MdItem, TreeSelect } from '@/types'
 import { ElMessage } from 'element-plus'
+import SkuPickerDialog from '@/components/SkuPickerDialog/index.vue'
 
+withDefaults(defineProps<{ allowCreateSku?: boolean }>(), { allowCreateSku: true })
 const emit = defineEmits<{ onSelected: [row: MdItem] }>()
 
 const showFlag = ref(false)
+const skuPickerVisible = ref(false)
 const loading = ref(false)
 const total = ref(0)
 const showSearch = ref(true)
@@ -93,6 +106,15 @@ function confirmSelect() {
   emit('onSelected', selectedRow.value)
   showFlag.value = false
 }
+
+/** SKU 选择器返回：直接把新建/复用的 SKU 回传给父组件 */
+function onSkuSelected(row: any) {
+  if (!row) return
+  skuPickerVisible.value = false
+  emit('onSelected', row)
+  showFlag.value = false
+}
+
 function open(id?: number) {
   showFlag.value = true
   selectedItemId.value = id
@@ -103,3 +125,12 @@ function open(id?: number) {
 defineExpose({ open })
 getList()
 </script>
+
+<style scoped>
+.item-select-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+</style>

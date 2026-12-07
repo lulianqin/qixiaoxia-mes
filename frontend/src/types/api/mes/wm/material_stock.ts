@@ -16,6 +16,8 @@ export interface WmMaterialStockQueryParams extends PageDomain {
   sourceOrderCode?: string
   qualityStatus?: string
   vendorId?: number
+  /** 用途（订单/备货等，仅库存属性） */
+  usageDesc?: string
   clientId?: number
 }
 
@@ -50,6 +52,8 @@ export interface WmMaterialStock extends BaseEntity {
   vendorId?: number
   vendorCode?: string
   vendorName?: string
+  /** 用途（订单/备货等，仅库存属性） */
+  usageDesc?: string
   clientId?: number
   clientName?: string
   workorderId?: number

@@ -247,6 +247,7 @@ public class WmMaterialStockServiceImpl implements IWmMaterialStockService
         tx.setLocationId(stock.getLocationId());
         tx.setAreaId(stock.getAreaId());
         tx.setVendorId(stock.getVendorId());
+        tx.setUsageDesc(stock.getUsageDesc());
         tx.setClientId(stock.getClientId());
         tx.setTransactionTime(DateUtils.getNowDate());
         tx.setOperationSource("MANUAL");
@@ -271,6 +272,7 @@ public class WmMaterialStockServiceImpl implements IWmMaterialStockService
         t.setVendorId(stock.getVendorId());
         t.setVendorCode(stock.getVendorCode());
         t.setVendorName(stock.getVendorName());
+        t.setUsageDesc(stock.getUsageDesc());
         t.setWarehouseId(stock.getWarehouseId());
         t.setWarehouseCode(stock.getWarehouseCode());
         t.setWarehouseName(stock.getWarehouseName());

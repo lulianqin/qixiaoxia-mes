@@ -101,6 +101,9 @@ public class WmTransaction extends BaseEntity
     @Excel(name = "供应商ID")
     private Long vendorId;
 
+    /** 用途（仅用于库存桶定位，不落事务表） */
+    private String usageDesc;
+
     @Excel(name = "客户ID")
     private Long clientId;
 
@@ -211,6 +214,9 @@ public class WmTransaction extends BaseEntity
 
     public Long getVendorId() { return vendorId; }
     public void setVendorId(Long v) { this.vendorId = v; }
+
+    public String getUsageDesc() { return usageDesc; }
+    public void setUsageDesc(String v) { this.usageDesc = v; }
 
     public Long getClientId() { return clientId; }
     public void setClientId(Long v) { this.clientId = v; }

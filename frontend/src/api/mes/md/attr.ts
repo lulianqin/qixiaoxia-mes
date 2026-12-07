@@ -1,6 +1,6 @@
 import request from '@/utils/request'
 import type { AjaxResult, TableDataInfo } from '@/types'
-import type { MdAttrDef, MdItemTypeAttr, SaveAttrBindRequest } from '@/types/api/mes/md/attr'
+import type { MdAttrDef, MdItemSpecOption, MdItemTypeAttr, SaveAttrBindRequest } from '@/types/api/mes/md/attr'
 
 // ============ 属性字典 CRUD ============
 
@@ -55,4 +55,20 @@ export function createAttrAndBind(data: {
   required?: boolean
 }): Promise<AjaxResult<MdItemTypeAttr>> {
   return request({ url: '/mes/md/itemtype/attrBind/createAttrAndBind', method: 'post', data })
+}
+
+// ============ 规格选项字典 ============
+
+/** 查某分类某规格属性的选项 */
+export function listSpecOptions(itemTypeId: number, attrId: number): Promise<AjaxResult<MdItemSpecOption[]>> {
+  return request({ url: '/mes/md/itemSpecOption/list', method: 'get', params: { itemTypeId, attrId } })
+}
+
+/** 批量保存规格选项（整组替换） */
+export function saveSpecOptions(data: {
+  itemTypeId: number
+  attrId: number
+  options: Array<Pick<MdItemSpecOption, 'optionValue' | 'sortOrder' | 'enableFlag'>>
+}): Promise<AjaxResult<number>> {
+  return request({ url: '/mes/md/itemSpecOption/batch', method: 'post', data })
 }
