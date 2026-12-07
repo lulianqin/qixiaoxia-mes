@@ -5,7 +5,7 @@
       <span class="tip">内置字段直接选择；扩展属性列填写报工参数模板中的参数名称（如：收袋工/件数/工时），新增参数会自动追加到报表</span>
     </div>
     <el-table :data="columns" border size="small" max-height="380">
-      <el-table-column label="类型" width="100" align="center">
+      <el-table-column label="类型" width="130" align="center">
         <template #default="scope">
           <el-select v-model="scope.row.columnType" size="small" style="width: 100%" @change="onTypeChange(scope.row)">
             <el-option label="内置字段" value="FIELD" />
@@ -26,7 +26,7 @@
           <el-input v-model="scope.row.columnLabel" size="small" placeholder="显示名称" />
         </template>
       </el-table-column>
-      <el-table-column label="汇总" width="90" align="center">
+      <el-table-column label="汇总" width="110" align="center">
         <template #default="scope">
           <el-select v-model="scope.row.summaryType" size="small" style="width: 100%">
             <el-option label="不汇总" value="NONE" />
@@ -48,7 +48,7 @@
           <el-input-number v-model="scope.row.width" :min="60" :max="600" :controls="false" size="small" style="width: 100%" />
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="150" align="center" class-name="small-padding fixed-width">
+      <el-table-column label="操作" width="110" align="center" class-name="small-padding fixed-width col-ops">
         <template #default="scope">
           <el-button link type="primary" size="small" :disabled="scope.$index === 0" @click="move(scope.$index, -1)">上移</el-button>
           <el-button link type="primary" size="small" :disabled="scope.$index === columns.length - 1" @click="move(scope.$index, 1)">下移</el-button>
@@ -179,5 +179,14 @@ function onFieldChange(row: any) {
   color: #909399;
   font-size: 12px;
   margin-left: 8px;
+}
+/* 覆盖全局 .el-button--small 的 0 15px !important，操作列保持紧凑 */
+.col-ops :deep(.el-button) {
+  padding: 0 2px !important;
+  height: 22px;
+  font-size: 12px;
+}
+.col-ops :deep(.el-button + .el-button) {
+  margin-left: 2px;
 }
 </style>
