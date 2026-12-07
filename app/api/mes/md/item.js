@@ -4,3 +4,8 @@ import request from '@/utils/request'
 export function listItem(query) {
   return request({ url: '/mes/md/item/list', method: 'get', params: query })
 }
+
+// 按 SPU + 规格维度查找或新增 SKU
+export function specVariantItem(data) {
+  return request({ url: '/mes/md/item/specVariant', method: 'post', data })
+}

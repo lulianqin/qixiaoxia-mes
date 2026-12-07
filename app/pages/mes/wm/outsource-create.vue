@@ -149,7 +149,13 @@
     <!-- 物料选择弹窗 -->
     <uni-popup ref="itemPopup" type="bottom" :is-mask-click="true">
       <view class="popup-content">
-        <view class="popup-header"><text class="popup-title">选择物料</text><text class="popup-close" @click="itemPopup.close()">关闭</text></view>
+        <view class="popup-header">
+          <text class="popup-title">选择物料</text>
+          <view class="popup-header-actions">
+            <text class="popup-sku-add" @click="openSkuCreate">按 SKU 新增</text>
+            <text class="popup-close" @click="itemPopup.close()">关闭</text>
+          </view>
+        </view>
         <view class="popup-search">
           <input class="card-input" v-model="itemKeyword" placeholder="输入物料名称/编码搜索" confirm-type="search" @confirm="searchItems" />
           <button class="cu-btn sm" @click="searchItems">搜索</button>
@@ -358,6 +364,16 @@ function addProductLine(p) {
 /** 手动添加任意物料行（外协加工不一定按 BOM 发料） */
 function openItemPicker(p) { itemPickerProcess.value = p; searchItems(); itemPopup.value.open() }
 
+/** 没有现成物料时，按 SPU + 规格维度新增 SKU，再回填到当前外协发料行 */
+function openSkuCreate() {
+  uni.navigateTo({
+    url: '/pages/mes/pro/sku-create',
+    events: {
+      skuSelected: (item) => pickItem(item)
+    }
+  })
+}
+
 async function searchItems() {
   try {
     const res = await listItem({ pageNum: 1, pageSize: 20, itemName: itemKeyword.value || undefined, enableFlag: '1' })
@@ -483,6 +499,8 @@ page { background-color: #f5f6f7; min-height: 100%; }
 .popup-header { display: flex; justify-content: space-between; align-items: center; padding: 24rpx; border-bottom: 1px solid #f0f0f0; }
 .popup-title { font-size: 30rpx; font-weight: 600; }
 .popup-close { color: #999; font-size: 28rpx; }
+.popup-header-actions { display: flex; align-items: center; gap: 20rpx; }
+.popup-sku-add { color: #409eff; font-size: 26rpx; }
 .popup-scroll { max-height: 60vh; }
 .popup-search { display: flex; align-items: center; gap: 16rpx; padding: 16rpx 24rpx; border-bottom: 1px solid #f0f0f0; }
 .line-actions { display: flex; gap: 16rpx; padding: 16rpx 0 0; }

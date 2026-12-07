@@ -24,6 +24,9 @@
           @confirm="handleQuery"
         />
       </view>
+      <view class="sku-add-row">
+        <button class="cu-btn bg-green sm sku-add-btn" @click="openSkuCreate">按 SKU 新增</button>
+      </view>
     </view>
 
     <!-- 物料列表 -->
@@ -132,6 +135,16 @@ function handleSelect(item) {
   }
   uni.navigateBack()
 }
+
+/** 没有现成物料时，按 SPU + 规格维度新增 SKU，再回传给当前页面 */
+function openSkuCreate() {
+  uni.navigateTo({
+    url: '/pages/mes/pro/sku-create',
+    events: {
+      skuSelected: (item) => handleSelect(item)
+    }
+  })
+}
 </script>
 
 <style lang="scss" scoped>
@@ -152,6 +165,17 @@ function handleSelect(item) {
 }
 .second-row {
   margin-top: 12rpx;
+}
+.sku-add-row {
+  margin-top: 12rpx;
+  display: flex;
+  justify-content: flex-end;
+}
+.sku-add-btn {
+  height: 60rpx;
+  line-height: 60rpx;
+  padding: 0 24rpx;
+  font-size: 24rpx;
 }
 .search-input {
   flex: 1;

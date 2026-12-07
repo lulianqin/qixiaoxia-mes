@@ -177,6 +177,11 @@
       "navigationBarTitleText": "选择物料"
     }
   }, {
+    "path": "pages/mes/pro/sku-create",
+    "style": {
+      "navigationBarTitleText": "按规格新增 SKU"
+    }
+  }, {
     "path": "pages/mes/pro/report-list",
     "style": {
       "navigationBarTitleText": "待报工",
