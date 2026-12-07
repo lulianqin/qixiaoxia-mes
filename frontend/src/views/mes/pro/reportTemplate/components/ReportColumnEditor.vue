@@ -48,11 +48,13 @@
           <el-input-number v-model="scope.row.width" :min="60" :max="600" :controls="false" size="small" style="width: 100%" />
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="110" align="center" class-name="small-padding fixed-width col-ops">
+      <el-table-column label="操作" width="120" align="center" class-name="small-padding fixed-width">
         <template #default="scope">
-          <el-button link type="primary" size="small" :disabled="scope.$index === 0" @click="move(scope.$index, -1)">上移</el-button>
-          <el-button link type="primary" size="small" :disabled="scope.$index === columns.length - 1" @click="move(scope.$index, 1)">下移</el-button>
-          <el-button link type="danger" size="small" @click="remove(scope.$index)">删除</el-button>
+          <div class="col-ops-inner">
+            <el-button link type="primary" size="small" :disabled="scope.$index === 0" @click="move(scope.$index, -1)">上移</el-button>
+            <el-button link type="primary" size="small" :disabled="scope.$index === columns.length - 1" @click="move(scope.$index, 1)">下移</el-button>
+            <el-button link type="danger" size="small" @click="remove(scope.$index)">删除</el-button>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -180,13 +182,22 @@ function onFieldChange(row: any) {
   font-size: 12px;
   margin-left: 8px;
 }
-/* 覆盖全局 .el-button--small 的 0 15px !important，操作列保持紧凑 */
-.col-ops :deep(.el-button) {
+/* 覆盖全局 .el-button--small 的 0 15px !important，操作列按钮强制一行 */
+.col-ops-inner {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+.col-ops-inner :deep(.el-button) {
   padding: 0 2px !important;
   height: 22px;
+  min-height: 22px;
+  margin: 0 1px;
   font-size: 12px;
 }
-.col-ops :deep(.el-button + .el-button) {
-  margin-left: 2px;
+.col-ops-inner :deep(.el-button + .el-button) {
+  margin-left: 1px;
 }
 </style>
