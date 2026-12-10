@@ -1,8 +1,9 @@
 import config from '@/config'
-import { getToken } from '@/utils/auth'
+import { getToken, removeToken } from '@/utils/auth'
 import errorCode from '@/utils/errorCode'
 import { useUserStore } from '@/store/modules/user'
 import { toast, showConfirm, tansParams } from '@/utils/common'
+import { buildLoginUrl } from '@/utils/loginRedirect'
 
 let timeout = 10000
 const baseUrl = config.baseUrl
@@ -51,8 +52,11 @@ const request = config => {
           uni.hideLoading()
           showConfirm('登录状态已过期，您可以继续留在该页面，或者重新登录?').then(res => {
             if (res.confirm) {
-              useUserStore().logOut().then(res => {
-                uni.reLaunch({ url: '/pages/login' })
+              // 无论退出接口是否成功，都清掉本地令牌并带 redirect 回登录页，避免登录后丢失扫码目标
+              useUserStore().logOut().catch(() => {}).finally(() => {
+                removeToken()
+                useUserStore().SET_TOKEN('')
+                uni.reLaunch({ url: buildLoginUrl() })
               })
             }
           })

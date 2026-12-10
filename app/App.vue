@@ -1,6 +1,7 @@
 <script setup>
   import config from './config'
   import { getToken } from '@/utils/auth'
+  import { buildLoginUrl } from '@/utils/loginRedirect'
   import { useConfigStore } from '@/store'
   import { getCurrentInstance } from "vue"
   import { onLaunch } from '@dcloudio/uni-app'
@@ -31,13 +32,7 @@
   function checkLogin() {
     if (!getToken()) {
       // 保留当前访问目标（如扫码直达的报工页 URL），登录成功后回到该页
-      let redirect = ''
-      // #ifdef H5
-      const hash = window.location.hash || ''
-      redirect = hash.startsWith('#/') ? hash.substring(1) : ''
-      // #endif
-      const needRedirect = redirect && redirect !== '/' && !redirect.startsWith('/pages/login')
-      proxy.$tab.reLaunch('/pages/login' + (needRedirect ? '?redirect=' + encodeURIComponent(redirect) : ''))
+      proxy.$tab.reLaunch(buildLoginUrl())
     }
   }
 </script>
