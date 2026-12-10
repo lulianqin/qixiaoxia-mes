@@ -153,6 +153,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where line_id = #{lineId}
     </update>
 
+    <update id="updateSalOrderLineRoute" parameterType="SalOrderLine">
+        update qxx_sal_order_line
+        set route_product_id = #{routeProductId},
+            route_code = #{routeCode},
+            route_name = #{routeName}
+        where line_id = #{lineId}
+    </update>
+
     <delete id="deleteSalOrderLineByOrderId" parameterType="Long">
         delete from qxx_sal_order_line where order_id = #{orderId}
     </delete>

@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -37,6 +38,10 @@ public class AiAttrExtractService {
     private static final int MAX_SOURCE_CHARS = 4000;
     private static final int MAX_VALUE_CHARS = 200;
     private static final Pattern NUMBER_PATTERN = Pattern.compile("-?\\d+(?:\\.\\d+)?");
+
+    /** 仅这些生产属性允许从订单原文 AI 提取，其余属性必须人工填写 */
+    private static final Set<String> EXTRACTABLE_ATTR_CODES = Set.of(
+            "BAG_ROPE_SPEC", "BAG_MOUTH_TYPE", "BAG_BOTTOM_TYPE", "ORDER_MATERIAL", "MATERIAL_GRAM");
 
     private static final String SYSTEM_PROMPT = String.join("\n",
             "你是生产工单信息抽取助手，只做原文搬运，严禁编造、猜测、改写或补全。",
@@ -79,13 +84,14 @@ public class AiAttrExtractService {
         return sanitize(raw, attrs, sources);
     }
 
-    /** 过滤可抽取的属性：必须有编码，且排除无法从文本提取的图片/附件类型 */
+    /** 过滤可抽取的属性：仅保留白名单编码，且排除无法从文本提取的图片/附件类型 */
     private List<MdItemTypeAttr> filterAttrs(List<MdItemTypeAttr> attrs) {
         if (attrs == null || attrs.isEmpty()) {
             return Collections.emptyList();
         }
         return attrs.stream()
                 .filter(a -> a != null && StringUtils.isNotBlank(a.getAttrCode()))
+                .filter(a -> EXTRACTABLE_ATTR_CODES.contains(a.getAttrCode()))
                 .filter(a -> !isUnsupported(widgetOf(a)))
                 .limit(MAX_ATTRS)
                 .collect(Collectors.toList());

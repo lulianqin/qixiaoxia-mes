@@ -16,6 +16,8 @@ public interface SalOrderLineMapper
     public List<SalOrderLine> selectSalOrderLineByOrderId(Long orderId);
     public int insertSalOrderLine(SalOrderLine line);
     public int updateSalOrderLine(SalOrderLine line);
+    /** 仅更新工艺路线字段(允许清空),接单重新解析路线时使用 */
+    public int updateSalOrderLineRoute(SalOrderLine line);
     /** 全量替换时:按订单删全部行 */
     public int deleteSalOrderLineByOrderId(Long orderId);
     public int deleteSalOrderLineByLineIds(Long[] lineIds);

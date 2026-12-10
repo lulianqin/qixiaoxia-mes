@@ -56,7 +56,6 @@ import com.ruoyi.system.mapper.mes.pro.ProRouteProductMapper;
 import com.ruoyi.system.mapper.mes.sal.SalOrderLineMapper;
 import com.ruoyi.system.mapper.mes.sal.SalOrderMapper;
 import com.ruoyi.system.mapper.mes.sys.SysExternalMappingMapper;
-import com.ruoyi.system.service.mes.md.IMdItemService;
 import com.ruoyi.system.service.mes.pro.IProWorkorderService;
 import com.ruoyi.system.service.mes.pro.ProRouteResolveService;
 import com.ruoyi.system.service.mes.sal.ISalOrderService;
@@ -89,9 +88,6 @@ public class SalOrderServiceImpl implements ISalOrderService
 
     @Autowired
     private MdItemMapper mdItemMapper;
-
-    @Autowired
-    private IMdItemService mdItemService;
 
     @Autowired
     private MdItemTypeMapper mdItemTypeMapper;
@@ -383,6 +379,11 @@ public class SalOrderServiceImpl implements ISalOrderService
         // 必须先落库映射再校验必填项，否则 ERP/SRM 单据会因 clientId/productId 未回填而校验失败
         applyAcceptMappings(orderId, order, req);
         SalOrder fresh = mustExist(orderId);
+        // 外部单据的 MES 物料在接单时才落定，工艺路线随之重新解析，接单前不产生路线快照
+        if (isExternalSystem(fresh.getSourceSystem()))
+        {
+            applyAcceptLineRoutes(fresh);
+        }
         validateAcceptable(fresh);
         boolean fromErp = SalConstants.SYSTEM_ERP.equals(fresh.getSourceSystem());
 
@@ -461,10 +462,9 @@ public class SalOrderServiceImpl implements ISalOrderService
         List<String> missing = new ArrayList<>();
         for (SalOrderLine line : lines)
         {
-            // 该行尚未关联 MES 物料时，当前编码/名称仍是外部系统的值，需要留痕映射
-            boolean needMapping = line.getProductId() == null;
             Long productId = lineProducts.get(line.getLineId());
-            if (productId == null) productId = line.getProductId();
+            // 外部单据接单时按外部名称重新匹配/建档，不沿用接单前可能误匹配的 MES 物料
+            if (productId == null && !isExternalSystem(system)) productId = line.getProductId();
             MdItem item = productId == null
                     ? resolveOrCreateItem(line, system) : mdItemMapper.selectMdItemById(productId);
             if (item == null)
@@ -474,8 +474,9 @@ public class SalOrderServiceImpl implements ISalOrderService
                         ? line.getProductName() : "第" + line.getLineNo() + "行产品");
                 continue;
             }
-            String extCode = StringUtils.isNotEmpty(line.getProductCode())
-                    ? line.getProductCode() : line.getProductName();
+            // 该行 MES 物料发生变化时，按外部产品名称留痕「名称 → MES 物料」映射
+            boolean needMapping = !Objects.equals(line.getProductId(), item.getItemId());
+            String extName = line.getProductName() == null ? null : line.getProductName().trim();
 
             SalOrderLine patch = new SalOrderLine();
             patch.setLineId(line.getLineId());
@@ -487,12 +488,33 @@ public class SalOrderServiceImpl implements ISalOrderService
             patch.setUnitName(item.getUnitName());
             salOrderLineMapper.updateSalOrderLine(patch);
 
-            if (needMapping && StringUtils.isNotEmpty(system) && StringUtils.isNotEmpty(extCode))
+            if (needMapping && StringUtils.isNotEmpty(system) && StringUtils.isNotEmpty(extName))
             {
-                upsertMapping(system, "ITEM", line.getProductCode(), extCode, item.getItemId());
+                upsertMapping(system, "ITEM", extName, extName, item.getItemId());
             }
         }
         return missing;
+    }
+
+    /**
+     * 接单时重新解析外部单据明细的工艺路线：先清掉接单前可能残留的路线，
+     * 再按落定后的 MES 物料与订单维度解析，未匹配到路线时保持为空。
+     */
+    private void applyAcceptLineRoutes(SalOrder order)
+    {
+        List<SalOrderLine> lines = salOrderLineMapper.selectSalOrderLineByOrderId(order.getOrderId());
+        if (lines == null || lines.isEmpty()) return;
+        for (SalOrderLine line : lines)
+        {
+            line.setRouteProductId(null);
+            line.setRouteCode(null);
+            line.setRouteName(null);
+        }
+        resolveLinesRoute(order, lines);
+        for (SalOrderLine line : lines)
+        {
+            salOrderLineMapper.updateSalOrderLineRoute(line);
+        }
     }
 
     /** 客户：映射表 → 名称精确匹配 → 按外部名称自动建档 */
@@ -561,7 +583,7 @@ public class SalOrderServiceImpl implements ISalOrderService
         return "C" + DateUtils.dateTimeNow("yyyyMMddHHmmssSSS");
     }
 
-    /** 产品：映射表 → 名称精确匹配 → 按外部名称自动建档 */
+    /** 产品：人工名称映射 → MES 产品名称精确匹配 → 按外部名称自动建档（不比较编码/规格/尺寸） */
     private MdItem resolveOrCreateItem(SalOrderLine line, String system)
     {
         String name = line.getProductName();
@@ -569,22 +591,48 @@ public class SalOrderServiceImpl implements ISalOrderService
         String trimmed = name.trim();
         if (isExternalSystem(system))
         {
-            Long mapped = lookupMapping(system, "ITEM", line.getProductCode(), trimmed);
+            // 仅使用外部产品名称查找人工关联关系，不再按产品编码匹配
+            Long mapped = lookupMapping(system, "ITEM", null, trimmed);
             if (mapped != null)
             {
                 MdItem item = mdItemMapper.selectMdItemById(mapped);
                 if (item != null) return item;
             }
         }
-        // 统一物料匹配规则：名称 + 规格型号（含历史写法兼容），与库存新增/导入共用
-        MdItem spec = new MdItem();
-        spec.setItemName(trimmed);
-        spec.setSpecification(StringUtils.isNotEmpty(line.getProductSpc())
-                ? line.getProductSpc() : line.getProductSize());
-        spec.setProductSize(line.getProductSize());
-        MdItem matched = mdItemService.matchItem(spec);
+        MdItem matched = matchItemByName(trimmed);
         if (matched != null) return matched;
         return createItemFromLine(line, trimmed);
+    }
+
+    /** 按产品名称精确匹配 MES 物料：不考虑编码/规格/产品尺寸，多命中时取启用且最早创建的一条 */
+    private MdItem matchItemByName(String trimmedName)
+    {
+        MdItem query = new MdItem();
+        query.setItemName(trimmedName);
+        MdItem hit = null;
+        for (MdItem candidate : mdItemMapper.selectMdItemList(query))
+        {
+            String candidateName = candidate.getItemName();
+            if (candidateName == null || !trimmedName.equals(candidateName.trim())) continue;
+            if (hit == null)
+            {
+                hit = candidate;
+                continue;
+            }
+            boolean candidateEnabled = "1".equals(candidate.getEnableFlag());
+            boolean hitEnabled = "1".equals(hit.getEnableFlag());
+            if (candidateEnabled != hitEnabled)
+            {
+                if (candidateEnabled) hit = candidate;
+                continue;
+            }
+            if (candidate.getItemId() != null && hit.getItemId() != null
+                    && candidate.getItemId() < hit.getItemId())
+            {
+                hit = candidate;
+            }
+        }
+        return hit;
     }
 
     /** 按销售明细自动创建 MES 物料：名称/规格/单位取外部单据，编码优先沿用 ERP 编码 */
@@ -725,7 +773,8 @@ public class SalOrderServiceImpl implements ISalOrderService
             Long productId = line.getProductId();
             if (productId == null && isExternalSystem(system))
             {
-                productId = lookupMapping(system, "ITEM", line.getProductCode(), line.getProductName());
+                // 仅按外部产品名称匹配，不使用产品编码
+                productId = lookupMapping(system, "ITEM", null, line.getProductName());
             }
             row.put("productId", productId);
             if (productId != null)
@@ -912,15 +961,8 @@ public class SalOrderServiceImpl implements ISalOrderService
         line.setProductSize(StringUtils.isNotEmpty(dto.getProductSize())
                 ? dto.getProductSize() : dto.getProductSpec());
         line.setUnitOfMeasure(dto.getUnit());
-        MdItem item = resolveItem(dto);
-        if (item != null)
-        {
-            line.setProductId(item.getItemId());
-            line.setProductCode(item.getItemCode());
-            line.setMesProductName(item.getItemName());
-            if (StringUtils.isEmpty(line.getProductSpc())) line.setProductSpc(item.getSpecification());
-            line.setUnitOfMeasure(item.getUnitOfMeasure());
-        }
+        // MES 物料匹配/建档延后到接单环节：接单前只保留外部单据原值，
+        // 避免按外部编码误匹配到 MES 物料，导致未接单就出现 MES 产品名称与工艺路线
         line.setQuantity(dto.getQuantity());
         line.setUnitPrice(dto.getUnitPrice());
         line.setRequestDate(dto.getRequestDate());
@@ -961,36 +1003,6 @@ public class SalOrderServiceImpl implements ISalOrderService
             }
         }
         return null;
-    }
-
-    /** 物料匹配：映射表(编码/名称) → 统一规则（编码/名称/规格），未匹配返回 null */
-    private MdItem resolveItem(ErpOrderLineRequest dto)
-    {
-        if (StringUtils.isNotEmpty(dto.getProductCode()))
-        {
-            Long mapped = externalMappingMapper.selectLocalId(SalConstants.SYSTEM_ERP, "ITEM", dto.getProductCode());
-            if (mapped != null)
-            {
-                MdItem mappedItem = mdItemMapper.selectMdItemById(mapped);
-                if (mappedItem != null) return mappedItem;
-            }
-        }
-        if (StringUtils.isNotEmpty(dto.getProductName()))
-        {
-            Long mapped = externalMappingMapper.selectLocalId(SalConstants.SYSTEM_ERP, "ITEM", dto.getProductName());
-            if (mapped != null)
-            {
-                MdItem mappedItem = mdItemMapper.selectMdItemById(mapped);
-                if (mappedItem != null) return mappedItem;
-            }
-        }
-        MdItem spec = new MdItem();
-        spec.setItemCode(StringUtils.isNotEmpty(dto.getMesItemCode()) ? dto.getMesItemCode() : dto.getProductCode());
-        spec.setItemName(StringUtils.isNotEmpty(dto.getProductName()) ? dto.getProductName().trim() : null);
-        spec.setSpecification(StringUtils.isNotEmpty(dto.getProductSpec())
-                ? dto.getProductSpec() : dto.getProductSize());
-        spec.setProductSize(dto.getProductSize());
-        return mdItemService.matchItem(spec);
     }
 
     private void assertErpUpdatable(SalOrder order, String action)

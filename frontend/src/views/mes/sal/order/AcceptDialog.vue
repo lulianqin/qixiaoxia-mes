@@ -47,7 +47,8 @@
         <el-table-column label="外部产品" prop="productName" show-overflow-tooltip min-width="160" />
         <el-table-column label="MES 产品" min-width="200">
           <template #default="{ row }">
-            <span v-if="row.productId">{{ row._mesProductName || row.productName }}</span>
+            <span v-if="isExternal" class="hint">接单时按名称自动匹配/创建</span>
+            <span v-else-if="row.productId">{{ row._mesProductName || row.productName }}</span>
             <span v-else class="hint">按名称自动匹配/创建</span>
           </template>
         </el-table-column>
@@ -88,6 +89,9 @@ const matchedCompanyText = computed(() => {
   const d = companyOptions.value.find((o: any) => o.dictValue === order.value.signCompany)
   return d ? d.dictLabel : ''
 })
+
+/** 外部单据（ERP/SRM）接单时才按名称匹配/建档 MES 产品 */
+const isExternal = computed(() => ['ERP', 'SRM'].includes(order.value.sourceSystem || ''))
 
 async function open(row: SalOrder) {
   visible.value = true
@@ -130,7 +134,7 @@ async function submit() {
       requestDate: form.value.requestDate,
       salesperson: form.value.salesperson,
       signCompany: form.value.signCompany,
-      lines: form.value.lines.map((l: any) => ({ lineId: l.lineId, requestDate: l.requestDate, productId: l.productId }))
+      lines: form.value.lines.map((l: any) => ({ lineId: l.lineId, requestDate: l.requestDate, productId: isExternal.value ? undefined : l.productId }))
     })
     visible.value = false
     emit('success')

@@ -66,11 +66,13 @@
           <el-table-column label="产品编码" align="center" prop="productCode" width="140" />
           <el-table-column label="产品名称" align="center" prop="productName" min-width="140" />
           <el-table-column v-if="isExternalSource" label="MES产品名称" align="center" prop="mesProductName" min-width="140">
-            <template #default="s">{{ s.row.mesProductName || '-' }}</template>
+            <template #default="s">{{ isExternalAccepted ? (s.row.mesProductName || '-') : '-' }}</template>
           </el-table-column>
           <el-table-column label="产品尺寸" align="center" width="130">
             <template #default="s">{{ s.row.productSize || s.row.productSpc || '-' }}</template>
           </el-table-column>
+          <el-table-column label="材质及工艺" align="left" prop="printingReq" min-width="260" />
+          <el-table-column label="包装方式" align="left" prop="packageReq" min-width="220" />
           <el-table-column label="数量" align="center" prop="quantity" width="90" />
           <el-table-column label="单位" align="center" prop="unitName" width="70" />
           <el-table-column label="单价" align="center" prop="unitPrice" width="90" />
@@ -82,10 +84,8 @@
           <el-table-column label="需求交期" align="center" width="110">
             <template #default="s">{{ fmtDate(s.row.requestDate) }}</template>
           </el-table-column>
-          <el-table-column label="材质及工艺" align="left" prop="printingReq" min-width="260" />
-          <el-table-column label="包装方式" align="left" prop="packageReq" min-width="220" />
           <el-table-column label="工艺路线" align="center" prop="routeName" min-width="130">
-            <template #default="s">{{ s.row.routeName || '-' }}</template>
+            <template #default="s">{{ isExternalSource && !isExternalAccepted ? '-' : (s.row.routeName || '-') }}</template>
           </el-table-column>
         </el-table>
       </el-card>
@@ -179,6 +179,8 @@ const signCompanyText = computed(() => {
 const sourceText = computed(() => ({ 1: '直接新增', 2: 'CRM系统', 3: 'ERP系统' }[String(order.value.source)] || '-'))
 /** 外部来源单据（ERP/SRM）才有「源产品名称 vs MES 产品名称」两列 */
 const isExternalSource = computed(() => ['ERP', 'SRM'].includes(order.value.sourceSystem || ''))
+/** 外部单据未接单前尚未生成 MES 产品/工艺路线，不展示预匹配结果 */
+const isExternalAccepted = computed(() => !['PENDING_ACCEPT', 'REJECTED'].includes(order.value.status || ''))
 
 function fmtDate(v?: string): string {
   return v ? proxy.parseTime(v, '{y}-{m}-{d}') : '-'
