@@ -116,7 +116,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         left join qxx_pro_route_process rp on rp.route_id = t.route_id and rp.process_id = t.process_id
         <where>
             and t.del_flag = '0'
-            t.status = 'PRODUCING'
+            and t.status = 'PRODUCING'
             and t.workstation_code != 'VENDOR'
             and wo.status in ('PREPARE', 'PRODUCING')
             <if test="workorderCode != null and workorderCode != ''">
@@ -156,7 +156,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         inner join qxx_pro_workorder wo on wo.workorder_id = t.workorder_id
         <where>
             and t.del_flag = '0'
-            t.status = 'PRODUCING'
+            and t.status = 'PRODUCING'
             and wo.status in ('PREPARE', 'PRODUCING')
             <!-- 任务负责人优先；任务未设置负责人时回退工单负责人 -->
             and (t.worker_id = #{userId} or t.leader_id = #{userId}

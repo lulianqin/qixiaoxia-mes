@@ -64,7 +64,7 @@
         <el-button v-if="canComplete(s.row)" link type="success" size="small"
           @click.stop="emit('action', s.row, 'COMPLETE')" v-hasPermi="['mes:pro:task:complete']">完成</el-button>
         <el-button link type="primary" size="small" @click.stop="emit('edit', s.row)" v-hasPermi="['mes:pro:task:edit']">编辑</el-button>
-        <el-button link type="primary" size="small" @click.stop="emit('qrcode', s.row)" v-hasPermi="['mes:pro:card:query']">二维码</el-button>
+        <el-button link type="primary" size="small" @click.stop="emit('qrcode', s.row)" v-hasPermi="['mes:pro:card:query']">工序码</el-button>
         <el-button link type="primary" size="small" @click.stop="emit('process-board', s.row)">工序看板</el-button>
         <el-button v-if="!isFinal(s.row)" link type="danger" size="small"
           @click.stop="emit('action', s.row, 'CANCEL')" v-hasPermi="['mes:pro:task:cancel']">取消</el-button>

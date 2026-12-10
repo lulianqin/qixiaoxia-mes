@@ -32,6 +32,9 @@
             搜索「Insecure origins treated as secure」，启用并填入
             {{ currentOrigin }} 后重启浏览器。
           </text>
+          <text class="error-hint">
+            更简单的方式：直接用手机相机或微信「扫一扫」二维码，会自动打开对应页面，无需页内相机。
+          </text>
         </view>
       </view>
       <view class="tip-card">

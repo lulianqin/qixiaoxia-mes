@@ -38,13 +38,16 @@
         <template #header>
           <div class="card-head">
             <span>工序进度（{{ tasks.length }}）</span>
-            <el-button link type="primary" icon="Plus" size="small" @click="goAddTask" v-hasPermi="['mes:pro:task:add']">新增任务</el-button>
+            <div>
+              <el-button link type="primary" icon="Grid" size="small" @click="openCardQr" v-hasPermi="['mes:pro:card:query']">流转卡二维码</el-button>
+              <el-button link type="primary" icon="Plus" size="small" @click="goAddTask" v-hasPermi="['mes:pro:task:add']">新增任务</el-button>
+            </div>
           </div>
         </template>
         <el-tabs v-model="activeTab" @tab-change="onTabChange">
           <el-tab-pane label="工序进度" name="process">
             <WorkorderProcessProgress :rows="tasks"
-              @edit="openTaskEdit" @report="goFeedback" @action="quickStatus" @process-board="goProcess" @qrcode="openCardQr" />
+              @edit="openTaskEdit" @report="goFeedback" @action="quickStatus" @process-board="goProcess" @qrcode="openTaskQr" />
           </el-tab-pane>
           <el-tab-pane label="甘特图（实际叠加）" name="gantt">
             <div v-loading="ganttLoading" class="gantt-wrap">
@@ -195,6 +198,7 @@
     <OutsourceOrderCreateDialog v-model="outsourceOpen" :workorder-id="workorderId" @success="load" />
     <TaskQuickEditDialog ref="taskEditRef" v-model="taskEditOpen" @success="load" />
     <CardQrDialog v-model="qrOpen" :workorder-id="workorderId" />
+    <TaskQrDialog v-model="taskQrOpen" :task="qrTask" :workorder-code="wo.workorderCode" />
     <ExceptionCreateDialog ref="exceptionRef" @success="load" />
   </div>
 </template>
@@ -213,6 +217,7 @@ import WorkorderProcessProgress from './components/WorkorderProcessProgress.vue'
 import WorkorderMaterialPanel from './components/WorkorderMaterialPanel.vue'
 import TaskQuickEditDialog from './components/TaskQuickEditDialog.vue'
 import CardQrDialog from './components/CardQrDialog.vue'
+import TaskQrDialog from './components/TaskQrDialog.vue'
 import ExceptionCreateDialog from '../exception/components/ExceptionCreateDialog.vue'
 import GanttChart from '@/components/GanttChart/index.vue'
 
@@ -234,6 +239,8 @@ const outsourceOpen = ref(false)
 const taskEditOpen = ref(false)
 const taskEditRef = ref()
 const qrOpen = ref(false)
+const taskQrOpen = ref(false)
+const qrTask = ref<any>(null)
 const exceptionRef = ref()
 const activeTab = ref('process')
 const ganttTasks = ref<any[]>([])
@@ -308,6 +315,8 @@ function goProcess(t: any) { router.push({ path: '/mes/pro/process_board', query
 function openOutsource() { outsourceOpen.value = true }
 function openTaskEdit(row: any) { taskEditRef.value?.open(row.taskId) }
 function openCardQr() { qrOpen.value = true }
+/** 工序任务码：扫该码直达对应工序报工页 */
+function openTaskQr(row: any) { qrTask.value = row; taskQrOpen.value = true }
 /** 跳转排产任务页并预填当前工单，新增工序任务 */
 function goAddTask() { router.push({ path: '/mes/pro/task', query: { add: '1', workorderId: String(workorderId.value) } }) }
 /** 跳转报工页并自动带入该工序任务 */

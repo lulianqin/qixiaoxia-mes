@@ -101,6 +101,7 @@ import { ElMessage } from 'element-plus'
 import { generateFlowSheet, getFlowSheet, exportFlowSheet, saveFlowSheet } from '@/api/mes/pro/workorder'
 import { getDicts } from '@/api/system/dict/data'
 import { checkPermi } from '@/utils/permission'
+import { buildWorkorderUrl } from '@/utils/qrPayload'
 
 interface FlowSheetAttr {
   attrCode: string
@@ -123,6 +124,11 @@ const wo = computed<any>(() => data.value.workorder || {})
 const productAttrs = computed<FlowSheetAttr[]>(() => data.value.productAttrs || [])
 const productionAttrs = computed<FlowSheetAttr[]>(() => data.value.productionAttrs || [])
 const qrContent = computed(() => wo.value.productionNo || wo.value.workorderCode || '')
+/** 二维码编码移动端报工页 URL，手机相机/微信扫一扫可直接打开对应页面 */
+const qrPayload = computed(() => {
+  const code = wo.value.workorderCode
+  return code ? buildWorkorderUrl(code) : qrContent.value
+})
 /** 订单类型字典：工单 orderType 存的是 ERP 源订单类型值（0~4） */
 const orderTypeOptions = ref<any[]>([])
 const orderTypeLabel = computed(() => {
@@ -180,8 +186,8 @@ async function init() {
     await generateFlowSheet({ workorderId: props.workorderId })
     const res: any = await getFlowSheet(props.workorderId)
     applyData(res.data || {})
-    if (qrContent.value) {
-      qrUrl.value = await QRCode.toDataURL(qrContent.value, { width: 120, margin: 1 })
+    if (qrPayload.value) {
+      qrUrl.value = await QRCode.toDataURL(qrPayload.value, { width: 120, margin: 1 })
     }
   } catch (e) {
     // 拦截器已提示

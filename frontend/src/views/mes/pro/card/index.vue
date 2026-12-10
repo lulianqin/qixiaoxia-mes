@@ -222,7 +222,7 @@
     <!-- 二维码弹窗 -->
     <el-dialog title="流转卡二维码" v-model="qrOpen" width="340px" append-to-body>
       <div v-if="qrRow" style="text-align:center">
-        <QrCode :payload="buildCardPayload(qrRow.cardCode)" :size="240" />
+        <QrCode :payload="buildCardUrl(qrRow.cardCode)" :size="240" />
         <div style="margin-top:12px;font-size:18px;font-weight:bold">{{ qrRow.cardCode }}</div>
         <div style="color:#999;margin-top:4px">{{ qrRow.itemName }}</div>
       </div>
@@ -244,7 +244,7 @@ import { listCardProcessByCardId } from '@/api/mes/pro/cardprocess'
 import { genSerialCode } from '@/api/mes/sys/autocoderule'
 import workorderSelect from '@/components/workorderSelect/single.vue'
 import QrCode from '@/components/QrCode/index.vue'
-import { buildCardPayload } from '@/utils/qrPayload'
+import { buildCardUrl } from '@/utils/qrPayload'
 import { printQrLabels, LABEL_SPECS, labelSpecKey } from '@/utils/labelPrint'
 
 const { proxy } = getCurrentInstance() as any
@@ -532,7 +532,7 @@ function handleQrCode(row: any) {
 
 function cardLabelItems(rows: any[]) {
   return rows.map(c => ({
-    payload: buildCardPayload(c.cardCode),
+    payload: buildCardUrl(c.cardCode),
     headline: c.cardCode || '',
     fields: [
       `${c.itemName || ''} ${c.specification || ''}`.trim(),

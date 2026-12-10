@@ -31,7 +31,14 @@ list.forEach(item => {
         if (checkWhite(to.url)) {
           return true
         }
-        uni.reLaunch({ url: loginPage })
+        // 保留当前访问目标（如扫码直达的报工页 URL），登录成功后回到该页
+        let redirect = ''
+        // #ifdef H5
+        const hash = window.location.hash || ''
+        redirect = hash.startsWith('#/') ? hash.substring(1) : ''
+        // #endif
+        const needRedirect = redirect && redirect !== '/' && !redirect.startsWith('/pages/login')
+        uni.reLaunch({ url: loginPage + (needRedirect ? '?redirect=' + encodeURIComponent(redirect) : '') })
         return false
       }
     },

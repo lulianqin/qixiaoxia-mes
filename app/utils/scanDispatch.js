@@ -1,6 +1,21 @@
 import { parseQrPayload } from '@/utils/qrPayload'
 
 /**
+ * 从扫码得到的移动端 URL 中提取应用内路由。
+ * 如 http://host/app/#/pages/mes/pro/report?workorderCode=xx → /pages/mes/pro/report?workorderCode=xx
+ *
+ * @param {string} raw 原始码串
+ * @returns {string|null} 应用内路由；非移动端页面 URL 返回 null
+ */
+export function extractAppRoute(raw) {
+  if (typeof raw !== 'string' || !/^https?:\/\//i.test(raw)) return null
+  const idx = raw.indexOf('#/')
+  if (idx < 0) return null
+  const route = raw.slice(idx + 1)
+  return route.startsWith('/pages/') ? route : null
+}
+
+/**
  * 把扫到/手输的原始码解析成跳转目标。
  * 纯函数，H5 输入页与 APP/小程序扫码共用，保证分发逻辑一致。
  *
@@ -11,6 +26,11 @@ import { parseQrPayload } from '@/utils/qrPayload'
  *   toast  — 不支持时需要提示用户的文案；url 非空时为 null
  */
 export function resolveTarget(raw) {
+  // 二维码直接编码移动端页面 URL：扫码后按 URL 内的路由跳转
+  const appRoute = extractAppRoute(raw)
+  if (appRoute) {
+    return { url: appRoute, payload: null, toast: null }
+  }
   const payload = parseQrPayload(raw)
   // 非本系统码：当作裸工单/卡号，交报工页处理
   if (!payload) {

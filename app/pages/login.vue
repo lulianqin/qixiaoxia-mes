@@ -14,6 +14,14 @@
         <view class="iconfont icon-password icon"></view>
         <input v-model="loginForm.password" type="password" class="input" placeholder="请输入密码" maxlength="20" />
       </view>
+      <view class="remember-row">
+        <checkbox-group @change="onRememberChange">
+          <label class="remember-label">
+            <checkbox value="1" :checked="rememberMe" class="remember-check" />
+            <text class="remember-text">记住密码</text>
+          </label>
+        </checkbox-group>
+      </view>
       <view class="input-item flex align-center" style="width: 60%;margin: 0px;" v-if="captchaEnabled">
         <view class="iconfont icon-code icon"></view>
         <input v-model="loginForm.code" type="number" class="input" placeholder="请输入验证码" maxlength="4" />
@@ -54,12 +62,45 @@
   const register = ref(false)
   // 登录请求进行中标志：防止重复点击 + 保证 loading 只开关一次
   const logging = ref(false)
+  // 记住密码（与 PC 端一致，勾选后本地保存账号密码，下次自动回填）
+  const rememberMe = ref(false)
+  const REMEMBER_KEY = "qxx:login:remember"
+  // 登录后回跳目标（扫码直达页面时由路由守卫带入）
+  let redirectUrl = ""
   const loginForm = ref({
-    username: "admin",
-    password: "admin123",
+    username: "",
+    password: "",
     code: "",
     uuid: ""
   })
+
+  /** 回填上次勾选「记住密码」时保存的账号密码 */
+  function loadRemember() {
+    try {
+      const saved = uni.getStorageSync(REMEMBER_KEY)
+      if (saved && saved.username) {
+        loginForm.value.username = saved.username
+        loginForm.value.password = saved.password || ""
+        rememberMe.value = true
+      }
+    } catch (e) {
+      // 本地缓存不可用时忽略，按空表单处理
+    }
+  }
+
+  /** 勾选状态变化 */
+  function onRememberChange(e) {
+    rememberMe.value = !!(e.detail.value && e.detail.value.length)
+  }
+
+  /** 勾选则保存账号密码，未勾选则清空 */
+  function saveRemember() {
+    if (rememberMe.value) {
+      uni.setStorageSync(REMEMBER_KEY, { username: loginForm.value.username, password: loginForm.value.password })
+    } else {
+      uni.removeStorageSync(REMEMBER_KEY)
+    }
+  }
 
   // 用户注册
   function handleUserRegister() {
@@ -99,6 +140,7 @@
     } else if (loginForm.value.code === "" && captchaEnabled.value) {
       proxy.$modal.msgError("请输入验证码")
     } else {
+      saveRemember()
       logging.value = true
       // mask: true 阻止 loading 期间点击穿透导致重复登录
       uni.showLoading({ title: "登录中，请耐心等待...", mask: true })
@@ -122,22 +164,35 @@
   // 登录成功后获取用户信息并跳转
   function loginSuccess() {
     return useUserStore().getInfo().then(() => {
-      proxy.$tab.reLaunch('/pages/index')
+      proxy.$tab.reLaunch(redirectUrl || '/pages/index')
     }).catch(() => {
       // getInfo 失败（网络异常等）不能让用户卡在登录页无反馈
       proxy.$modal.msgError('获取用户信息失败，请重试')
     })
   }
 
-  onLoad(() => {
+  // 解析 redirect 参数（兼容已解码/未解码两种形式）
+  function resolveRedirect(options) {
+    const raw = options && options.redirect
+    if (!raw) return ""
+    try {
+      return decodeURIComponent(raw)
+    } catch (e) {
+      return raw
+    }
+  }
+
+  onLoad((options) => {
+    redirectUrl = resolveRedirect(options)
     //#ifdef H5
     if (getToken()) {
-      proxy.$tab.reLaunch('/pages/index')
+      proxy.$tab.reLaunch(redirectUrl || '/pages/index')
     }
     //#endif
   })
 
   getCode()
+  loadRemember()
 </script>
 
 <style lang="scss" scoped>
@@ -194,6 +249,27 @@
       .login-btn {
         margin-top: 40px;
         height: 45px;
+      }
+
+      .remember-row {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        margin: -10px 0 0 10px;
+
+        .remember-label {
+          display: flex;
+          align-items: center;
+        }
+
+        .remember-check {
+          transform: scale(0.7);
+        }
+
+        .remember-text {
+          font-size: 13px;
+          color: #666;
+        }
       }
       
       .reg {
