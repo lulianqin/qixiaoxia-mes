@@ -635,7 +635,7 @@ public class SalOrderServiceImpl implements ISalOrderService
         return hit;
     }
 
-    /** 按销售明细自动创建 MES 物料：名称/规格/单位取外部单据，编码优先沿用 ERP 编码 */
+    /** 按销售明细自动创建 MES 物料：名称/规格/单位取外部单据；无外部编码时由 MES 生成正式编码 */
     private MdItem createItemFromLine(SalOrderLine line, String trimmedName)
     {
         String unitName = StringUtils.isNotEmpty(line.getUnitName())
@@ -954,7 +954,8 @@ public class SalOrderServiceImpl implements ISalOrderService
         // 产品名称保留 ERP 采购单名称（对单口径一致），映射到的 MES 物料名称另存 mes_product_name
         line.setProductName(dto.getProductName());
         line.setProductPhoto(dto.getProductPhoto());
-        line.setProductCode(dto.getProductCode());
+        // ERP/SRM 的 productCode 实际传的是产品分类（如「纸袋」「柔印机制袋」），不是产品编码，
+        // 不能落成 MES 产品编码；接单匹配到 MES 物料后再回填其正式编码
         // 产品尺寸：ERP 可能只传 productSpec 或 productSize，两者互为兜底，保证 MES 侧有值
         line.setProductSpc(StringUtils.isNotEmpty(dto.getProductSpec())
                 ? dto.getProductSpec() : dto.getProductSize());

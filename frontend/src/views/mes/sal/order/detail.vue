@@ -63,7 +63,9 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="产品编码" align="center" prop="productCode" width="140" />
+          <el-table-column label="产品编码" align="center" prop="productCode" width="140">
+            <template #default="s">{{ s.row.productCode || '-' }}</template>
+          </el-table-column>
           <el-table-column label="产品名称" align="center" prop="productName" min-width="140" />
           <el-table-column v-if="isExternalSource" label="MES产品名称" align="center" prop="mesProductName" min-width="140">
             <template #default="s">{{ isExternalAccepted ? (s.row.mesProductName || '-') : '-' }}</template>
