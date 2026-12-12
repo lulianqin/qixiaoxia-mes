@@ -222,6 +222,51 @@
             </el-table-column>
           </el-table>
         </el-tab-pane>
+
+        <!-- Tab4: 生产属性（按工艺路线配置，未配置时回退产品分类） -->
+        <el-tab-pane label="生产属性" name="attr" v-if="form.routeId != null">
+          <el-alert type="info" :closable="false" show-icon style="margin-bottom:10px"
+            title="同一产品分类下柔印/胶印等不同工艺路线的生产属性表单不同，故在此按路线配置；未配置的路线自动回退产品分类的生产属性。" />
+          <el-row :gutter="10" class="mb8">
+            <el-col :span="8">
+              <el-select v-model="addAttrId" filterable clearable placeholder="选择已有生产属性" style="width:100%">
+                <el-option v-for="a in attrDefOptions" :key="a.attrId"
+                  :label="(a.attrName || '') + ' (' + (a.attrCode || '') + ')'" :value="a.attrId" />
+              </el-select>
+            </el-col>
+            <el-col :span="1.5">
+              <el-button type="primary" plain icon="Plus" size="small" @click="addAttrToRoute" v-if="optType !== 'view'">添加属性</el-button>
+            </el-col>
+            <el-col :span="1.5">
+              <el-button type="success" plain icon="Check" size="small" @click="submitRouteAttr" v-if="optType !== 'view'">保存配置</el-button>
+            </el-col>
+          </el-row>
+          <el-table :data="attrBindList" v-loading="attrBindLoading">
+            <el-table-column label="属性名称" prop="attrName" min-width="140" :show-overflow-tooltip="true" />
+            <el-table-column label="属性编码" prop="attrCode" min-width="150" :show-overflow-tooltip="true" />
+            <el-table-column label="控件" prop="widgetType" width="110" />
+            <el-table-column label="单位" prop="attrUnit" width="90" />
+            <el-table-column label="必填" width="80" align="center">
+              <template #default="scope">
+                <el-switch v-model="scope.row.required" active-value="1" inactive-value="0" :disabled="optType === 'view'" />
+              </template>
+            </el-table-column>
+            <el-table-column label="排序" width="110" align="center" v-if="optType !== 'view'">
+              <template #default="scope">
+                <el-button link type="primary" :disabled="scope.$index === 0" @click="moveRouteAttr(scope.$index, -1)">上移</el-button>
+                <el-button link type="primary" :disabled="scope.$index === attrBindList.length - 1" @click="moveRouteAttr(scope.$index, 1)">下移</el-button>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="80" align="center" v-if="optType !== 'view'">
+              <template #default="scope">
+                <el-button link type="danger" @click="removeRouteAttr(scope.$index)">移除</el-button>
+              </template>
+            </el-table-column>
+            <template #empty>
+              <span style="color:#909399;font-size:12px">未配置，工单生产属性将回退产品分类配置</span>
+            </template>
+          </el-table>
+        </el-tab-pane>
       </el-tabs>
 
       <template #footer>
@@ -506,7 +551,7 @@
 </template>
 
 <script>
-import { listRoute, getRoute, delRoute, addRoute, copyRoute, updateRoute } from '@/api/mes/pro/proroute'
+import { listRoute, getRoute, delRoute, addRoute, copyRoute, updateRoute, getRouteAttrBind, saveRouteAttrBind } from '@/api/mes/pro/proroute'
 import { listRouteProcessByRouteId, addRouteProcess, updateRouteProcess, delRouteProcess } from '@/api/mes/pro/routeprocess'
 import { listRouteProductByRouteId, addRouteProduct, updateRouteProduct, delRouteProduct } from '@/api/mes/pro/routeproduct'
 import { listRouteProductBomByRouteId, addRouteProductBom, updateRouteProductBom, delRouteProductBom } from '@/api/mes/pro/routeproductbom'
@@ -517,6 +562,7 @@ import { listAllVendor } from '@/api/mes/md/vendor'
 import { genSerialCode } from '@/api/mes/sys/autocoderule'
 import { getDicts } from '@/api/system/dict/data'
 import { listUserOptions } from '@/api/system/user'
+import { listAttrDef } from '@/api/mes/md/attr'
 import ItemSelect from '@/components/itemSelect/single.vue'
 
 export default {
@@ -536,6 +582,8 @@ export default {
       rpOpen: false, rpTitle: '', rpForm: {},
       // 关联产品搜索
       productSearchKey: '',
+      // 生产属性配置（按路线）
+      attrBindList: [], attrDefOptions: [], attrBindLoading: false, addAttrId: null,
       // 销售订单类型字典(mes_sal_order_type), 绑定维度用
       orderTypeOptions: [],
       unitOptions: [],
@@ -573,7 +621,7 @@ export default {
       prodRules: { itemId: [{ required: true, message: '产品物料不能为空', trigger: 'blur' }], quantity: [{ required: true, message: '批量不能为空', trigger: 'blur' }] },
     }
   },
-  created() { this.getList(); this.loadAllProcess(); this.loadOrderTypeDict(); this.loadUnitDict() },
+  created() { this.getList(); this.loadAllProcess(); this.loadOrderTypeDict(); this.loadUnitDict(); this.loadAttrDict() },
   computed: {
     filteredProductList() {
       if (!this.productSearchKey) return this.productList
@@ -633,6 +681,7 @@ export default {
     reset() {
       this.form = { routeId: null, routeCode: null, routeName: null, routeDesc: null, ownerId: null, ownerName: null, clearOwner: null, enableFlag: '1', remark: null }
       this.autoGenFlag = false; this.activeTab = 'base'; this.processList = []; this.productList = []; this.productSearchKey = ''
+      this.attrBindList = []; this.addAttrId = null
     },
     handleQuery() { this.queryParams.pageNum = 1; this.getList() },
     resetQuery() { this.$refs.queryForm?.resetFields(); this.handleQuery() },
@@ -640,11 +689,11 @@ export default {
     handleAdd() { this.reset(); this.open = true; this.title = '新增工艺路线'; this.optType = 'add' },
     handleView(row) {
       this.reset(); const id = row.routeId || this.ids[0]
-      getRoute(id).then(r => { this.form = r.data; this.echoOwner(); this.open = true; this.title = '查看工艺路线'; this.optType = 'view'; this.loadProcessList(id); this.loadProductList(id) })
+      getRoute(id).then(r => { this.form = r.data; this.echoOwner(); this.open = true; this.title = '查看工艺路线'; this.optType = 'view'; this.loadProcessList(id); this.loadProductList(id); this.loadRouteAttrBind(id) })
     },
     handleUpdate(row) {
       this.reset(); const id = row.routeId || this.ids[0]
-      getRoute(id).then(r => { this.form = r.data; this.echoOwner(); this.open = true; this.title = '修改工艺路线'; this.optType = 'edit'; this.loadProcessList(id); this.loadProductList(id) })
+      getRoute(id).then(r => { this.form = r.data; this.echoOwner(); this.open = true; this.title = '修改工艺路线'; this.optType = 'edit'; this.loadProcessList(id); this.loadProductList(id); this.loadRouteAttrBind(id) })
     },
     submitForm() {
       this.$refs.form.validate(valid => {
@@ -776,6 +825,51 @@ export default {
       this.prodForm.unitName = row.unitName
     },
     loadProductList(routeId) { this.productLoading = true; listRouteProductByRouteId(routeId).then(r => { this.productList = r.data || []; this.productLoading = false }).catch(() => { this.productLoading = false }) },
+    // ==================== 生产属性配置（按路线） ====================
+    /** 全局属性字典中可用于生产属性（PRODUCTION 域）的选项 */
+    loadAttrDict() {
+      return listAttrDef({ enableFlag: '1', pageNum: 1, pageSize: 500 }).then(r => {
+        this.attrDefOptions = (r.rows || []).filter(a => (a.attrScope || 'PRODUCT') === 'PRODUCTION')
+      }).catch(() => {})
+    },
+    loadRouteAttrBind(routeId) {
+      this.attrBindList = []
+      if (!routeId) return
+      this.attrBindLoading = true
+      getRouteAttrBind(routeId).then(r => {
+        this.attrBindList = (r.data || []).map(a => ({ ...a, required: a.required || '0' }))
+      }).finally(() => { this.attrBindLoading = false })
+    },
+    addAttrToRoute() {
+      if (!this.addAttrId) { this.$modal.msgWarning('请选择要添加的生产属性'); return }
+      const def = this.attrDefOptions.find(a => a.attrId === this.addAttrId)
+      if (!def) return
+      if (this.attrBindList.some(b => b.attrId === def.attrId)) { this.$modal.msgWarning('该属性已添加'); return }
+      this.attrBindList.push({
+        attrId: def.attrId, attrCode: def.attrCode, attrName: def.attrName,
+        attrType: def.attrType, attrScope: def.attrScope, widgetType: def.widgetType,
+        attrUnit: def.attrUnit, required: def.required || '0'
+      })
+      this.addAttrId = null
+    },
+    removeRouteAttr(idx) { this.attrBindList.splice(idx, 1) },
+    /** 调整属性展示顺序，保存时按当前顺序写入 sort_order */
+    moveRouteAttr(idx, delta) {
+      const target = idx + delta
+      if (target < 0 || target >= this.attrBindList.length) return
+      const list = this.attrBindList.slice()
+      const moved = list.splice(idx, 1)[0]
+      list.splice(target, 0, moved)
+      this.attrBindList = list
+    },
+    submitRouteAttr() {
+      if (!this.form.routeId) return
+      const binds = this.attrBindList.map((b, i) => ({ attrId: b.attrId, required: b.required || '0', sortOrder: i }))
+      saveRouteAttrBind({ routeId: this.form.routeId, binds }).then(() => {
+        this.$modal.msgSuccess('生产属性配置已保存')
+        this.loadRouteAttrBind(this.form.routeId)
+      })
+    },
     handleAddProduct() {
       this.prodForm = { routeId: this.form.routeId, itemId: null, itemCode: null, itemName: null, specification: null, unitOfMeasure: null, unitName: null, quantity: 1, productionTime: 1, timeUnitType: 'MINUTE', applyOrderType: null, applyOutsource: null, applyPackage: null, isDefault: 'N', remark: null }
       this.prodTitle = '关联产品'; this.prodOpen = true

@@ -208,6 +208,10 @@ export default {
       if (!this.twForm.quantity) { this.$modal.msgWarning('请输入计划数量'); return }
       this.twStep = 2
     },
+    /** 印刷要求合并值「材质；印刷」，与后端 joinMaterialPrinting 保持一致 */
+    joinMaterialPrinting(material, printingMode) {
+      return [material, printingMode].map(v => String(v ?? '').trim()).filter(Boolean).join('；')
+    },
     twSelectLine(line) {
       const seq = ++this.twReqSeq
       this.twForm.lineId = line.lineId; this.twForm.quantity = line.quantityConvertible
@@ -217,7 +221,10 @@ export default {
       this.twForm.createSkuVariant = false; this.twForm.skuCode = ''; this.twForm.skuName = ''
       // 客户PO号/备注默认带出：行级快照优先，否则回落订单头（客户PO号、订单备注在订单头上维护）
       const head = this.twOrderInfo || {}
-      this.twForm.productSize = line.productSize || ''; this.twForm.ropeSpec = line.ropeSpec || ''; this.twForm.printingReq = line.printingReq || ''; this.twForm.packageReq = line.packageReq || ''
+      this.twForm.productSize = line.productSize || ''; this.twForm.ropeSpec = line.ropeSpec || ''
+      // 印刷要求 = 销售明细的 材质；印刷（新字段为空时回退旧合并值）
+      this.twForm.printingReq = this.joinMaterialPrinting(line.material, line.printingMode) || line.printingReq || ''
+      this.twForm.packageReq = line.packageReq || ''
       this.twForm.clientOrderCode = line.clientOrderCode || head.clientOrderCode || ''
       this.twForm.remark = head.productionRemark || head.remark || ''
       this.twBomList = []; this.twParamList = []; this.twRouteProcesses = []

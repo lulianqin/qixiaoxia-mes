@@ -255,6 +255,7 @@ public class ProWorkorderFullServiceImpl implements IProWorkorderFullService
         wo.setClientOrderCode(src.getClientOrderCode());
         wo.setProductSize(src.getProductSize());
         wo.setPrintingReq(src.getPrintingReq());
+        wo.setCraftReq(src.getCraftReq());
         wo.setRopeSpec(src.getRopeSpec());
         wo.setPackageReq(src.getPackageReq());
         wo.setShippingReq(src.getShippingReq());

@@ -57,6 +57,17 @@ public class SalOrderLine extends BaseEntity
 
     private String spacing;
     private String productSize;
+
+    /** 材质（ERP 采购单来源订单明细 Material） */
+    private String material;
+
+    /** 印刷（ERP 采购单来源订单明细 PrintingMode） */
+    private String printingMode;
+
+    /** 工艺（ERP 采购单来源订单明细 ProcessTxt） */
+    private String processTxt;
+
+    /** 合并展示值「材质；印刷」，保留旧字段兼容历史数据与产品建档 */
     private String printingReq;
     private String ropeSpec;
     private String packageReq;
@@ -119,6 +130,12 @@ public class SalOrderLine extends BaseEntity
     public void setSpacing(String v) { this.spacing = v; }
     public String getProductSize() { return productSize; }
     public void setProductSize(String v) { this.productSize = v; }
+    public String getMaterial() { return material; }
+    public void setMaterial(String v) { this.material = v; }
+    public String getPrintingMode() { return printingMode; }
+    public void setPrintingMode(String v) { this.printingMode = v; }
+    public String getProcessTxt() { return processTxt; }
+    public void setProcessTxt(String v) { this.processTxt = v; }
     public String getPrintingReq() { return printingReq; }
     public void setPrintingReq(String v) { this.printingReq = v; }
     public String getRopeSpec() { return ropeSpec; }

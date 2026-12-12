@@ -58,9 +58,13 @@
         <tr>
           <td class="label">印刷要求</td>
           <td class="value" colspan="4"><el-input v-model="form.printingReq" type="textarea" :autosize="{ minRows: 2, maxRows: 6 }" /></td>
-          <td class="img" rowspan="3">
+          <td class="img" rowspan="4">
             <img v-if="wo.productImage" class="prod-img" :src="absUrl(wo.productImage)" alt="产品图片"/>
           </td>
+        </tr>
+        <tr>
+          <td class="label">工艺要求</td>
+          <td class="value" colspan="4"><el-input v-model="form.craftReq" type="textarea" :autosize="{ minRows: 2, maxRows: 6 }" /></td>
         </tr>
         <tr>
           <td class="label">包装要求</td>
@@ -141,7 +145,7 @@ const canSave = computed(() => checkPermi(['mes:pro:workorder:flowSheetSave']))
 
 /** 流转单可编辑字段 */
 const form = reactive<any>({
-  printingReq: '', packageReq: '', shippingReq: '', processFlow: '', remark: ''
+  printingReq: '', craftReq: '', packageReq: '', shippingReq: '', processFlow: '', remark: ''
 })
 /** 属性值：attrCode -> 值（产品属性 + 生产属性统一存放，保存时回写 lineAttrs） */
 const attrValues = reactive<Record<string, any>>({})
@@ -166,6 +170,7 @@ function absUrl(url?: string) {
 function applyData(res: any) {
   data.value = res || {}
   form.printingReq = wo.value.printingReq || ''
+  form.craftReq = wo.value.craftReq || ''
   form.packageReq = wo.value.packageReq || ''
   form.shippingReq = wo.value.shippingReq || ''
   form.processFlow = wo.value.processFlow || ''
@@ -203,6 +208,7 @@ async function handleSave() {
   try {
     await saveFlowSheet(props.workorderId, {
       printingReq: form.printingReq,
+      craftReq: form.craftReq,
       packageReq: form.packageReq,
       shippingReq: form.shippingReq,
       processFlow: form.processFlow,
@@ -279,8 +285,9 @@ const sheetHtml = computed(() => {
     ${attrRows}
     <tr>
       <td class="label">印刷要求</td><td class="value" colspan="4">${safe(wo.value.printingReq)}</td>
-      <td class="img" rowspan="3">${productImg}</td>
+      <td class="img" rowspan="4">${productImg}</td>
     </tr>
+    ${reqRow('工艺要求', wo.value.craftReq)}
     ${reqRow('包装要求', wo.value.packageReq)}
     ${reqRow('发货要求', wo.value.shippingReq)}
     ${fullRow('工艺流程', wo.value.processFlow)}

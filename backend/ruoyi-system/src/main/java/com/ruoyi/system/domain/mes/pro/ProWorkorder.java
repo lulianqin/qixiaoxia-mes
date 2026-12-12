@@ -53,6 +53,7 @@ public class ProWorkorder extends BaseEntity
     @Excel(name = "客户订单号") private String clientOrderCode;
     @Excel(name = "产品尺寸") private String productSize;
     @Excel(name = "印刷要求") private String printingReq;
+    @Excel(name = "工艺要求") private String craftReq;
     @Excel(name = "绳料规格") private String ropeSpec;
     @Excel(name = "包装要求") private String packageReq;
     @Excel(name = "发货要求") private String shippingReq;
@@ -205,6 +206,8 @@ public class ProWorkorder extends BaseEntity
     public void setProductSize(String v) { this.productSize = v; }
     public String getPrintingReq() { return printingReq; }
     public void setPrintingReq(String v) { this.printingReq = v; }
+    public String getCraftReq() { return craftReq; }
+    public void setCraftReq(String v) { this.craftReq = v; }
     public String getRopeSpec() { return ropeSpec; }
     public void setRopeSpec(String v) { this.ropeSpec = v; }
     public String getPackageReq() { return packageReq; }

@@ -154,16 +154,17 @@ public class ProFlowSheetExporter
         return e == null ? "" : e.getKey();
     }
 
-    /** 印刷/包装/发货（B:E 合并，F 列为产品图，占 3 行）+ 工艺流程/备注整行 */
+    /** 印刷/工艺/包装/发货（B:E 合并，F 列为产品图，占 4 行）+ 工艺流程/备注整行 */
     private static int writeRequirements(XSSFWorkbook wb, Sheet sheet, Styles style, int r, ProWorkorder wo)
     {
         int imageStart = r;
         r = labelValueRow(sheet, style, r, 30, "印刷要求", wo.getPrintingReq());
+        r = labelValueRow(sheet, style, r, 30, "工艺要求", wo.getCraftReq());
         r = labelValueRow(sheet, style, r, 30, "包装要求", wo.getPackageReq());
         r = labelValueRow(sheet, style, r, 30, "发货要求", wo.getShippingReq());
-        // 产品图固定占右侧 3 行（印刷/包装/发货），无图也保留合并区，保持模板版式
-        sheet.addMergedRegion(new CellRangeAddress(imageStart, imageStart + 2, 5, 5));
-        insertImage(wb, sheet, wo.getProductImage(), 5, imageStart, 6, imageStart + 3);
+        // 产品图固定占右侧 4 行（印刷/工艺/包装/发货），无图也保留合并区，保持模板版式
+        sheet.addMergedRegion(new CellRangeAddress(imageStart, imageStart + 3, 5, 5));
+        insertImage(wb, sheet, wo.getProductImage(), 5, imageStart, 6, imageStart + 4);
         r = fullRow(sheet, style, r, 40, "工艺流程", wo.getProcessFlow());
         return fullRow(sheet, style, r, 30, "备注", wo.getRemark());
     }

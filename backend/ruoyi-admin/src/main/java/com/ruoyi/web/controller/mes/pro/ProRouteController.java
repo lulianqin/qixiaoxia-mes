@@ -12,13 +12,16 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.system.domain.mes.pro.ProRoute;
+import com.ruoyi.system.domain.mes.pro.ProRouteAttrBindParam;
 import com.ruoyi.system.domain.mes.pro.ProRouteCopyRequest;
+import com.ruoyi.system.service.mes.pro.IProRouteAttrService;
 import com.ruoyi.system.service.mes.pro.IProRouteCopyService;
 import com.ruoyi.system.service.mes.pro.IProRouteService;
 import com.ruoyi.common.utils.poi.ExcelUtil;
@@ -39,6 +42,47 @@ public class ProRouteController extends BaseController
 
     @Autowired
     private IProRouteCopyService proRouteCopyService;
+
+    @Autowired
+    private IProRouteAttrService proRouteAttrService;
+
+    /**
+     * 查询工艺路线已绑定的生产属性（配置页用，不含回退）。
+     */
+    @PreAuthorize("@ss.hasPermi('mes:pro:proroute:attr')")
+    @GetMapping("/attrBind/{routeId}")
+    public AjaxResult attrBind(@PathVariable("routeId") Long routeId)
+    {
+        return success(proRouteAttrService.selectByRouteId(routeId));
+    }
+
+    /**
+     * 查询工艺路线有效的生产属性 schema（工单/流转单渲染用）。
+     * 路线未配置时按 productId 回退产品分类的生产属性。
+     */
+    @PreAuthorize("@ss.hasAnyPermi('mes:pro:proroute:query,mes:pro:workorder:add,mes:pro:workorder:edit,mes:pro:workorder:query,mes:sal:order:workorder')")
+    @GetMapping("/prodAttrSchema/{routeId}")
+    public AjaxResult prodAttrSchema(@PathVariable("routeId") Long routeId,
+                                     @RequestParam(value = "productId", required = false) Long productId)
+    {
+        return success(proRouteAttrService.selectProdAttrSchema(routeId, productId));
+    }
+
+    /**
+     * 全量保存工艺路线的生产属性绑定。
+     */
+    @PreAuthorize("@ss.hasPermi('mes:pro:proroute:attr')")
+    @Log(title = "工艺路线生产属性", businessType = BusinessType.UPDATE)
+    @PutMapping("/attrBind")
+    public AjaxResult saveAttrBind(@RequestBody ProRouteAttrBindParam param)
+    {
+        if (param.getRouteId() == null)
+        {
+            return AjaxResult.error("routeId 不能为空");
+        }
+        proRouteAttrService.saveBind(param.getRouteId(), param.getBinds());
+        return AjaxResult.success();
+    }
 
     /**
      * 查询工艺路线列表

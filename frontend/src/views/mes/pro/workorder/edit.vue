@@ -118,12 +118,19 @@
               <el-button v-if="!pageReadonly" type="primary" size="small" icon="MagicStick"
                 :loading="aiExtractLoading" style="margin-left:8px" @click="aiExtractAttrs(false)">AI 智能提取</el-button>
             </el-divider>
-            <ExtAttrForm :schema="attrSchema" v-model="form.lineAttrs" :readonly="pageReadonly" scope="PRODUCTION" :columns="3" sortable />
+            <ExtAttrForm :schema="productionSchema" v-model="form.lineAttrs" :readonly="pageReadonly" scope="PRODUCTION" :columns="3" sortable />
           </template>
           <el-row :gutter="12">
             <el-col :span="24">
               <el-form-item label="印刷要求">
                 <el-input v-model="form.printingReq" type="textarea" :autosize="{ minRows: 2 }" placeholder="如1色满版黑印刷" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row :gutter="12">
+            <el-col :span="24">
+              <el-form-item label="工艺要求">
+                <el-input v-model="form.craftReq" type="textarea" :autosize="{ minRows: 2 }" placeholder="如覆膜、烫金、压纹" />
               </el-form-item>
             </el-col>
           </el-row>
@@ -208,6 +215,7 @@
                 </div>
               </el-descriptions-item>
               <el-descriptions-item label="印刷要求" :span="2">{{ form.printingReq || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="工艺要求" :span="2">{{ form.craftReq || '-' }}</el-descriptions-item>
               <el-descriptions-item label="包装要求" :span="2">{{ form.packageReq || '-' }}</el-descriptions-item>
               <el-descriptions-item label="发货要求" :span="4">{{ form.shippingReq || '-' }}</el-descriptions-item>
             </el-descriptions>
@@ -261,7 +269,7 @@ import {
 } from '@/api/mes/pro/workorderFull'
 import { listOrder, getOrderDetail } from '@/api/mes/sal/order'
 import { listRouteProduct, getRouteProduct, resolveRouteProduct } from '@/api/mes/pro/routeproduct'
-import { listRoute } from '@/api/mes/pro/proroute'
+import { listRoute, getRouteProdAttrSchema } from '@/api/mes/pro/proroute'
 import { listRouteProcessByRouteId } from '@/api/mes/pro/routeprocess'
 import { listRouteProductBomByRouteId } from '@/api/mes/pro/routeproductbom'
 import { listAllProcess } from '@/api/mes/pro/process'
@@ -297,6 +305,8 @@ const routeOptions = ref<any[]>([])
 const processOptions = ref<any[]>([])
 const routeProcesses = ref<any[]>([])
 const attrSchema = ref<any[]>([])
+/** 生产属性 schema 按工艺路线配置（路线未配置时后端回退产品分类） */
+const productionSchema = ref<any[]>([])
 const orderTypeOptions = ref<any[]>([])
 /** 当前选中的工艺路线ID（下拉选项为全部可用路线，与产品无关） */
 const routeProductId = ref<number | null>(null)
@@ -343,11 +353,16 @@ function normalizeDateTime(v: any): string | null {
   return s.length === 10 ? s + ' 00:00:00' : s
 }
 
+/** 印刷要求合并值「材质；印刷」，与后端 joinMaterialPrinting 保持一致 */
+function joinMaterialPrinting(material?: string | null, printingMode?: string | null) {
+  return [material, printingMode].map(v => String(v ?? '').trim()).filter(Boolean).join('；')
+}
+
 const form = reactive<any>({
   workorderCode: null, workorderName: null, workorderType: 'SELF', orderSource: 'MANUAL',
   productId: null, productCode: null, productName: null, productSpc: null,
   unitOfMeasure: 'PCS', unitName: '个', quantity: 1, status: 'PREPARE',
-  clientOrderCode: null, orderType: null, productSize: null, printingReq: null,
+  clientOrderCode: null, orderType: null, productSize: null, printingReq: null, craftReq: null,
   packageReq: null, shippingReq: null, processFlow: null, productImage: null, lineAttrs: {},
   requestDate: null, remark: null, ownerId: null, ownerName: null,
   sourceCode: null, salesOrderLineId: null, routeProductId: null
@@ -403,7 +418,7 @@ const summaryBrief = computed(() => [
 ].filter(Boolean).join(' · '))
 /** 按属性域拆分，未配置则不展示对应版块 */
 const productAttrs = computed(() => (attrSchema.value || []).filter((a: any) => (a.attrScope || 'PRODUCT') === 'PRODUCT'))
-const productionAttrs = computed(() => (attrSchema.value || []).filter((a: any) => a.attrScope === 'PRODUCTION'))
+const productionAttrs = computed(() => (productionSchema.value || []).filter((a: any) => a.attrScope === 'PRODUCTION'))
 /** 摘要条用的生产属性「标签:值」对（行内换行展示，规则与 ExtAttrForm 的只读展示一致） */
 const productionAttrItems = computed(() => {
   const values = form.lineAttrs || {}
@@ -607,7 +622,9 @@ async function loadSalesOrderPrefill(orderCode: string, lineId: number | null) {
     form.quantity = Number(line.quantity ?? line.quantityConvertible) || 1
     form.requestDate = normalizeDateTime(line.requestDate || order.requestDate)
     form.productSize = line.productSize || line.productSpc || null
-    form.printingReq = line.printingReq || null
+    // 印刷要求 = 销售明细的 材质；印刷；工艺要求单独带出
+    form.printingReq = joinMaterialPrinting(line.material, line.printingMode) || line.printingReq || null
+    form.craftReq = line.processTxt || null
     form.packageReq = line.packageReq || null
     // ERP 采购单没有结构化发货/补充说明字段，这两块在订单备注里以标题块存在，按标题提取
     form.shippingReq = line.shippingReq || extractRemarkSection(order.remark, '包装和出货要求')
@@ -679,7 +696,10 @@ function loadDetail(id: number) {
     if (form.routeProductId) {
       getRouteProduct(form.routeProductId).then((rp: any) => {
         routeProductId.value = rp.data?.routeId || null
+        loadProductionSchema(routeProductId.value, form.productId)
       })
+    } else {
+      loadProductionSchema(null, form.productId)
     }
     routeProcesses.value = normalizeRouteRows(d.routeProcesses || [])
     bomRows.value = d.bomList || []
@@ -725,7 +745,10 @@ function loadCopyTemplate(sourceId: number) {
     if (form.routeProductId) {
       getRouteProduct(form.routeProductId).then((rp: any) => {
         routeProductId.value = rp.data?.routeId || null
+        loadProductionSchema(routeProductId.value, form.productId)
       })
+    } else {
+      loadProductionSchema(null, form.productId)
     }
     routeProcesses.value = normalizeRouteRows(d.routeProcesses || [])
     bomRows.value = d.bomList || []
@@ -874,7 +897,10 @@ async function onProductSelected(row: any, keepRoute = false) {
   loadSchema(row.itemId)
   if (!routeOptions.value.length) await loadAllRoutes()
   await loadItemRouteBindings(row.itemId)
-  if (keepRoute) return
+  if (keepRoute) {
+    await loadProductionSchema(routeProductId.value, row.itemId)
+    return
+  }
   // 切换产品只重新选中该产品关联的路线；无关联时保留当前路线，仅按新产品刷新工序与 BOM
   const availableBound = itemRouteBindings.value.filter((b: any) =>
     routeOptions.value.some((o: any) => o.routeId === b.routeId))
@@ -884,8 +910,10 @@ async function onProductSelected(row: any, keepRoute = false) {
   } else if (routeProductId.value) {
     form.routeProductId = null
     await loadRouteProcesses(routeProductId.value)
+    await loadProductionSchema(routeProductId.value, row.itemId)
   } else {
     routeProcesses.value = []
+    await loadProductionSchema(null, row.itemId)
   }
 }
 
@@ -896,6 +924,39 @@ function loadSchema(productId: number) {
     const item = r.data
     if (item?.itemTypeId) getEffAttrSchema(item.itemTypeId).then((s: any) => { attrSchema.value = s.data || [] })
   })
+}
+
+/** 生产属性 schema：按工单所选工艺路线；未选路线时按产品分类回退（与后端口径一致） */
+async function loadProductionSchema(routeId?: number | null, productId?: number | null) {
+  const pid = productId ?? form.productId
+  productionSchema.value = []
+  if (!pid) return
+  try {
+    if (routeId) {
+      const r: any = await getRouteProdAttrSchema(routeId, pid)
+      productionSchema.value = r.data || []
+    } else {
+      const item: any = (await getItem(pid)).data
+      if (!item?.itemTypeId) return
+      const s: any = await getEffAttrSchema(item.itemTypeId)
+      productionSchema.value = (s.data || []).filter((a: any) => a.attrScope === 'PRODUCTION')
+    }
+    pruneLineAttrs()
+  } catch {
+    productionSchema.value = []
+  }
+}
+
+/** 切换路线后清理不属于当前 schema 的扩展属性键，避免无效值随工单保存 */
+function pruneLineAttrs() {
+  if (!productionSchema.value.length || !form.lineAttrs) return
+  // 产品属性 schema 未加载完成时跳过，避免把产品属性值误删
+  if (!attrSchema.value.length) return
+  const allowed = new Set<string>([
+    ...productAttrs.value.map((a: any) => a.attrCode),
+    ...productionSchema.value.map((a: any) => a.attrCode)
+  ].filter(Boolean))
+  Object.keys(form.lineAttrs).forEach((k) => { if (!allowed.has(k)) delete form.lineAttrs[k] })
 }
 
 /** 加载全部可用工艺路线（下拉选项与产品无关，切换产品不重建列表） */
@@ -931,6 +992,7 @@ async function selectRoute(routeId: number) {
   routeProductId.value = routeId
   form.routeProductId = bindingIdOf(routeId)
   await loadRouteProcesses(routeId)
+  await loadProductionSchema(routeId, form.productId)
 }
 
 function onRouteChange(routeId: number) {

@@ -107,6 +107,13 @@ export interface SalOrderLine extends BaseEntity {
   lineAmount?: number;
   spacing?: string;
   productSize?: string;
+  /** 材质（ERP 采购单来源订单明细 Material） */
+  material?: string;
+  /** 印刷（ERP 采购单来源订单明细 PrintingMode） */
+  printingMode?: string;
+  /** 工艺（ERP 采购单来源订单明细 ProcessTxt） */
+  processTxt?: string;
+  /** 「材质；印刷」合并值，保留兼容历史数据与产品建档 */
   printingReq?: string;
   ropeSpec?: string;
   packageReq?: string;

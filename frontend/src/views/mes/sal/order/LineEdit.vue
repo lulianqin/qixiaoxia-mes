@@ -64,23 +64,37 @@
           </el-row>
           <el-row>
             <el-col :span="12">
-              <el-form-item label="印刷要求" prop="printingReq">
-                <el-input v-model="form.printingReq" type="textarea" :autosize="{ minRows: 2 }" placeholder="如1色满版黑印刷" />
+              <el-form-item label="材质" prop="material">
+                <el-input v-model="form.material" type="textarea" :autosize="{ minRows: 2 }" placeholder="如白牛皮300克" />
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="绳料规格" prop="ropeSpec">
-                <el-input v-model="form.ropeSpec" placeholder="如红色圆纸绳" />
+              <el-form-item label="印刷" prop="printingMode">
+                <el-input v-model="form.printingMode" type="textarea" :autosize="{ minRows: 2 }" placeholder="如1色满版黑印刷" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row>
+            <el-col :span="24">
+              <el-form-item label="工艺" prop="processTxt">
+                <el-input v-model="form.processTxt" type="textarea" :autosize="{ minRows: 2 }" placeholder="如覆膜、烫金、压纹" />
               </el-form-item>
             </el-col>
           </el-row>
           <el-row>
             <el-col :span="12">
+              <el-form-item label="绳料规格" prop="ropeSpec">
+                <el-input v-model="form.ropeSpec" placeholder="如红色圆纸绳" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
               <el-form-item label="包装要求" prop="packageReq">
                 <el-input v-model="form.packageReq" type="textarea" :autosize="{ minRows: 2 }" placeholder="如500个/箱,贴唛头" />
               </el-form-item>
             </el-col>
-            <el-col :span="12">
+          </el-row>
+          <el-row>
+            <el-col :span="24">
               <el-form-item label="发货要求" prop="shippingReq">
                 <el-input v-model="form.shippingReq" type="textarea" :autosize="{ minRows: 2 }" placeholder="发货要求" />
               </el-form-item>
@@ -92,7 +106,8 @@
         </el-form>
       </el-tab-pane>
       <el-tab-pane label="扩展属性" name="extAttr">
-        <ExtAttrForm ref="extAttrFormRef" :schema="effAttrSchema" v-model="form.lineAttrs" />
+        <!-- 生产属性按工艺路线配置，订单明细阶段只维护产品属性；生产属性在工单页按路线填 -->
+        <ExtAttrForm ref="extAttrFormRef" :schema="effAttrSchema" v-model="form.lineAttrs" scope="PRODUCT" />
       </el-tab-pane>
     </el-tabs>
     <template #footer>
@@ -202,7 +217,8 @@ function initForm() {
   Object.assign(form, {
     lineId: null, productId: null, productCode: null, productName: null, mesProductName: null, productSpc: null,
     unitOfMeasure: null, unitName: null, quantity: undefined, unitPrice: undefined, lineAmount: undefined,
-    spacing: null, productSize: null, printingReq: null, ropeSpec: null, packageReq: null,
+    spacing: null, productSize: null, material: null, printingMode: null, processTxt: null,
+    printingReq: null, ropeSpec: null, packageReq: null,
     shippingReq: null, routeProductId: null, routeCode: null, routeName: null,
     requestDate: null, remark: null, lineAttrs: {}, lineNo: src?.lineNo
   }, src || {})
@@ -301,7 +317,8 @@ function loadExtAttrsByProduct(itemId: number, snapshot?: Record<string, any>, a
     // 新选产品时默认带出物料上维护的规格值（产品尺寸/印刷要求/装箱规格→包装要求），避免重复手输
     if (applyDefaults) {
       if (item.productSize) form.productSize = item.productSize
-      if (item.printingReq) form.printingReq = item.printingReq
+      // 物料档案的印刷要求描述 → 明细「印刷」
+      if (item.printingReq) form.printingMode = item.printingReq
       if (item.packageSpec) form.packageReq = item.packageSpec
     }
     if (item.itemTypeId) {
@@ -319,7 +336,7 @@ function openSpecDialog() {
   specForm.parentId = null
   specForm.specification = form.productSpc || ''
   specForm.productSize = form.productSize || ''
-  specForm.printingReq = form.printingReq || ''
+  specForm.printingReq = form.printingMode || form.printingReq || ''
   specForm.packageSpec = ''
   specForm.unitName = ''
   specVisible.value = true
@@ -386,6 +403,10 @@ function calcAmount() {
     form.lineAmount = Number((form.unitPrice * form.quantity).toFixed(2))
   }
 }
+/** 印刷要求合并值「材质；印刷」，保留给历史消费者（产品建档/旧接口） */
+function joinMaterialPrinting(material?: string | null, printingMode?: string | null) {
+  return [material, printingMode].map(v => String(v ?? '').trim()).filter(Boolean).join('；')
+}
 async function confirm() {
   if (!form.productName) { emit('update:modelValue', false); return }
   if (routeBlocked.value) { ElMessage.error(routeBlockMsg.value || '外发路线未配置'); return }
@@ -395,6 +416,7 @@ async function confirm() {
     catch (e: any) { ElMessage.error(e.message || '扩展属性校验失败'); return }
   }
   calcAmount()
+  form.printingReq = joinMaterialPrinting(form.material, form.printingMode) || form.printingReq
   emit('confirm', { ...form })
   showFlag.value = false
 }

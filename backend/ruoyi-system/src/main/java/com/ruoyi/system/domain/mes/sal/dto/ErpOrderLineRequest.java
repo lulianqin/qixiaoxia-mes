@@ -29,8 +29,14 @@ public class ErpOrderLineRequest
     /** 产品图片（ERP 采购单明细 ProductPhoto，已由 ERP 补齐完整域名） */
     private String productPhoto;
 
-    /** 材质及工艺（ERP Material），映射到 MES 印刷要求 */
+    /** 材质（ERP 采购单来源订单明细 Material） */
     private String material;
+
+    /** 印刷（ERP 采购单来源订单明细 PrintingMode） */
+    private String printingMode;
+
+    /** 工艺（ERP 采购单来源订单明细 ProcessTxt） */
+    private String processTxt;
 
     /** 包装方式（ERP PackingModeTxt），映射到 MES 包装要求 */
     private String packingModeTxt;
@@ -66,6 +72,10 @@ public class ErpOrderLineRequest
     public void setProductPhoto(String v) { this.productPhoto = v; }
     public String getMaterial() { return material; }
     public void setMaterial(String v) { this.material = v; }
+    public String getPrintingMode() { return printingMode; }
+    public void setPrintingMode(String v) { this.printingMode = v; }
+    public String getProcessTxt() { return processTxt; }
+    public void setProcessTxt(String v) { this.processTxt = v; }
     public String getPackingModeTxt() { return packingModeTxt; }
     public void setPackingModeTxt(String v) { this.packingModeTxt = v; }
     public String getUnit() { return unit; }

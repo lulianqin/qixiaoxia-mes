@@ -73,7 +73,15 @@
           <el-table-column label="产品尺寸" align="center" width="130">
             <template #default="s">{{ s.row.productSize || s.row.productSpc || '-' }}</template>
           </el-table-column>
-          <el-table-column label="材质及工艺" align="left" prop="printingReq" min-width="260" />
+          <el-table-column label="材质" align="left" prop="material" min-width="150" :show-overflow-tooltip="true">
+            <template #default="s">{{ s.row.material || s.row.printingReq || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="印刷" align="left" prop="printingMode" min-width="130" :show-overflow-tooltip="true">
+            <template #default="s">{{ s.row.printingMode || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="工艺" align="left" prop="processTxt" min-width="160" :show-overflow-tooltip="true">
+            <template #default="s">{{ s.row.processTxt || '-' }}</template>
+          </el-table-column>
           <el-table-column label="包装方式" align="left" prop="packageReq" min-width="220" />
           <el-table-column label="数量" align="center" prop="quantity" width="90" />
           <el-table-column label="单位" align="center" prop="unitName" width="70" />

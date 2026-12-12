@@ -65,7 +65,11 @@ import com.ruoyi.system.domain.mes.pro.ProWorkorderKitDashboardVO;
 import com.ruoyi.system.domain.mes.pro.ProOutsourceWorkorderInfoVO;
 import com.ruoyi.system.domain.mes.pro.ProConstants;
 import com.ruoyi.system.domain.mes.pro.ProRouteProcess;
+import com.ruoyi.system.domain.mes.pro.ProRouteAttr;
+import com.ruoyi.system.domain.mes.pro.ProRouteProduct;
 import com.ruoyi.system.mapper.mes.pro.ProRouteProcessMapper;
+import com.ruoyi.system.mapper.mes.pro.ProRouteProductMapper;
+import com.ruoyi.system.service.mes.pro.IProRouteAttrService;
 import com.ruoyi.system.domain.mes.wm.WmOutsourceOrder;
 import com.ruoyi.system.domain.mes.wm.WmIssueHeader;
 import com.ruoyi.system.domain.mes.wm.WmItemRecpt;
@@ -102,6 +106,12 @@ public class ProWorkorderController extends BaseController
 
     @Autowired
     private IMdItemTypeAttrService mdItemTypeAttrService;
+
+    @Autowired
+    private IProRouteAttrService proRouteAttrService;
+
+    @Autowired
+    private ProRouteProductMapper proRouteProductMapper;
 
     @Autowired
     private IMdProductBomService mdProductBomService;
@@ -295,7 +305,7 @@ public class ProWorkorderController extends BaseController
     }
 
     /**
-     * 流转单属性：按工单产品分类取指定属性域（PRODUCT/PRODUCTION），返回名称/单位/控件/值。
+     * 流转单属性：产品属性按工单产品分类取，生产属性按工单工艺路线取（未配置时回退产品分类）。
      * 同时把产品主图回填为流转单产品图片的兜底值。
      *
      * @param includeEmpty 为 true 时输出值为空的属性行（流转单编辑页需要展示全部可填属性）
@@ -310,10 +320,13 @@ public class ProWorkorderController extends BaseController
         }
         Map<String, Object> values = wo.getLineAttrs();
         if (values == null || values.isEmpty()) values = new LinkedHashMap<>();
+        // 生产属性按工艺路线配置渲染
+        if ("PRODUCTION".equals(scope))
+        {
+            return buildProductionAttrRows(wo, values, includeEmpty);
+        }
         if (item == null || item.getItemTypeId() == null)
         {
-            if (!"PRODUCTION".equals(scope)) return rows;
-            values.forEach((k, v) -> addAttrRow(rows, k, k, null, "TEXT", v, includeEmpty));
             return rows;
         }
         List<MdItemTypeAttr> schema = mdItemTypeAttrService.selectEffAttrSchema(
@@ -326,6 +339,34 @@ public class ProWorkorderController extends BaseController
                     attr.getWidgetType(), values.get(attr.getAttrCode()), includeEmpty);
         }
         return rows;
+    }
+
+    /** 生产属性行：路线已配置按路线，未配置由 Service 回退产品分类；都取不到时降级展示已存键值 */
+    private List<Map<String, Object>> buildProductionAttrRows(ProWorkorder wo, Map<String, Object> values,
+            boolean includeEmpty)
+    {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        List<ProRouteAttr> schema = proRouteAttrService.selectProdAttrSchema(
+                resolveWorkorderRouteId(wo), wo.getProductId());
+        if (schema == null || schema.isEmpty())
+        {
+            values.forEach((k, v) -> addAttrRow(rows, k, k, null, "TEXT", v, includeEmpty));
+            return rows;
+        }
+        for (ProRouteAttr attr : schema)
+        {
+            addAttrRow(rows, attr.getAttrCode(), attr.getAttrName(), attr.getAttrUnit(),
+                    attr.getWidgetType(), values.get(attr.getAttrCode()), includeEmpty);
+        }
+        return rows;
+    }
+
+    /** 工单绑定的路线产品记录 → 工艺路线ID；无绑定或记录不存在返回 null */
+    private Long resolveWorkorderRouteId(ProWorkorder wo)
+    {
+        if (wo.getRouteProductId() == null) return null;
+        ProRouteProduct binding = proRouteProductMapper.selectProRouteProductByRecordId(wo.getRouteProductId());
+        return binding == null ? null : binding.getRouteId();
     }
 
     private void addAttrRow(List<Map<String, Object>> rows, String code, String name, String unit,

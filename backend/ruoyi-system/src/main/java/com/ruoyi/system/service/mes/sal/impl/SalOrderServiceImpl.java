@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import com.ruoyi.common.core.domain.entity.SysDictData;
 import com.ruoyi.common.core.redis.RedisLockTemplate;
 import com.ruoyi.common.enums.SalOrderStatus;
 import com.ruoyi.common.enums.SalOrderType;
@@ -940,11 +941,38 @@ public class SalOrderServiceImpl implements ISalOrderService
         // 匹配不到时留空，接单环节强制人工选择。
         if (StringUtils.isNotEmpty(req.getSupplierName()))
         {
-            String signCompany = DictUtils.getDictValue("sys_company", req.getSupplierName());
+            String signCompany = matchSignCompany(req.getSupplierName());
             if (StringUtils.isNotEmpty(signCompany)) order.setSignCompany(signCompany);
         }
         Long clientId = resolveClientId(req.getClientCode(), req.getClientName(), SalConstants.SYSTEM_ERP);
         if (clientId != null) order.setClientId(clientId);
+    }
+
+    /**
+     * 供方名称匹配 sys_company 字典：去掉半角/全角空白后精确比对。
+     * ERP 传的名称常带首尾或中间空格，直接精确匹配会漏；不做别名/模糊匹配，保持口径精准。
+     */
+    private String matchSignCompany(String supplierName)
+    {
+        String name = stripWhitespace(supplierName);
+        if (StringUtils.isEmpty(name)) return null;
+        String value = DictUtils.getDictValue("sys_company", name);
+        if (StringUtils.isNotEmpty(value)) return value;
+        // 字典标签本身含空格时，逐个去空格后比对
+        List<SysDictData> dicts = DictUtils.getDictCache("sys_company");
+        if (dicts == null) return null;
+        for (SysDictData dict : dicts)
+        {
+            if (name.equals(stripWhitespace(dict.getDictLabel()))) return dict.getDictValue();
+        }
+        return null;
+    }
+
+    /** 去掉所有空白字符（半角空格/全角空格/制表/换行），仅用于字典名称比对 */
+    private static String stripWhitespace(String text)
+    {
+        if (text == null) return null;
+        return text.replaceAll("[\\s\\u3000]+", "");
     }
 
     private SalOrderLine buildLineFromErp(ErpOrderLineRequest dto)
@@ -967,15 +995,30 @@ public class SalOrderServiceImpl implements ISalOrderService
         line.setQuantity(dto.getQuantity());
         line.setUnitPrice(dto.getUnitPrice());
         line.setRequestDate(dto.getRequestDate());
-        // 材质及工艺（ERP Material）优先落到印刷要求，兼容旧字段 printingReq
-        line.setPrintingReq(StringUtils.isNotEmpty(dto.getMaterial())
-                ? dto.getMaterial() : dto.getPrintingReq());
+        // 材质/印刷/工艺 三字段分别落列（ERP 采购单来源订单明细下发）
+        line.setMaterial(dto.getMaterial());
+        line.setPrintingMode(dto.getPrintingMode());
+        line.setProcessTxt(dto.getProcessTxt());
+        // printing_req 保留「材质；印刷」合并值，兼容历史页面与产品自动建档
+        line.setPrintingReq(joinMaterialPrinting(dto.getMaterial(), dto.getPrintingMode(), dto.getPrintingReq()));
         // 包装方式（ERP PackingModeTxt）优先落到包装要求，兼容旧字段 packageReq
         line.setPackageReq(StringUtils.isNotEmpty(dto.getPackingModeTxt())
                 ? dto.getPackingModeTxt() : dto.getPackageReq());
         line.setShippingReq(dto.getShippingReq());
         line.setRemark(dto.getRemark());
         return line;
+    }
+
+    /**
+     * 合并「材质；印刷」为印刷要求；两者都为空时回退旧字段值。
+     * 历史数据（旧 ERP 只传合并 material）材质列已是整合文本、印刷列为空，直接回退原值，避免重复拼接。
+     */
+    private static String joinMaterialPrinting(String material, String printingMode, String fallback)
+    {
+        if (StringUtils.isEmpty(material) && StringUtils.isEmpty(printingMode)) return fallback;
+        if (StringUtils.isEmpty(printingMode)) return material;
+        if (StringUtils.isEmpty(material)) return printingMode;
+        return material + "；" + printingMode;
     }
 
     /** 客户匹配：映射表 → 客户编码 → 客户名称精确匹配，未匹配返回 null（接单前需补主数据） */
@@ -1272,7 +1315,9 @@ public class SalOrderServiceImpl implements ISalOrderService
         wo.setClientOrderCode(StringUtils.isNotEmpty(req.getClientOrderCode())
                 ? req.getClientOrderCode() : order.getClientOrderCode());
         wo.setProductSize(line.getProductSize());
-        wo.setPrintingReq(line.getPrintingReq());
+        // 印刷要求 = 销售订单明细的 材质；印刷，工艺单独落「工艺要求」
+        wo.setPrintingReq(joinMaterialPrinting(line.getMaterial(), line.getPrintingMode(), line.getPrintingReq()));
+        wo.setCraftReq(line.getProcessTxt());
         wo.setRopeSpec(line.getRopeSpec());
         wo.setPackageReq(line.getPackageReq());
         wo.setShippingReq(line.getShippingReq());

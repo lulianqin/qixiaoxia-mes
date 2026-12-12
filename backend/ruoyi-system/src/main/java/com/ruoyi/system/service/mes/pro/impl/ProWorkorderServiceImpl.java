@@ -903,6 +903,7 @@ public class ProWorkorderServiceImpl implements IProWorkorderService
             if (patch.getSalesperson() != null) data.setSalesperson(patch.getSalesperson());
             // 流转单可编辑的文本要求字段
             if (patch.getPrintingReq() != null) data.setPrintingReq(patch.getPrintingReq());
+            if (patch.getCraftReq() != null) data.setCraftReq(patch.getCraftReq());
             if (patch.getPackageReq() != null) data.setPackageReq(patch.getPackageReq());
             if (patch.getShippingReq() != null) data.setShippingReq(patch.getShippingReq());
             if (patch.getRemark() != null) data.setRemark(patch.getRemark());
