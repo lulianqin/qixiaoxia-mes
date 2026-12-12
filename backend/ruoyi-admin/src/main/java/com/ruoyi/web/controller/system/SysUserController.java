@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import com.ruoyi.common.annotation.Log;
@@ -67,10 +68,15 @@ public class SysUserController extends BaseController
 
     /**
      * 用户下拉选项：任意登录用户可访问，供负责人/指派人等业务选择。
+     * keyword 同时匹配登录账号与昵称（下拉展示的是昵称，中文姓名也能搜到）。
      */
     @GetMapping("/options")
-    public TableDataInfo options(SysUser user)
+    public TableDataInfo options(SysUser user, @RequestParam(value = "keyword", required = false) String keyword)
     {
+        if (StringUtils.isNotEmpty(keyword))
+        {
+            user.getParams().put("keyword", keyword.trim());
+        }
         startPage();
         List<SysUser> list = userService.selectUserList(user);
         // 下拉选项不返回密码、登录 IP/时间等敏感字段

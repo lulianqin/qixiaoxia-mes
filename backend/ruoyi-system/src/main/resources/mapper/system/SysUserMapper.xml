@@ -73,6 +73,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<if test="userName != null and userName != ''">
 			AND u.user_name like concat('%', #{userName}, '%')
 		</if>
+		<!-- 下拉选项专用：关键词同时匹配登录账号与昵称 -->
+		<if test="params.keyword != null and params.keyword != ''">
+			AND (u.user_name like concat('%', #{params.keyword}, '%') OR u.nick_name like concat('%', #{params.keyword}, '%'))
+		</if>
 		<if test="status != null and status != ''">
 			AND u.status = #{status}
 		</if>

@@ -7,6 +7,8 @@ import type { PageDomain, AjaxResult, BaseEntity } from "../common";
 export interface UserQueryParams extends PageDomain {
   /** 用户名称 */
   userName?: string;
+  /** 下拉搜索关键词：同时匹配登录账号与昵称 */
+  keyword?: string;
   /** 手机号码 */
   phonenumber?: string;
   /** 状态（0正常 1停用） */

@@ -1051,7 +1051,8 @@ function loadBomRows(routeId: number, itemId: number) {
 
 function searchOwners(kw: string) {
   ownerLoading.value = true
-  listUserOptions({ userName: kw || undefined, status: '0', pageNum: 1, pageSize: 20 })
+  // keyword 同时匹配登录账号与昵称；默认加载 50 条，避免员工排在 20 名后看不到
+  listUserOptions({ keyword: kw || undefined, status: '0', pageNum: 1, pageSize: 50 })
     .then((r: any) => { ownerOptions.value = r.rows || []; applyOwnerDefaultLeader() })
     .finally(() => { ownerLoading.value = false })
 }
