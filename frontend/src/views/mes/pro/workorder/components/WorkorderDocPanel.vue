@@ -24,7 +24,7 @@
       :slitting-processes="slittingProcesses" :readonly="readonly || isLockedDoc(item.doc)"
       @remove="removeProcDoc(item.index)" />
 
-    <el-divider v-if="savedDocs.length" content-position="left">已生成单据（导出 / 打印）</el-divider>
+    <el-divider v-if="savedDocs.length" content-position="left">已生成单据（点击单号查看详情 / 导出 / 打印）</el-divider>
     <el-table v-if="savedDocs.length" :data="savedDocs" size="small" border>
       <el-table-column label="类型" width="90" align="center">
         <template #default="{ row }">
@@ -33,7 +33,11 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="单号" prop="orderCode" width="200" />
+      <el-table-column label="单号" width="200">
+        <template #default="{ row }">
+          <el-button link type="primary" size="small" @click="openDetail(row)">{{ row.orderCode }}</el-button>
+        </template>
+      </el-table-column>
       <el-table-column label="单据标题" prop="docTitle" min-width="140" />
       <el-table-column label="供应商" prop="vendorName" min-width="160" />
       <el-table-column label="状态" width="100" align="center">
@@ -80,6 +84,7 @@
 
 <script setup lang="ts">
 import { computed, getCurrentInstance, nextTick, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import PurchaseDocCard from './PurchaseDocCard.vue'
 import ProcessDocCard from './ProcessDocCard.vue'
@@ -91,6 +96,7 @@ import {
 } from '@/api/mes/pro/workorderFull'
 
 const { proxy } = getCurrentInstance() as any
+const router = useRouter()
 const { mes_order_status, mes_outsource_status } = proxy.useDict('mes_order_status', 'mes_outsource_status')
 
 const props = defineProps<{
@@ -303,6 +309,16 @@ function removeProcDoc(index: number) {
 function today() {
   const d = new Date()
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+}
+
+/** 单号点击查看单据详情：采购单走采购详情页；加工单/分切单走加工单列表并自动展开详情 */
+function openDetail(row: any) {
+  if (!row.orderId) return
+  if (row.type === 'PUR') {
+    router.push({ path: '/mes/pur/order_detail', query: { orderId: String(row.orderId) } })
+    return
+  }
+  router.push({ path: '/mes/pro/outsource', query: { openId: String(row.orderId) } })
 }
 
 /** 单张单据：Excel 下载文件名 = 供应商+单据名称+单号；PDF 直接调起系统打印 */

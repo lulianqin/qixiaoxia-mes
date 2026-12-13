@@ -88,6 +88,12 @@ public interface IOutsourceService
     /** 详情（含 issueLines + recptLines） */
     WmOutsourceOrder selectByOrderId(Long orderId);
 
+    /**
+     * 发料明细默认值：按工单 工序BOM + 产品BOM + 产品本身 生成默认发料行（FIFO 预填仓库/批次）。
+     * 供「执行发料」前补录发料明细使用，不落库。
+     */
+    com.ruoyi.system.domain.mes.wm.vo.OutsourceIssueDefaultsVO buildIssueDefaults(Long orderId);
+
     /** 人工改加工单状态（一期弱化流程，不校验流转） */
     WmOutsourceOrder changeStatus(Long orderId, String status, String reason);
 

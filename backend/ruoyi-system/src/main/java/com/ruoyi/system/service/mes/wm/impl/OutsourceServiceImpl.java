@@ -37,6 +37,7 @@ import com.ruoyi.system.domain.mes.pro.ProProcess;
 import com.ruoyi.system.domain.mes.pro.ProRouteProcess;
 import com.ruoyi.system.domain.mes.pro.ProTask;
 import com.ruoyi.system.domain.mes.pro.ProWorkorder;
+import com.ruoyi.system.domain.mes.pro.ProWorkorderBom;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.ruoyi.system.domain.mes.wm.OutsourceRequest;
@@ -66,6 +67,7 @@ import com.ruoyi.system.mapper.mes.wm.WmOutsourceOrderMapper;
 import com.ruoyi.system.mapper.mes.wm.WmOutsourceProcessAttrMapper;
 import com.ruoyi.system.service.mes.common.MesQuantityService;
 import com.ruoyi.system.service.mes.pro.IProWorkorderDocService;
+import com.ruoyi.system.service.mes.pro.IProWorkorderBomService;
 import com.ruoyi.system.service.mes.qc.IQcFactoryService;
 import com.ruoyi.system.service.mes.qc.IQcGateService;
 import com.ruoyi.system.service.mes.sys.generator.AutoCodeGenerator;
@@ -143,6 +145,7 @@ public class OutsourceServiceImpl implements IOutsourceService
     @Autowired private WmMaterialStockMapper materialStockMapper;
     @Autowired private AutoCodeGenerator autoCodeGenerator;
     @Autowired private IProWorkorderDocService workorderDocService;
+    @Autowired private IProWorkorderBomService proWorkorderBomService;
     @Autowired private IQcFactoryService qcFactoryService;
     @Autowired private IQcGateService qcGateService;
 
@@ -181,6 +184,35 @@ public class OutsourceServiceImpl implements IOutsourceService
     private boolean isInside(OutsourceRequest req)
     {
         return "INSIDE".equalsIgnoreCase(req.getSupplierType());
+    }
+
+    /** 加工单是否内部加工（INSIDE）：物料不出厂，走生产领料，不发料/收货 */
+    private boolean isInsideOrder(WmOutsourceOrder order)
+    {
+        return order != null && "INSIDE".equalsIgnoreCase(order.getSupplierType());
+    }
+
+    /** 内部加工单确认下发：仅改状态与下发时间，不扣库存、不建发料追溯 */
+    private WmOutsourceOrder markInsideIssued(WmOutsourceOrder order)
+    {
+        String operator = SecurityUtils.getUsername();
+        WmOutsourceOrder upd = new WmOutsourceOrder();
+        upd.setOrderId(order.getOrderId());
+        upd.setStatus(STATUS_ISSUED);
+        upd.setIssueTime(DateUtils.getNowDate());
+        upd.setIssueTotalQty(BigDecimal.ZERO);
+        upd.setUpdateBy(operator);
+        upd.setUpdateTime(DateUtils.getNowDate());
+        orderMapper.updateOutsourceOrder(upd);
+        log.info("内部加工单确认下发(不扣库存): orderId={}, orderCode={}", order.getOrderId(), order.getOrderCode());
+        return orderMapper.selectOutsourceOrderByOrderId(order.getOrderId());
+    }
+
+    /** 内部加工单禁止走外协发料后的厂商环节（签收/录结果/发货/收货） */
+    private void assertOutsideOnly(WmOutsourceOrder order, String action)
+    {
+        if (isInsideOrder(order))
+            throw new ServiceException("内部加工单不支持「" + action + "」：物料走生产领料，加工进度请在工单报工，完成后在列表中标记完成");
     }
 
     /** 加载/校验加工商：外协必填且启用；厂内不校验并清空厂商信息 */
@@ -522,11 +554,16 @@ public class OutsourceServiceImpl implements IOutsourceService
         return order;
     }
 
-    /** 持久化发料行；非草稿模式同时扣库存写追溯 */
+    /** 持久化发料行；非草稿模式同时扣库存写追溯。内部加工不发料，直接跳过 */
     private void persistIssueLines(OutsourceRequest req, WmOutsourceOrder order, String operator, boolean draft)
     {
         if (req.getIssueLines() == null || req.getIssueLines().isEmpty())
         {
+            return;
+        }
+        if (isInsideOrder(order))
+        {
+            // 内部加工物料不出厂，走生产领料，不落发料行
             return;
         }
         for (WmOutsourceIssueLine line : req.getIssueLines())
@@ -721,6 +758,11 @@ public class OutsourceServiceImpl implements IOutsourceService
     private WmOutsourceOrder doExecute(Long orderId)
     {
         WmOutsourceOrder order = loadAndCheck(orderId, STATUS_DRAFT);
+        // 内部加工：物料不出厂，走生产领料；加工单只做「确认下发」，不扣库存、不写发料追溯、不推进流转卡外协状态
+        if (isInsideOrder(order))
+        {
+            return markInsideIssued(order);
+        }
         // 多工序：以路线最靠后工序作为单头工序上下文（流转卡/追溯指向加工终点）
         applyLastProcessContext(order);
         validateWorkorderStarted(order);
@@ -765,6 +807,12 @@ public class OutsourceServiceImpl implements IOutsourceService
     private void doUpdateIssueLines(Long orderId, List<WmOutsourceIssueLine> lines)
     {
         WmOutsourceOrder order = loadAndCheck(orderId, STATUS_DRAFT);
+        // 内部加工无发料环节，忽略发料行编辑（开单页保存时可能带上骨架发料行）
+        if (isInsideOrder(order))
+        {
+            log.info("内部加工单忽略发料行保存: orderId={}", orderId);
+            return;
+        }
         if (lines == null || lines.isEmpty())
             throw new ServiceException("发料行不能为空");
         String operator = SecurityUtils.getUsername();
@@ -822,6 +870,7 @@ public class OutsourceServiceImpl implements IOutsourceService
         String lockKey = "wm:outsource:" + orderId;
         return lockTemplate.executeWithResult(lockKey, 10, () -> tx().execute(status -> {
             WmOutsourceOrder order = loadAndCheckVendor(orderId, STATUS_ISSUED);
+            assertOutsideOnly(order, "厂商签收");
             String operator = SecurityUtils.getUsername();
             WmOutsourceOrder upd = new WmOutsourceOrder();
             upd.setOrderId(orderId);
@@ -889,6 +938,7 @@ public class OutsourceServiceImpl implements IOutsourceService
         // 不再允许 ISSUED 直接跳 PROCESSING，强制厂商先签收留审计链
         WmOutsourceOrder order = loadAndCheckVendorAny(orderId,
                 STATUS_VENDOR_RCVD, STATUS_PROCESSING);
+        assertOutsideOnly(order, "录入加工结果");
         String operator = SecurityUtils.getUsername();
 
         List<WmOutsourceIssueLine> issueLines = lineMapper.selectIssueLinesByOrderId(orderId);
@@ -1128,6 +1178,15 @@ public class OutsourceServiceImpl implements IOutsourceService
     @Override
     public WmOutsourceOrder complete(Long orderId)
     {
+        WmOutsourceOrder existing = orderMapper.selectOutsourceOrderByOrderId(orderId);
+        if (existing == null) throw new ServiceException("外协单不存在: " + orderId);
+        // 内部加工：无厂商、无收货行，下发后可直接标记完工
+        if (isInsideOrder(existing))
+        {
+            String insideLockKey = "wm:outsource:" + orderId;
+            return lockTemplate.executeWithResult(insideLockKey, 10,
+                    () -> tx().execute(status -> doInsideComplete(orderId)));
+        }
         final boolean agent = assertVendorOrAgent("加工完成");
         String lockKey = "wm:outsource:" + orderId;
         return lockTemplate.executeWithResult(lockKey, 10, () -> tx().execute(status -> {
@@ -1150,6 +1209,23 @@ public class OutsourceServiceImpl implements IOutsourceService
         }));
     }
 
+    /** 内部加工单完工：已下发/加工中 → 已完成（不入库、不建报工） */
+    private WmOutsourceOrder doInsideComplete(Long orderId)
+    {
+        loadAndCheckAny(orderId, STATUS_ISSUED, STATUS_PROCESSING);
+        String operator = SecurityUtils.getUsername();
+        WmOutsourceOrder upd = new WmOutsourceOrder();
+        upd.setOrderId(orderId);
+        upd.setStatus(STATUS_FINISHED);
+        upd.setFinishTime(DateUtils.getNowDate());
+        upd.setFinishBy(operator);
+        upd.setUpdateBy(operator);
+        upd.setUpdateTime(DateUtils.getNowDate());
+        orderMapper.updateOutsourceOrder(upd);
+        log.info("内部加工单完工: orderId={}, operator={}", orderId, operator);
+        return orderMapper.selectOutsourceOrderByOrderId(orderId);
+    }
+
     @Override
     public WmOutsourceOrder ship(Long orderId)
     {
@@ -1157,6 +1233,7 @@ public class OutsourceServiceImpl implements IOutsourceService
         String lockKey = "wm:outsource:" + orderId;
         return lockTemplate.executeWithResult(lockKey, 10, () -> tx().execute(status -> {
             WmOutsourceOrder order = loadAndCheckVendor(orderId, STATUS_FINISHED);
+            assertOutsideOnly(order, "发货回厂");
             String operator = SecurityUtils.getUsername();
             WmOutsourceOrder upd = new WmOutsourceOrder();
             upd.setOrderId(orderId);
@@ -1249,6 +1326,7 @@ public class OutsourceServiceImpl implements IOutsourceService
     {
         // 严格状态机：必须厂商完工+发货（SHIPPED）后我方才能收货
         WmOutsourceOrder order = loadAndCheck(orderId, STATUS_SHIPPED);
+        assertOutsideOnly(order, "收货");
         // 多工序：报工/流转卡以路线最靠后工序为上下文，其余工序通过工序行逐道推进
         applyLastProcessContext(order);
         String operator = SecurityUtils.getUsername();
@@ -1396,6 +1474,100 @@ public class OutsourceServiceImpl implements IOutsourceService
         order.setRecptLines(lineMapper.selectRecptLinesByOrderId(orderId));
         order.setProcessLines(processLineMapper.selectByOrderId(orderId));
         return order;
+    }
+
+    /**
+     * 发料明细默认值：按工单 工序BOM（本单涉及工序）+ 产品级BOM 生成默认发料行，
+     * 无 BOM 行时退回产品本身；并按 FIFO 预填仓库/批次。仅生成建议值，不落库，前端可增删改后再保存发料行。
+     */
+    @Override
+    public com.ruoyi.system.domain.mes.wm.vo.OutsourceIssueDefaultsVO buildIssueDefaults(Long orderId)
+    {
+        WmOutsourceOrder order = orderMapper.selectOutsourceOrderByOrderId(orderId);
+        if (order == null) throw new ServiceException("加工单不存在");
+        com.ruoyi.system.domain.mes.wm.vo.OutsourceIssueDefaultsVO vo =
+                new com.ruoyi.system.domain.mes.wm.vo.OutsourceIssueDefaultsVO();
+        // 内部加工不发料（物料走生产领料），不提供默认发料行
+        if (isInsideOrder(order)) return vo;
+        List<WmOutsourceIssueLine> lines = new ArrayList<>();
+        Set<Long> addedItemIds = new HashSet<>();
+        if (order.getWorkorderId() != null)
+        {
+            ProWorkorder wo = workorderMapper.selectProWorkorderByWorkorderId(order.getWorkorderId());
+            if (wo != null)
+            {
+                vo.setProductId(wo.getProductId());
+                vo.setProductCode(wo.getProductCode());
+                vo.setProductName(wo.getProductName());
+                vo.setProductSpecification(wo.getProductSpc());
+                vo.setProductUnitOfMeasure(wo.getUnitOfMeasure());
+                vo.setProductUnitName(wo.getUnitName());
+                vo.setProductQuantity(wo.getQuantity());
+                Set<Long> processIds = collectOrderProcessIds(orderId, order);
+                List<ProWorkorderBom> boms = proWorkorderBomService
+                        .selectProWorkorderBomByWorkorderId(wo.getWorkorderId());
+                if (boms != null)
+                {
+                    for (ProWorkorderBom bom : boms)
+                    {
+                        if (bom.getItemId() == null) continue;
+                        // 产品级 BOM(processId 为空) 与 本单涉及工序的 BOM 都计入
+                        if (bom.getProcessId() != null && !processIds.contains(bom.getProcessId())) continue;
+                        if (!addedItemIds.add(bom.getItemId())) continue;
+                        lines.add(buildDefaultIssueLine(bom.getItemId(), bom.getItemCode(), bom.getItemName(),
+                                bom.getItemSpc(), bom.getUnitOfMeasure(), bom.getUnitName(), bom.getTotalQuantity()));
+                    }
+                }
+                // 工单没有可用 BOM 行时才默认带产品本身（有 BOM 时按 BOM 发料，产品本体可由弹窗按钮手动加入）
+                if (lines.isEmpty() && wo.getProductId() != null && addedItemIds.add(wo.getProductId()))
+                {
+                    lines.add(buildDefaultIssueLine(wo.getProductId(), wo.getProductCode(), wo.getProductName(),
+                            wo.getProductSpc(), wo.getUnitOfMeasure(), wo.getUnitName(), wo.getQuantity()));
+                }
+            }
+        }
+        vo.setLines(lines);
+        return vo;
+    }
+
+    /** 加工单涉及工序ID集合：单头工序 + 多工序行 */
+    private Set<Long> collectOrderProcessIds(Long orderId, WmOutsourceOrder order)
+    {
+        Set<Long> ids = new HashSet<>();
+        if (order.getProcessId() != null) ids.add(order.getProcessId());
+        List<WmOutsourceProcessLine> processLines = processLineMapper.selectByOrderId(orderId);
+        if (processLines != null)
+        {
+            for (WmOutsourceProcessLine line : processLines)
+            {
+                if (line.getProcessId() != null) ids.add(line.getProcessId());
+            }
+        }
+        return ids;
+    }
+
+    /** 构造默认发料行并按 FIFO 预填仓库/批次（查不到库存时留空，由发料环节选择） */
+    private WmOutsourceIssueLine buildDefaultIssueLine(Long itemId, String itemCode, String itemName,
+            String specification, String unitOfMeasure, String unitName, BigDecimal quantity)
+    {
+        WmOutsourceIssueLine line = new WmOutsourceIssueLine();
+        line.setItemId(itemId);
+        line.setItemCode(itemCode);
+        line.setItemName(itemName);
+        line.setSpecification(specification);
+        line.setUnitOfMeasure(unitOfMeasure);
+        line.setUnitName(unitName);
+        line.setQuantity(quantity != null ? quantity : BigDecimal.ZERO);
+        WmMaterialStock stock = pickFirstAvailableBatch(itemId, null);
+        if (stock != null)
+        {
+            line.setWarehouseId(stock.getWarehouseId());
+            line.setWarehouseCode(stock.getWarehouseCode());
+            line.setWarehouseName(stock.getWarehouseName());
+            line.setBatchId(stock.getBatchId());
+            line.setBatchCode(stock.getBatchCode());
+        }
+        return line;
     }
 
     /**

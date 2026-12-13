@@ -113,7 +113,7 @@ const cards = computed<TodoCard[]>(() => [
     icon: 'shopping',
     color: '#8a6d3b',
     bg: '#f7f3ea',
-    path: '/mes/wm/outsource',
+    path: '/mes/pro/outsource',
     query: { pending: '1' },
     count: summary.value.outsource
   },

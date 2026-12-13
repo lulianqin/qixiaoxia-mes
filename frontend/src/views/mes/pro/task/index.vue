@@ -49,7 +49,7 @@
     </el-row>
 
     <!-- 表格 -->
-    <el-table v-loading="loading" :data="taskList" @selection-change="handleSelectionChange">
+    <el-table v-loading="loading" :data="taskList" border @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
       <el-table-column label="任务编码" align="center" prop="taskCode" width="170">
         <template #default="scope">

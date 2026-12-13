@@ -337,6 +337,14 @@ public class WmOutsourceController extends BaseController
         return AjaxResult.success();
     }
 
+    /** 发料明细默认值：按工单 工序BOM + 产品BOM + 产品本身 生成建议发料行（执行发料前补录用，不落库） */
+    @PreAuthorize("@ss.hasAnyPermi('mes:wm:outsource:query,mes:wm:outsource:execute')")
+    @GetMapping("/{orderId}/issueDefaults")
+    public AjaxResult issueDefaults(@PathVariable Long orderId)
+    {
+        return AjaxResult.success(outsourceService.buildIssueDefaults(orderId));
+    }
+
     /** 删除草稿外协单（仅 DRAFT 状态，未扣库存，主表软删除，发料行保留） */
     @PreAuthorize("@ss.hasPermi('mes:wm:outsource:remove')")
     @Log(title = "外协发货", businessType = BusinessType.DELETE)

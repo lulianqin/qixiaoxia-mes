@@ -34,7 +34,7 @@
       </el-col>
       <el-col :span="1.5">
           <el-button type="warning" plain icon="Van" size="small" :disabled="draftRows.length === 0" :loading="batchLoading" @click="handleBatchExecute" v-hasPermi="['mes:wm:outsource:execute']">
-          批量执行发料<span v-if="draftRows.length > 0">（{{ draftRows.length }}）</span>
+          批量执行发料/下发<span v-if="draftRows.length > 0">（{{ draftRows.length }}）</span>
         </el-button>
       </el-col>
       <el-col :span="1.5">
@@ -58,6 +58,11 @@
       <el-table-column label="来源" align="center" prop="sourceType" width="80" :show-overflow-tooltip="true">
         <template #default="{ row }">
           <dict-tag :options="mes_outsource_type" :value="row.sourceType" />
+        </template>
+      </el-table-column>
+      <el-table-column label="加工类型" align="center" prop="supplierType" width="90" :show-overflow-tooltip="true">
+        <template #default="{ row }">
+          <dict-tag :options="mes_outsource_supplier_type" :value="row.supplierType" />
         </template>
       </el-table-column>
       <el-table-column label="外协厂商" align="center" prop="vendorName" min-width="100" :show-overflow-tooltip="true" />
@@ -89,12 +94,13 @@
       <el-table-column label="操作" align="center" width="220" fixed="right" class-name="op-col">
         <template #default="{ row }">
           <el-button link type="primary" size="small" @click="handleDetail(row)">详情</el-button>
-          <el-button v-if="row.status === 'DRAFT'" link type="warning" size="small" :loading="actionLoadingId === row.orderId" :disabled="actionLoadingId != null" @click="handleExecute(row)" v-hasPermi="['mes:wm:outsource:execute']">执行发料</el-button>
-          <el-button v-else-if="row.status === 'ISSUED'" link type="primary" size="small" :loading="actionLoadingId === row.orderId" :disabled="actionLoadingId != null" @click="handleVendorReceive(row)" v-hasPermi="['mes:wm:outsource:agentOps']">签收</el-button>
+          <el-button v-if="row.status === 'DRAFT'" link type="warning" size="small" :loading="actionLoadingId === row.orderId" :disabled="actionLoadingId != null" @click="handleExecute(row)" v-hasPermi="['mes:wm:outsource:execute']">{{ isInsideOrder(row) ? '确认下发' : '执行发料' }}</el-button>
+          <el-button v-else-if="row.status === 'ISSUED'" link type="primary" size="small" :loading="actionLoadingId === row.orderId" :disabled="actionLoadingId != null" @click="isInsideOrder(row) ? handleComplete(row) : handleVendorReceive(row)" v-hasPermi="['mes:wm:outsource:agentOps']">{{ isInsideOrder(row) ? '完成' : '签收' }}</el-button>
           <el-button v-else-if="row.status === 'VENDOR_RCVD' || row.status === 'PROCESSING'" link type="primary" size="small" :disabled="actionLoadingId != null" @click="handleAgentResult(row)" v-hasPermi="['mes:wm:outsource:agentOps']">{{ row.status === 'VENDOR_RCVD' ? '录结果' : '补录' }}</el-button>
           <el-button v-else-if="row.status === 'FINISHED'" link type="success" size="small" :loading="actionLoadingId === row.orderId" :disabled="actionLoadingId != null" @click="handleShip(row)" v-hasPermi="['mes:wm:outsource:agentOps']">发货回厂</el-button>
           <el-button v-else-if="canReceive(row.status)" link type="success" size="small" :loading="actionLoadingId === row.orderId" :disabled="actionLoadingId != null" @click="handleReceive(row)" v-hasPermi="['mes:wm:outsource:receive']">收货</el-button>
           <el-button v-if="row.status === 'DRAFT' && checkPermi(['mes:wm:outsource:remove'])" link type="danger" size="small" @click="handleDelete(row)">删除</el-button>
+          <el-button v-if="row.status === 'DRAFT' && !isInsideOrder(row) && checkPermi(['mes:wm:outsource:execute'])" link type="primary" size="small" @click="openIssueLines(row)">发料明细</el-button>
           <el-button v-if="row.status === 'PROCESSING' && checkPermi(['mes:wm:outsource:agentOps'])" link type="primary" size="small" @click="handleComplete(row)">完成</el-button>
           <el-button v-if="checkPermi(['mes:wm:outsource:query'])" link type="primary" size="small" @click="handleProcessLines(row)">工序</el-button>
           <el-button v-if="checkPermi(['mes:wm:outsource:export'])" link type="primary" size="small" @click="handleExport(row)">导出</el-button>
@@ -112,12 +118,16 @@
     <!-- 加工单工序行弹窗 -->
     <ProcessLineDialog v-model="processLineVisible" :order-id="processLineOrderId"
       :workorder-id="processLineWorkorderId" :status="processLineStatus" @success="getList" />
+    <!-- 发料明细补录弹窗（无发料行时执行发料前补录） -->
+    <IssueLineDialog v-model="issueDialogVisible" :order="issueDialogOrder"
+      :auto-execute="pendingExecuteId != null" @saved="onIssueLinesSaved" />
 
     <!-- 详情弹窗 -->
     <el-dialog v-model="detailVisible" title="外协单详情" width="800px" append-to-body>
       <el-descriptions v-if="detail" :column="3" border size="small">
         <el-descriptions-item label="外协单号">{{ detail.orderCode }}</el-descriptions-item>
         <el-descriptions-item label="来源类型"><dict-tag :options="mes_outsource_type" :value="detail.sourceType" /></el-descriptions-item>
+        <el-descriptions-item label="加工类型"><dict-tag :options="mes_outsource_supplier_type" :value="detail.supplierType" /></el-descriptions-item>
         <el-descriptions-item label="外协厂商">{{ detail.vendorName }}</el-descriptions-item>
         <el-descriptions-item label="工单编码">{{ detail.workorderCode || '-' }}</el-descriptions-item>
         <el-descriptions-item label="工序">{{ detail.processName || '-' }}</el-descriptions-item>
@@ -189,6 +199,7 @@ import { listOutsource, getOutsource, executeOutsource, batchExecuteOutsource, r
 import OutsourceCreateDialog from './OutsourceCreateDialog.vue'
 import OutsourceAgentResultDialog from './OutsourceAgentResultDialog.vue'
 import ProcessLineDialog from './ProcessLineDialog.vue'
+import IssueLineDialog from './IssueLineDialog.vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { checkPermi } from '@/utils/permission'
 import QcStatusTag from '../../qc/components/QcStatusTag.vue'
@@ -201,6 +212,7 @@ interface OutsourceOrderRow {
   orderId: number
   orderCode: string
   sourceType: string
+  supplierType?: string
   vendorName: string
   workorderCode: string
   workorderId?: number
@@ -231,7 +243,8 @@ interface OutsourceQuery {
 }
 
 const { proxy } = getCurrentInstance() as any
-const { mes_outsource_status, mes_outsource_type } = proxy.useDict('mes_outsource_status', 'mes_outsource_type')
+const { mes_outsource_status, mes_outsource_type, mes_outsource_supplier_type } =
+  proxy.useDict('mes_outsource_status', 'mes_outsource_type', 'mes_outsource_supplier_type')
 const queryFormRef = ref()
 const tableRef = ref()
 const loading = ref(false)
@@ -253,8 +266,18 @@ const statusPickRow = ref<OutsourceOrderRow | null>(null)
 const statusPickValue = ref('')
 const statusPickRemark = ref('')
 const selectedRows = ref<OutsourceOrderRow[]>([])
+const issueDialogVisible = ref(false)
+const issueDialogOrder = ref<any>(null)
+/** 补录发料明细后待执行发料的单据ID（null=仅编辑发料明细） */
+const pendingExecuteId = ref<number | null>(null)
 const draftRows = computed(() => selectedRows.value.filter(r => r.status === 'DRAFT'))
-const receivableRows = computed(() => selectedRows.value.filter(r => canReceive(r.status)))
+// 批量收货只针对外协单：内部加工单不入库、不收货
+const receivableRows = computed(() => selectedRows.value.filter(r => canReceive(r.status) && !isInsideOrder(r)))
+
+/** 内部加工（INSIDE）：物料不出厂，走生产领料，不发料/不收货 */
+function isInsideOrder(row: any) {
+  return String(row?.supplierType || '').toUpperCase() === 'INSIDE'
+}
 
 const queryParams = reactive<OutsourceQuery>({
   pageNum: 1, pageSize: 10,
@@ -375,11 +398,15 @@ function handleAgentResult(row: OutsourceOrderRow) {
 }
 
 async function handleComplete(row: OutsourceOrderRow) {
-  if (!await confirmAction('确认代厂商完成加工？完成后可发货回厂。')) return
+  const inside = isInsideOrder(row)
+  const msg = inside
+    ? '确认内部加工完成？仅标记完工，不入库、不自动报工。'
+    : '确认代厂商完成加工？完成后可发货回厂。'
+  if (!await confirmAction(msg)) return
   actionLoadingId.value = row.orderId
   try {
     await completeOutsource(row.orderId)
-    proxy.$modal.msgSuccess('已完成，可发货回厂')
+    proxy.$modal.msgSuccess(inside ? '已标记完工' : '已完成，可发货回厂')
     getList()
   } finally { actionLoadingId.value = null }
 }
@@ -395,11 +422,45 @@ async function handleShip(row: OutsourceOrderRow) {
 }
 
 async function handleExecute(row: OutsourceOrderRow) {
-  if (!await confirmAction('确认执行发料？将扣减库存并将单据置为「已发料」。')) return
-  actionLoadingId.value = row.orderId
+  // 内部加工：物料不出厂（走生产领料），此处仅确认下发，不校验/不生成发料明细
+  if (isInsideOrder(row)) {
+    if (!await confirmAction('确认下发该内部加工单？物料仍走生产领料，不发料、不扣库存。')) return
+    await doExecute(row.orderId, true)
+    return
+  }
+  // 先取详情：草稿单可能没有发料明细（工单开单页只配置了工序），此时先补录发料明细再发料
+  let detail: any = null
   try {
-    await executeOutsource(row.orderId)
-    proxy.$modal.msgSuccess('发料成功')
+    const res: any = await getOutsource(row.orderId)
+    detail = res.data || {}
+  } catch (e) { return }
+  if (!(detail.issueLines || []).length) {
+    openIssueLines(detail, true)
+    return
+  }
+  if (!await confirmAction('确认执行发料？将扣减库存并将单据置为「已发料」。')) return
+  await doExecute(row.orderId)
+}
+
+/** 打开发料明细补录弹窗：executeAfter=true 时保存后继续执行发料 */
+function openIssueLines(row: any, executeAfter = false) {
+  issueDialogOrder.value = row
+  pendingExecuteId.value = executeAfter ? row.orderId : null
+  issueDialogVisible.value = true
+}
+
+/** 补录发料明细保存成功：若来自「执行发料」则继续发料 */
+function onIssueLinesSaved() {
+  const orderId = pendingExecuteId.value
+  pendingExecuteId.value = null
+  if (orderId) doExecute(orderId)
+}
+
+async function doExecute(orderId: number, inside = false) {
+  actionLoadingId.value = orderId
+  try {
+    await executeOutsource(orderId)
+    proxy.$modal.msgSuccess(inside ? '已确认下发' : '发料成功')
     getList()
   } finally { actionLoadingId.value = null }
 }
@@ -470,10 +531,10 @@ function clearTableSelection() {
 async function handleBatchExecute() {
   const ids = draftRows.value.map(r => r.orderId)
   if (ids.length === 0) return
-  if (!await confirmAction(`确认对选中的 ${ids.length} 张草稿单执行发料？将扣减库存并将单据置为「已发料」。`)) return
+  if (!await confirmAction(`确认对选中的 ${ids.length} 张草稿单执行发料/下发？外协单将扣减库存并置为「已发料」，内部加工单仅确认下发、不扣库存。`)) return
   try {
     batchLoading.value = true
-    await showBatchResult(batchExecuteOutsource(ids), '发料')
+    await showBatchResult(batchExecuteOutsource(ids), '发料/下发')
     clearTableSelection()
     getList()
   } finally {

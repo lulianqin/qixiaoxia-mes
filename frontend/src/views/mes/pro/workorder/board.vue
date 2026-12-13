@@ -268,7 +268,7 @@ function doExportDoc(row: any, type: 'PUR' | 'PROC', format: 'excel' | 'pdf') {
 const DOC_NAV: Record<string, any> = {
   FEEDBACK: { path: '/mes/pro/feedback', id: (r: any) => r.recordId },
   INSPECTION: { path: '/qc/qcipqc', id: (r: any) => r.ipqcId, extra: { ro: '1' } },
-  OUTSOURCE: { path: '/mes/wm/outsource', id: (r: any) => r.orderId },
+  OUTSOURCE: { path: '/mes/pro/outsource', id: (r: any) => r.orderId },
   PURCHASE: { path: '/mes/pur/order_detail', param: 'orderId', id: (r: any) => r.orderId },
   ISSUE: { path: '/mes/wm/issue', id: (r: any) => r.issueId },
   ITEM_RECPT: { path: '/mes/wm/item_recpt', id: (r: any) => r.recptId },

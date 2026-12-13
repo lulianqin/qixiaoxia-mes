@@ -83,3 +83,13 @@ export function recordOutsourceProcessResult(orderId: number, data: { lines: any
 export function saveProcessLines(orderId: number, lines: any[]) {
   return request({ url: `/mes/wm/outsource/${orderId}/processLines`, method: 'put', data: lines })
 }
+
+// 发料明细默认值：执行发料前补录用，默认按工单 工序BOM + 产品BOM + 产品本身 生成
+export function getIssueDefaults(orderId: number) {
+  return request({ url: `/mes/wm/outsource/${orderId}/issueDefaults`, method: 'get' })
+}
+
+// 保存草稿单发料明细（仅 DRAFT 状态）
+export function saveIssueLines(orderId: number, lines: any[]) {
+  return request({ url: `/mes/wm/outsource/${orderId}/issueLines`, method: 'put', data: lines })
+}
