@@ -44,38 +44,58 @@
 
     <!-- 选中草稿单的发料行编辑 -->
     <template v-if="selectedOrder">
-      <uni-section :title="'发料明细 - ' + (selectedOrder.processName || '')" type="line"></uni-section>
-      <view class="form-card">
-        <view v-if="issueLines.length === 0" class="empty-hint"><text class="text-grey">无发料行</text></view>
-        <view v-for="(line, idx) in issueLines" :key="idx" class="line-item">
-          <view class="line-head">
-            <text class="line-name">{{ line.itemName }}</text>
-            <text class="line-spec">{{ line.itemCode }}{{ line.specification ? ' · ' + line.specification : '' }}</text>
+      <template v-if="!isInside">
+        <uni-section :title="'发料明细 - ' + (selectedOrder.processName || '')" type="line"></uni-section>
+        <view class="form-card">
+          <view v-if="issueLines.length === 0" class="empty-hint">
+            <text class="text-grey">暂无发料行{{ isDraft ? '，可点击下方「添加物料」补录，或点「带出默认明细」按工单BOM自动生成' : '' }}</text>
           </view>
-          <view class="line-body">
-            <view class="line-row" @click="openWarehousePicker(idx)">
-              <text class="line-label">仓库</text>
-              <view class="picker-value">
-                <text :class="line.warehouseName ? 'value' : 'placeholder'">{{ line.warehouseName || '请选择' }}</text>
-                <uni-icons v-if="isDraft" type="right" size="14" color="#999"></uni-icons>
+          <view v-for="(line, idx) in issueLines" :key="idx" class="line-item">
+            <view class="line-head">
+              <view class="line-head-main">
+                <text class="line-name">{{ line.itemName }}</text>
+                <text class="line-spec">{{ line.itemCode }}{{ line.specification ? ' · ' + line.specification : '' }}</text>
+              </view>
+              <text v-if="isDraft" class="line-del" @click="removeLine(idx)">删除</text>
+            </view>
+            <view class="line-body">
+              <view class="line-row" @click="openWarehousePicker(idx)">
+                <text class="line-label">仓库</text>
+                <view class="picker-value">
+                  <text :class="line.warehouseName ? 'value' : 'placeholder'">{{ line.warehouseName || '请选择' }}</text>
+                  <uni-icons v-if="isDraft" type="right" size="14" color="#999"></uni-icons>
+                </view>
+              </view>
+              <view class="line-row" v-if="line.instanceCode">
+                <text class="line-label">母卷</text>
+                <text class="value">{{ line.instanceCode }}</text>
+              </view>
+              <view class="line-row" v-if="line.batchCode || line.warehouseName">
+                <text class="line-label">批次</text>
+                <text class="value">{{ line.batchCode || '-' }}</text>
+              </view>
+              <view class="line-row">
+                <text class="line-label">数量</text>
+                <input class="qty-input" type="digit" v-model="line.quantity" :disabled="!isDraft" />
+                <text class="unit">{{ line.unitName }}</text>
               </view>
             </view>
-            <view class="line-row" v-if="line.instanceCode">
-              <text class="line-label">母卷</text>
-              <text class="value">{{ line.instanceCode }}</text>
-            </view>
-            <view class="line-row" v-if="line.batchCode || line.warehouseName">
-              <text class="line-label">批次</text>
-              <text class="value">{{ line.batchCode || '-' }}</text>
-            </view>
-            <view class="line-row">
-              <text class="line-label">数量</text>
-              <input class="qty-input" type="digit" v-model="line.quantity" :disabled="!isDraft" />
-              <text class="unit">{{ line.unitName }}</text>
-            </view>
+          </view>
+          <view v-if="isDraft" class="line-actions">
+            <button class="cu-btn sm" @click="openItemPicker">＋ 添加物料</button>
+            <button class="cu-btn sm" @click="loadDefaults()">带出默认明细</button>
+            <button v-if="product.productId" class="cu-btn sm" @click="addProductLine">发产品本身</button>
           </view>
         </view>
-      </view>
+      </template>
+
+      <!-- 内部加工：不发料、不收货，仅确认下发 -->
+      <template v-else>
+        <uni-section title="内部加工" type="line"></uni-section>
+        <view class="form-card">
+          <view class="empty-hint"><text class="text-grey">内部加工物料不出厂，请走生产领料；此处仅确认下发，加工进度在工单报工</text></view>
+        </view>
+      </template>
     </template>
 
     <!-- 仓库选择弹窗 -->
@@ -83,9 +103,33 @@
       <view class="popup-content">
         <view class="popup-header"><text class="popup-title">选择仓库（可用批次）</text><text class="popup-close" @click="warehousePopup.close()">关闭</text></view>
         <scroll-view scroll-y class="popup-scroll">
-          <view v-if="batchOptions.length === 0" class="empty-hint"><text class="text-grey">暂无可用库存</text></view>
+          <view v-if="batchOptions.length === 0" class="empty-hint"><text class="text-grey">暂无可选仓库/库存</text></view>
           <view v-for="b in batchOptions" :key="(b.warehouseId || '') + '-' + (b.batchId || '')" class="popup-item" @click="pickWarehouse(b)">
-            <view><text class="line-name">{{ b.warehouseName }}</text><text class="line-spec">可用 {{ b.quantityAvailable }} · 批次 {{ b.batchCode || '-' }}</text></view>
+            <view><text class="line-name">{{ b.warehouseName }}</text><text class="line-spec">{{ b.quantityAvailable != null ? ('可用 ' + b.quantityAvailable + ' · 批次 ' + (b.batchCode || '-')) : '无批次（未入库直发，后端自动补记）' }}</text></view>
+            <uni-icons type="right" size="16" color="#ccc"></uni-icons>
+          </view>
+        </scroll-view>
+      </view>
+    </uni-popup>
+
+    <!-- 物料选择弹窗 -->
+    <uni-popup ref="itemPopup" type="bottom" :is-mask-click="true">
+      <view class="popup-content">
+        <view class="popup-header">
+          <text class="popup-title">选择物料</text>
+          <view class="popup-header-actions">
+            <text class="popup-sku-add" @click="openSkuCreate">按 SKU 新增</text>
+            <text class="popup-close" @click="itemPopup.close()">关闭</text>
+          </view>
+        </view>
+        <view class="popup-search">
+          <input class="card-input" v-model="itemKeyword" placeholder="输入物料名称/编码搜索" confirm-type="search" @confirm="searchItems" />
+          <button class="cu-btn sm" @click="searchItems">搜索</button>
+        </view>
+        <scroll-view scroll-y class="popup-scroll">
+          <view v-if="itemOptions.length === 0" class="empty-hint"><text class="text-grey">暂无物料，请搜索</text></view>
+          <view v-for="it in itemOptions" :key="it.itemId" class="popup-item" @click="pickItem(it)">
+            <view><text class="line-name">{{ it.itemName }}</text><text class="line-spec">{{ it.itemCode }}{{ it.specification ? ' · ' + it.specification : '' }}</text></view>
             <uni-icons type="right" size="16" color="#ccc"></uni-icons>
           </view>
         </scroll-view>
@@ -94,10 +138,17 @@
 
     <!-- 底部操作（非草稿单只读，不显示操作栏） -->
     <view class="footer-bar" v-if="selectedOrder && isDraft">
-      <button class="cu-btn lg" style="flex:1;margin-right:16rpx" :disabled="!canExecute || submitting" @click="saveLines">保存发料行</button>
-      <button class="cu-btn bg-blue lg" style="flex:1" :disabled="!canExecute || submitting" @click="execute">
-        {{ submitting ? '执行中...' : '执行发料' }}
-      </button>
+      <template v-if="isInside">
+        <button class="cu-btn bg-blue lg" style="flex:1" :disabled="submitting" @click="execute">
+          {{ submitting ? '提交中...' : '确认下发' }}
+        </button>
+      </template>
+      <template v-else>
+        <button class="cu-btn lg" style="flex:1;margin-right:16rpx" :disabled="!canExecute || submitting" @click="saveLines">保存发料行</button>
+        <button class="cu-btn bg-blue lg" style="flex:1" :disabled="!canExecute || submitting" @click="execute">
+          {{ submitting ? '执行中...' : '执行发料' }}
+        </button>
+      </template>
     </view>
   </view>
 </template>
@@ -105,11 +156,14 @@
 <script setup>
 import { ref, reactive, computed, getCurrentInstance } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
-import { listOutsource, getOutsource, updateIssueLines, executeOutsource } from '@/api/mes/wm/outsource'
+import { listOutsource, getOutsource, updateIssueLines, executeOutsource, getIssueDefaults } from '@/api/mes/wm/outsource'
 import { availableBatches } from '@/api/mes/wm/issue'
+import { listItem } from '@/api/mes/md/item'
+import { listAllWarehouse } from '@/api/mes/wm/warehouse'
 
 const { proxy } = getCurrentInstance()
 const warehousePopup = ref()
+const itemPopup = ref()
 const workorderCode = ref('')
 const searched = ref(false)
 const directMode = ref(false)
@@ -120,6 +174,10 @@ const issueLines = ref([])
 const batchOptions = ref([])
 const activeLineIdx = ref(null)
 const submitting = ref(false)
+const itemKeyword = ref('')
+const itemOptions = ref([])
+// 默认明细带出的产品信息（供「发产品本身」使用）
+const product = reactive({ productId: null, productCode: '', productName: '', productSpecification: '', productQuantity: null, productUnitOfMeasure: null, productUnitName: null })
 
 const STATUS_LABEL = { DRAFT: '草稿', ISSUED: '已发料', VENDOR_RCVD: '已签收', PROCESSING: '加工中', FINISHED: '已完成', SHIPPED: '已发货', RECEIVED: '已收货', CLOSED: '已关闭' }
 const STATUS_TAG = { DRAFT: 'default', ISSUED: 'warning', VENDOR_RCVD: 'warning', PROCESSING: 'primary', FINISHED: 'primary', SHIPPED: 'warning', RECEIVED: 'success', CLOSED: 'default' }
@@ -170,16 +228,52 @@ async function loadOrderById(orderId) {
     selectedOrder.value = res.data
     searched.value = true
     issueLines.value = mapIssueLines(res.data.issueLines)
+    await ensureDefaultLines()
   } catch (e) {
     proxy.$modal.msgError('加载发料明细失败')
     selectedOrder.value = null
   } finally { proxy.$modal.closeLoading() }
 }
 
+/** 草稿单进入时静默补全：无发料行则带出默认明细，有明细则只取产品信息 */
+async function ensureDefaultLines() {
+  if (!isDraft.value || isInside.value) return
+  await loadDefaults(true)
+}
+
+/**
+ * 带出默认发料明细。
+ * @param {boolean} silent 静默模式：仅补全，不弹成功提示（进入页面自动调用时使用）
+ */
+async function loadDefaults(silent = false) {
+  if (!selectedOrderId.value || !isDraft.value || isInside.value) return
+  try {
+    const res = await getIssueDefaults(selectedOrderId.value)
+    const d = res.data || {}
+    Object.assign(product, {
+      productId: d.productId, productCode: d.productCode, productName: d.productName,
+      productSpecification: d.productSpecification, productQuantity: d.productQuantity,
+      productUnitOfMeasure: d.productUnitOfMeasure, productUnitName: d.productUnitName
+    })
+    const lines = mapIssueLines(d.lines)
+    if (silent) {
+      if (issueLines.value.length === 0 && lines.length) issueLines.value = lines
+      return
+    }
+    if (lines.length === 0) { proxy.$modal.msg('工单暂无BOM，请点击「添加物料」手动补录'); return }
+    issueLines.value = lines
+    proxy.$modal.msgSuccess('已带出默认发料明细')
+  } catch (e) {
+    if (!silent) proxy.$modal.msgError('带出默认明细失败')
+  }
+}
+
 const canExecute = computed(() => issueLines.value.length > 0
   && issueLines.value.every(l => l.warehouseId != null && Number(l.quantity) > 0))
 // 非草稿单（直达模式加载到已执行的单）只读，禁止编辑/执行
 const isDraft = computed(() => selectedOrder.value?.status === 'DRAFT')
+// 内部加工（INSIDE）：不发料/不收货，只确认下发
+const isInside = computed(() => String(selectedOrder.value?.supplierType || '').toUpperCase() === 'INSIDE')
 
 function scanWorkorder() {
   // #ifdef APP-PLUS || H5
@@ -225,6 +319,7 @@ async function selectDraft(d) {
     }
     selectedOrder.value = res.data
     issueLines.value = mapIssueLines(res.data.issueLines)
+    await ensureDefaultLines()
   } catch (e) {
     proxy.$modal.msgError('加载发料明细失败')
     selectedOrder.value = null
@@ -238,6 +333,16 @@ async function openWarehousePicker(idx) {
     const res = await availableBatches(issueLines.value[idx].itemId)
     batchOptions.value = res.data || []
   } catch (e) { batchOptions.value = [] }
+  // 无可用批次（产品本身/在制品未入库直发）时退化为纯仓库选择，批次留空由后端虚拟入库处理
+  if (batchOptions.value.length === 0) {
+    try {
+      const res = await listAllWarehouse()
+      batchOptions.value = (res.data || []).map(w => ({
+        warehouseId: w.warehouseId, warehouseCode: w.warehouseCode, warehouseName: w.warehouseName,
+        batchId: 0, batchCode: '', quantityAvailable: null
+      }))
+    } catch (e2) { batchOptions.value = [] }
+  }
   warehousePopup.value.open()
 }
 
@@ -248,7 +353,59 @@ function pickWarehouse(b) {
   warehousePopup.value.close()
 }
 
+// ── 发料明细增删（无发料行的草稿单在App上也能补录）────────────
+function openItemPicker() {
+  searchItems()
+  itemPopup.value.open()
+}
+
+async function searchItems() {
+  try {
+    const res = await listItem({ pageNum: 1, pageSize: 20, itemName: itemKeyword.value || undefined, enableFlag: '1' })
+    itemOptions.value = res.rows || []
+  } catch (e) { itemOptions.value = [] }
+}
+
+function pickItem(it) {
+  issueLines.value.push({
+    itemId: it.itemId, itemCode: it.itemCode, itemName: it.itemName,
+    specification: it.specification || '',
+    quantity: 0,
+    unitOfMeasure: it.unitOfMeasure || 'TON', unitName: it.unitName || '吨',
+    batchId: 0, batchCode: '', warehouseId: null, warehouseCode: '', warehouseName: '',
+    instanceId: null, instanceCode: null
+  })
+  itemPopup.value.close()
+}
+
+/** 按 SPU + 规格维度新增 SKU 后回填到发料明细 */
+function openSkuCreate() {
+  uni.navigateTo({
+    url: '/pages/mes/pro/sku-create',
+    events: { skuSelected: (item) => pickItem(item) }
+  })
+}
+
+/** 发产品本身：产品/在制品未入库直发，由后端虚拟入库补记 */
+function addProductLine() {
+  if (!product.productId) { proxy.$modal.msg('未取到产品信息，请先点「带出默认明细」'); return }
+  if (issueLines.value.some(l => l.itemId === product.productId)) { proxy.$modal.msg('发料明细已包含产品本身'); return }
+  issueLines.value.push({
+    itemId: product.productId, itemCode: product.productCode || '', itemName: product.productName || '产品本身',
+    specification: product.productSpecification || '',
+    quantity: Number(product.productQuantity || 0),
+    unitOfMeasure: product.productUnitOfMeasure || 'PCS', unitName: product.productUnitName || '个',
+    batchId: 0, batchCode: '', warehouseId: null, warehouseCode: '', warehouseName: '',
+    instanceId: null, instanceCode: null
+  })
+}
+
+function removeLine(idx) {
+  issueLines.value.splice(idx, 1)
+}
+
 async function saveLines() {
+  if (isInside.value) return
   if (!canExecute.value) { proxy.$modal.msg('请补全每行仓库和数量'); return }
   submitting.value = true
   try {
@@ -259,17 +416,24 @@ async function saveLines() {
 }
 
 async function execute() {
-  if (!canExecute.value) { proxy.$modal.msg('请补全每行仓库和数量'); return }
+  const inside = isInside.value
+  if (!inside && !canExecute.value) { proxy.$modal.msg('请补全每行仓库和数量（无发料行请先添加物料）'); return }
   const confirm = await new Promise(resolve => {
-    uni.showModal({ title: '确认执行发料', content: '将扣减库存并将单据置为「已发料」，确认？', success: r => resolve(r.confirm) })
+    uni.showModal({
+      title: inside ? '确认下发' : '确认执行发料',
+      content: inside ? '内部加工仅确认下发，不扣库存、不发料，确认？' : '将扣减库存并将单据置为「已发料」，确认？',
+      success: r => resolve(r.confirm)
+    })
   })
   if (!confirm) return
   submitting.value = true
   try {
-    // 先保存发料行（确保修改生效），再执行扣料
-    await updateIssueLines(selectedOrderId.value, toNumericLines(issueLines.value))
+    // 外协单先保存发料行（确保修改生效），再执行扣料；内部加工仅下发，无发料行
+    if (!inside) {
+      await updateIssueLines(selectedOrderId.value, toNumericLines(issueLines.value))
+    }
     await executeOutsource(selectedOrderId.value)
-    proxy.$modal.msgSuccess('发料成功')
+    proxy.$modal.msgSuccess(inside ? '已确认下发' : '发料成功')
     // 从列表移除已执行的单，自动选下一张或返回搜索
     draftList.value = draftList.value.filter(d => d.orderId !== selectedOrderId.value)
     selectedOrder.value = null
@@ -301,7 +465,14 @@ page { background-color: #f5f6f7; min-height: 100%; padding-bottom: 160rpx; }
 .meta { font-size: 26rpx; color: #666; }
 .line-item { padding: 20rpx 0; border-bottom: 1px solid #f5f5f5; }
 .line-item:last-child { border-bottom: none; }
-.line-head { display: flex; flex-direction: column; gap: 4rpx; margin-bottom: 12rpx; }
+.line-head { display: flex; flex-direction: row; justify-content: space-between; align-items: flex-start; gap: 12rpx; margin-bottom: 12rpx; }
+.line-head-main { display: flex; flex-direction: column; gap: 4rpx; flex: 1; }
+.line-del { color: #dd524d; font-size: 26rpx; }
+.line-actions { display: flex; flex-wrap: wrap; gap: 16rpx; margin-top: 20rpx; }
+.popup-search { display: flex; align-items: center; gap: 16rpx; padding: 16rpx 24rpx; }
+.popup-search .card-input { flex: 1; }
+.popup-header-actions { display: flex; align-items: center; gap: 20rpx; }
+.popup-sku-add { font-size: 26rpx; color: #007aff; }
 .line-name { font-size: 28rpx; font-weight: 600; color: #333; }
 .line-spec { font-size: 24rpx; color: #999; }
 .line-body { display: flex; flex-direction: column; gap: 8rpx; padding-left: 16rpx; }

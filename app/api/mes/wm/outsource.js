@@ -50,6 +50,11 @@ export function updateIssueLines(orderId, data) {
   return request({ url: '/mes/wm/outsource/' + orderId + '/issueLines', method: 'put', data: data })
 }
 
+// 发料明细默认值（执行发料前补录：按工单工序BOM+产品BOM生成，无BOM退回产品本身）
+export function getIssueDefaults(orderId) {
+  return request({ url: '/mes/wm/outsource/' + orderId + '/issueDefaults', method: 'get' })
+}
+
 // 执行发料（草稿 DRAFT → 已发料 ISSUED，扣库存）
 export function executeOutsource(orderId) {
   return request({ url: '/mes/wm/outsource/' + orderId + '/execute', method: 'post' })

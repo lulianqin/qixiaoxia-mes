@@ -21,6 +21,10 @@
           <text class="value">{{ sourceText(record.sourceType) }}</text>
         </view>
         <view class="info-row">
+          <text class="label">加工类型</text>
+          <text class="value">{{ isInside ? '厂内加工' : '外协加工' }}</text>
+        </view>
+        <view class="info-row">
           <text class="label">外协厂商</text>
           <text class="value">{{ record.vendorName || '-' }}</text>
         </view>
@@ -48,6 +52,9 @@
       <!-- 发料明细 -->
       <uni-section title="发料明细" type="line"></uni-section>
       <view class="info-card">
+        <view v-if="(record.issueLines || []).length === 0" class="detail-empty">
+          <text class="detail-meta">{{ isDraftOutside ? '暂无发料明细，点下方「执行发料」可补录后发料' : '暂无发料明细' }}</text>
+        </view>
         <view v-for="line in (record.issueLines || [])" :key="line.lineId" class="detail-row">
           <view class="detail-main">
             <text class="detail-code">{{ line.itemName }}</text>
@@ -68,18 +75,33 @@
           </view>
         </view>
       </template>
+
+      <!-- 草稿单：跳转发料页（外协可补录发料明细后发料；内部加工仅确认下发） -->
+      <view v-if="record.status === 'DRAFT'" class="footer-bar">
+        <button class="cu-btn bg-blue lg" style="flex:1" @click="goExecute">{{ isInside ? '确认下发' : '执行发料' }}</button>
+      </view>
     </template>
   </view>
 </template>
 
 <script setup>
-import { ref, getCurrentInstance } from 'vue'
+import { ref, computed, getCurrentInstance } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getOutsource } from '@/api/mes/wm/outsource'
 
 const { proxy } = getCurrentInstance()
 const record = ref(null)
 const loading = ref(true)
+
+/** 内部加工（INSIDE）：不发料/不收货，只确认下发 */
+const isInside = computed(() => String(record.value?.supplierType || '').toUpperCase() === 'INSIDE')
+/** 外协草稿单：可去发料页补录明细并发料 */
+const isDraftOutside = computed(() => record.value?.status === 'DRAFT' && !isInside.value)
+
+function goExecute() {
+  if (!record.value) return
+  proxy.$tab.navigateTo('/pages/mes/wm/outsource-execute?orderId=' + record.value.orderId)
+}
 
 const STATUS_MAP = { ISSUED: '已发料', PROCESSING: '加工中', RECEIVED: '已收货' }
 function statusText(s) { return STATUS_MAP[s] || s || '' }
@@ -106,7 +128,7 @@ function goInspect() {
 </script>
 
 <style lang="scss" scoped>
-page { background-color: #f5f6f7; min-height: 100%; }
+page { background-color: #f5f6f7; min-height: 100%; padding-bottom: 140rpx; }
 .loading-box { display: flex; justify-content: center; padding: 80rpx 0; }
 .info-card { background: #fff; margin: 16rpx 24rpx; border-radius: 16rpx; padding: 8rpx 24rpx; }
 .info-row { display: flex; justify-content: space-between; align-items: center; padding: 20rpx 0; border-bottom: 1px solid #f5f5f5; }
@@ -121,6 +143,10 @@ page { background-color: #f5f6f7; min-height: 100%; }
 .detail-row { display: flex; justify-content: space-between; align-items: center; padding: 20rpx 0; border-bottom: 1px solid #f5f5f5; }
 .detail-row:last-child { border-bottom: none; }
 .detail-main { display: flex; flex-direction: column; gap: 4rpx; }
+.detail-empty { padding: 24rpx 0; text-align: center; }
+.footer-bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #eee; }
+.cu-btn.lg { font-size: 30rpx; height: 88rpx; line-height: 88rpx; border-radius: 12rpx; border: none; }
+.bg-blue { background: #007aff; color: #fff; }
 .detail-code { font-size: 28rpx; font-weight: 600; color: #333; }
 .detail-meta { font-size: 24rpx; color: #999; }
 </style>

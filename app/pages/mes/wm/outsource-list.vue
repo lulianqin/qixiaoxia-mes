@@ -64,7 +64,10 @@
         <view class="item-footer">
           <text class="text-grey">{{ item.operator || '-' }} · {{ formatTime(item.issueTime || item.createTime) }}</text>
         </view>
-        <!-- 厂商本人或我厂代操作：已发料→签收；已签收/加工中→录入结果；加工中→完成；已完成→发货 -->
+        <!-- 草稿：外协去执行发料（可补录发料明细），内部加工仅确认下发 -->
+        <view v-if="item.status === 'DRAFT'" class="item-actions">
+          <button class="cu-btn bg-blue sm" @click.stop="goExecute(item)">{{ isInside(item) ? '确认下发' : '执行发料' }}</button>
+        </view>
         <view v-if="item.status === 'ISSUED'" class="item-actions">
           <button class="cu-btn bg-blue sm" @click.stop="goVendorReceive(item)">签收</button>
         </view>
@@ -181,6 +184,14 @@ onReachBottom(() => {
 
 function goDetail(item) {
   proxy.$tab.navigateTo('/pages/mes/wm/outsource-detail?orderId=' + item.orderId)
+}
+/** 草稿单进入执行页：外协可补录发料明细后发料，内部加工仅确认下发 */
+function goExecute(item) {
+  proxy.$tab.navigateTo('/pages/mes/wm/outsource-execute?orderId=' + item.orderId)
+}
+/** 内部加工（INSIDE）：不发料/不收货 */
+function isInside(item) {
+  return String(item?.supplierType || '').toUpperCase() === 'INSIDE'
 }
 function goResult(item) {
   proxy.$tab.navigateTo('/pages/mes/wm/outsource-result?orderId=' + item.orderId)
