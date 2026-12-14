@@ -72,6 +72,7 @@
       <el-table-column label="操作" align="center" width="220" fixed="right" class-name="follow-op">
         <template #default="s">
           <el-button v-if="canStart(s.row)" link type="primary" size="small" @click="handleStart(s.row)">开始</el-button>
+          <el-button v-if="canSkip(s.row)" link type="success" size="small" @click="handleExecute(s.row)">执行</el-button>
           <el-button v-if="canSkip(s.row)" link type="warning" size="small" @click="handleSkip(s.row)">跳过</el-button>
           <el-button link type="danger" size="small" @click="handleDelete(s.row)">删除</el-button>
         </template>
@@ -137,6 +138,9 @@
         <el-button @click="open = false">取 消</el-button>
       </template>
     </el-dialog>
+
+    <!-- 执行跟单任务（提交跟进记录并完成任务） -->
+    <FollowExecuteDialog ref="executeRef" @success="getList" />
   </div>
 </template>
 
@@ -147,6 +151,7 @@ import { ElMessageBox } from 'element-plus'
 import { listFollow, addFollow, delFollow, startFollow, skipFollow } from '@/api/mes/pro/follow'
 import { listTask } from '@/api/mes/pro/task'
 import { listUser } from '@/api/system/user'
+import FollowExecuteDialog from './components/FollowExecuteDialog.vue'
 
 const { proxy } = getCurrentInstance() as any
 const route = useRoute()
@@ -238,6 +243,11 @@ function canSkip(row: any) {
 
 function handleStart(row: any) {
   startFollow(row.followId).then(() => { proxy.$modal.msgSuccess('已开始'); getList() })
+}
+
+const executeRef = ref()
+function handleExecute(row: any) {
+  executeRef.value?.open(row)
 }
 
 function handleSkip(row: any) {
