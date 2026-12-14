@@ -101,7 +101,7 @@
           <span v-else :style="{ color: statusColor[scope.row.status] }">{{ statusMap[scope.row.status] || scope.row.status }}</span>
         </template>
       </el-table-column>
-      <el-table-column fixed="right" label="操作" align="center" class-name="small-padding fixed-width compact-actions" width="300">
+      <el-table-column fixed="right" label="操作" align="center" class-name="small-padding fixed-width compact-actions" width="240">
         <template #default="scope">
           <el-button link type="danger" size="small" @click="handleReleaseQcBlock(scope.row)" v-if="isQcBlocked(scope.row) && canRelease(scope.row)">质检放行</el-button>
           <el-tooltip v-else-if="isQcBlocked(scope.row)" content="仅工序负责人或工单负责人可放行" placement="top">
@@ -692,11 +692,11 @@ getList()
 .app-container { padding: 16px; }
 .mb8 { margin-bottom: 8px; }
 .mr4 { margin-right: 4px; }
-/* 操作列文字按钮紧凑排布（与生产工单一致）：固定每行 5 个，两行展示，无图标 */
+/* 操作列文字按钮紧凑排布：每行 3 个、两行展示，无图标（列宽更窄） */
 :deep(.compact-actions .cell) {
   padding: 2px !important;
   display: grid;
-  grid-template-columns: repeat(5, max-content);
+  grid-template-columns: repeat(3, max-content);
   justify-content: center;
   gap: 2px 4px;
 }
