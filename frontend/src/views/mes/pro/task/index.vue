@@ -101,19 +101,19 @@
           <span v-else :style="{ color: statusColor[scope.row.status] }">{{ statusMap[scope.row.status] || scope.row.status }}</span>
         </template>
       </el-table-column>
-      <el-table-column fixed="right" label="操作" align="center" class-name="small-padding fixed-width" width="380">
+      <el-table-column fixed="right" label="操作" align="center" class-name="small-padding fixed-width compact-actions" width="300">
         <template #default="scope">
-          <el-button link type="danger" icon="Unlock" @click="handleReleaseQcBlock(scope.row)" v-if="isQcBlocked(scope.row) && canRelease(scope.row)">质检放行</el-button>
+          <el-button link type="danger" size="small" @click="handleReleaseQcBlock(scope.row)" v-if="isQcBlocked(scope.row) && canRelease(scope.row)">质检放行</el-button>
           <el-tooltip v-else-if="isQcBlocked(scope.row)" content="仅工序负责人或工单负责人可放行" placement="top">
-            <el-button link type="info" icon="Lock" disabled>待负责人放行</el-button>
+            <el-button link type="info" size="small" disabled>待负责人放行</el-button>
           </el-tooltip>
-          <el-button link type="success" icon="Position" @click="handleDispatch(scope.row)" v-if="scope.row.status==='NORMAL'||scope.row.status==='PREPARE'" :disabled="isQcBlocked(scope.row)" v-hasPermi="['mes:pro:task:dispatch']">下发</el-button>
-          <el-button link type="primary" icon="VideoPlay" @click="handleStart(scope.row)" v-if="(scope.row.status==='DISPATCHED'||scope.row.status==='PAUSED')" :disabled="isQcBlocked(scope.row)" v-hasPermi="['mes:pro:task:start']">开工</el-button>
-          <el-button link type="primary" icon="CircleCheck" @click="handleComplete(scope.row)" v-if="(scope.row.status==='PRODUCING'||scope.row.status==='PAUSED') && !isQcBlocked(scope.row)" v-hasPermi="['mes:pro:task:complete']">完成</el-button>
-          <el-button link type="warning" icon="CircleClose" @click="handleCancelTask(scope.row)" v-if="scope.row.status!=='COMPLETED'&&scope.row.status!=='CANCEL'" v-hasPermi="['mes:pro:task:cancel']">取消</el-button>
-          <el-button link type="danger" icon="Warning" @click="handleReportException(scope.row)" v-if="scope.row.status!=='COMPLETED'&&scope.row.status!=='CANCEL'" v-hasPermi="['mes:pro:exception:add']">报异常</el-button>
-          <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['mes:pro:task:edit']">修改</el-button>
-          <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['mes:pro:task:remove']">删除</el-button>
+          <el-button link type="success" size="small" @click="handleDispatch(scope.row)" v-if="scope.row.status==='NORMAL'||scope.row.status==='PREPARE'" :disabled="isQcBlocked(scope.row)" v-hasPermi="['mes:pro:task:dispatch']">下发</el-button>
+          <el-button link type="primary" size="small" @click="handleStart(scope.row)" v-if="(scope.row.status==='DISPATCHED'||scope.row.status==='PAUSED')" :disabled="isQcBlocked(scope.row)" v-hasPermi="['mes:pro:task:start']">开工</el-button>
+          <el-button link type="primary" size="small" @click="handleComplete(scope.row)" v-if="(scope.row.status==='PRODUCING'||scope.row.status==='PAUSED') && !isQcBlocked(scope.row)" v-hasPermi="['mes:pro:task:complete']">完成</el-button>
+          <el-button link type="warning" size="small" @click="handleCancelTask(scope.row)" v-if="scope.row.status!=='COMPLETED'&&scope.row.status!=='CANCEL'" v-hasPermi="['mes:pro:task:cancel']">取消</el-button>
+          <el-button link type="danger" size="small" @click="handleReportException(scope.row)" v-if="scope.row.status!=='COMPLETED'&&scope.row.status!=='CANCEL'" v-hasPermi="['mes:pro:exception:add']">报异常</el-button>
+          <el-button link type="primary" size="small" @click="handleUpdate(scope.row)" v-hasPermi="['mes:pro:task:edit']">修改</el-button>
+          <el-button link type="primary" size="small" @click="handleDelete(scope.row)" v-hasPermi="['mes:pro:task:remove']">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -692,4 +692,20 @@ getList()
 .app-container { padding: 16px; }
 .mb8 { margin-bottom: 8px; }
 .mr4 { margin-right: 4px; }
+/* 操作列文字按钮紧凑排布（与生产工单一致）：固定每行 5 个，两行展示，无图标 */
+:deep(.compact-actions .cell) {
+  padding: 2px !important;
+  display: grid;
+  grid-template-columns: repeat(5, max-content);
+  justify-content: center;
+  gap: 2px 4px;
+}
+:deep(.compact-actions .el-button) {
+  margin: 0 !important;
+  padding: 0 2px !important;
+  height: auto;
+  font-size: 12px;
+  line-height: 22px;
+  justify-self: center;
+}
 </style>

@@ -103,10 +103,16 @@ function goExecute() {
   proxy.$tab.navigateTo('/pages/mes/wm/outsource-execute?orderId=' + record.value.orderId)
 }
 
-const STATUS_MAP = { ISSUED: '已发料', PROCESSING: '加工中', RECEIVED: '已收货' }
+const STATUS_MAP = {
+  DRAFT: '草稿', ISSUED: '已发料', VENDOR_RCVD: '已签收', PROCESSING: '加工中',
+  FINISHED: '已完成', SHIPPED: '已发货', RECEIVED: '已收货', CLOSED: '已关闭'
+}
 function statusText(s) { return STATUS_MAP[s] || s || '' }
 function statusTagType(s) {
-  const m = { ISSUED: 'warning', PROCESSING: 'primary', RECEIVED: 'success' }
+  const m = {
+    DRAFT: 'default', ISSUED: 'warning', VENDOR_RCVD: 'warning', PROCESSING: 'primary',
+    FINISHED: 'primary', SHIPPED: 'warning', RECEIVED: 'success', CLOSED: 'default'
+  }
   return m[s] || 'default'
 }
 const SOURCE_MAP = { GENERIC: '通用', SLITTING: '分切', PRINTING: '印刷' }
