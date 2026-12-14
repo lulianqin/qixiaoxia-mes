@@ -37,7 +37,7 @@
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
-    <el-table v-loading="loading" :data="orderList" @selection-change="handleSelectionChange" border>
+    <el-table ref="tableRef" v-loading="loading" :data="orderList" @selection-change="handleSelectionChange" border>
       <el-table-column type="selection" width="50" align="center" />
       <el-table-column label="销售订单号" align="center" prop="orderCode" width="140" :show-overflow-tooltip="true">
         <template #default="s"><el-link type="primary" @click="handleView(s.row)">{{ s.row.orderCode }}</el-link></template>
@@ -123,6 +123,8 @@ export default {
   data() {
     return {
       loading: true, ids: [], selectedRows: [], single: true, multiple: true, showSearch: true, total: 0,
+      // 列表请求序号：慢响应后到时不覆盖新页数据（否则翻页后列表仍是上一页）
+      listSeq: 0,
       orderList: [],
       // 销售订单状态字典(mes_sal_order_status)
       salStatusOptions: [],
@@ -130,7 +132,7 @@ export default {
       salOrderTypeOptions: [],
       // 供方主体字典(sys_company)
       companyOptions: [],
-      queryParams: { pageNum: 1, pageSize: 10, orderCode: null, orderName: null, clientName: null, clientOrderCode: null, externalOrderNo: null, businessLine: null, orderType: null, status: null, source: null },
+      queryParams: { pageNum: 1, pageSize: 20, orderCode: null, orderName: null, clientName: null, clientOrderCode: null, externalOrderNo: null, businessLine: null, orderType: null, status: null, source: null },
       twOpen: false, twOrder: {}
     }
   },
@@ -146,7 +148,28 @@ export default {
     hasWorkorder(row) { return Number(row.workorderCount || 0) > 0 },
     /** 可改/可删：待接单/已确认（与后端 SalOrderStatus.isEditable 同口径）且未派生工单 */
     canModify(row) { return ['PENDING_ACCEPT', 'CONFIRMED'].includes(row.status) && !this.hasWorkorder(row) },
-    getList() { this.loading = true; listOrder({ ...this.queryParams, includeProgress: true }).then(r => { this.orderList = r.rows; this.total = r.total; this.loading = false }).catch(() => { this.loading = false }) },
+    getList() {
+      const seq = ++this.listSeq
+      this.loading = true
+      listOrder({ ...this.queryParams, includeProgress: true }).then(r => {
+        // 丢弃乱序返回的旧请求，避免翻页后列表被上一页响应覆盖
+        if (seq !== this.listSeq) return
+        this.orderList = r.rows || []
+        this.total = r.total || 0
+        // 换页/换条数后清空勾选，避免工具栏对不可见的上一页行执行修改/删除
+        this.clearSelection()
+      }).catch(() => {}).finally(() => {
+        if (seq === this.listSeq) this.loading = false
+      })
+    },
+    /** 清空表格勾选与批量操作状态 */
+    clearSelection() {
+      this.$refs.tableRef?.clearSelection()
+      this.ids = []
+      this.selectedRows = []
+      this.single = true
+      this.multiple = true
+    },
     /** 加载销售订单状态字典 */
     loadStatusDict() { getDicts('mes_sal_order_status').then(r => { this.salStatusOptions = r.data || [] }) },
     /** 加载销售订单类型字典 */
