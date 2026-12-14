@@ -109,6 +109,20 @@
   --el-button-active-border-color: #0ab89e !important;
 }
 
+// plain 主色按钮（新增/导入/添加实物件等）统一成实心主色：
+// 与搜索按钮一致为「主色底 + 白字」，hover 背景变亮，避免出现蓝底蓝字看不清
+.el-button--primary.is-plain {
+  --el-button-bg-color: #0cd7bd !important;
+  --el-button-border-color: #0cd7bd !important;
+  --el-button-text-color: #ffffff !important;
+  --el-button-hover-bg-color: #3de0ca !important;
+  --el-button-hover-border-color: #3de0ca !important;
+  --el-button-hover-text-color: #ffffff !important;
+  --el-button-active-bg-color: #0ab89e !important;
+  --el-button-active-border-color: #0ab89e !important;
+  --el-button-active-text-color: #ffffff !important;
+}
+
 // 表格表头样式 — 浅灰底
 .el-table {
   th {

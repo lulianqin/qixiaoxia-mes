@@ -3,7 +3,8 @@ import path from 'path'
 import createVitePlugins from './vite/plugins'
 
 // 企小侠MES 后端接口（可用 VITE_BACKEND_PORT 覆盖，便于多 worktree 并行联调）
-const baseUrl = `http://localhost:${process.env.VITE_BACKEND_PORT || '8081'}`
+// 用 127.0.0.1 而非 localhost：Node 可能优先解析 IPv6，而后端只监听 IPv4 导致代理 500
+const baseUrl = `http://127.0.0.1:${process.env.VITE_BACKEND_PORT || '8081'}`
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode, command }) => {

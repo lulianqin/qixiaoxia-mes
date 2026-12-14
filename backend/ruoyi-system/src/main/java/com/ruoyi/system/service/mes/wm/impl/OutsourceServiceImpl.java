@@ -28,6 +28,8 @@ import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.domain.mes.md.MdItem;
+import com.ruoyi.system.domain.mes.md.MdItemBatchConfig;
+import com.ruoyi.system.domain.mes.md.MdItemType;
 import com.ruoyi.system.domain.mes.md.MdVendor;
 import com.ruoyi.system.domain.mes.pro.ProCard;
 import com.ruoyi.system.domain.mes.pro.ProConstants;
@@ -66,6 +68,8 @@ import com.ruoyi.system.mapper.mes.wm.WmOutsourceLineMapper;
 import com.ruoyi.system.mapper.mes.wm.WmOutsourceOrderMapper;
 import com.ruoyi.system.mapper.mes.wm.WmOutsourceProcessAttrMapper;
 import com.ruoyi.system.service.mes.common.MesQuantityService;
+import com.ruoyi.system.service.mes.md.IMdItemBatchConfigService;
+import com.ruoyi.system.service.mes.md.IMdItemTypeService;
 import com.ruoyi.system.service.mes.pro.IProWorkorderDocService;
 import com.ruoyi.system.service.mes.pro.IProWorkorderBomService;
 import com.ruoyi.system.service.mes.qc.IQcFactoryService;
@@ -114,6 +118,11 @@ public class OutsourceServiceImpl implements IOutsourceService
     private static final String SOURCE_TYPE_SLITTING = "SLITTING";
     private static final String SOURCE_TYPE_GENERIC = "GENERIC";
 
+    /** 实物实例模式：0 不建实例 */
+    private static final String INSTANCE_MODE_NONE = "0";
+    /** 收货行来源引用：分切子件实例（录结果时已建档，收货由策略回填库存桶） */
+    private static final String SOURCE_REF_STOCK_INSTANCE = "STOCK_INSTANCE";
+
     /** 单据配置页固定列在 ext_attrs 中的保留键（与前端 ProcessDocCard 保持一致） */
     private static final String[] FIXED_DOC_ATTR_KEYS = { "MATERIAL_CRAFT", "FINISHED_SIZE" };
 
@@ -132,6 +141,8 @@ public class OutsourceServiceImpl implements IOutsourceService
     @Autowired private MesQuantityService mesQuantityService;
     @Autowired private IWmStockInstanceService stockInstanceService;
     @Autowired private IWmTransactionService transactionService;
+    @Autowired private IMdItemBatchConfigService mdItemBatchConfigService;
+    @Autowired private IMdItemTypeService mdItemTypeService;
     @Autowired private IWmBatchService wmBatchService;
     @Autowired private ProFeedbackMapper feedbackMapper;
     @Autowired private ProWorkorderMapper workorderMapper;
@@ -1359,6 +1370,8 @@ public class OutsourceServiceImpl implements IOutsourceService
             WmTransaction recptTx = transactionService.processTransaction(buildRecptTx(line, order));
             recptTxByLine.put(line.getLineId(), recptTx);
         }
+        // 逐实物实例建档（强制逐件/自动单实例）：收货即落件，库存辅助数量按在库件数刷新
+        createRecptInstances(order, recptLines, recptTxByLine);
 
         // 建报工
         Long feedbackId = createFeedback(order, recptLines, operator);
@@ -1958,6 +1971,96 @@ public class OutsourceServiceImpl implements IOutsourceService
         tx.setWorkorderCode(null);
         tx.setTransactionTime(new Date());
         return tx;
+    }
+
+    /**
+     * 外协收货按实物实例建档：强制逐件/自动单实例物料一条收货行落一件（卷/根/桶），
+     * 随后把库存辅助数量刷成在库件数，避免「主数量入库、辅助数量为 0、无实物记录」。
+     * 分切单子件实例在录结果时已建（sourceRefType=STOCK_INSTANCE），此处跳过，由分切策略回填库存桶。
+     */
+    private void createRecptInstances(WmOutsourceOrder order, List<WmOutsourceRecptLine> lines,
+                                      Map<Long, WmTransaction> recptTxByLine)
+    {
+        for (WmOutsourceRecptLine line : lines)
+        {
+            if (line.getItemId() == null || SOURCE_REF_STOCK_INSTANCE.equals(line.getSourceRefType()))
+            {
+                continue;
+            }
+            WmTransaction tx = recptTxByLine.get(line.getLineId());
+            if (tx == null || tx.getMaterialStockId() == null)
+            {
+                continue;
+            }
+            Long stockId = tx.getMaterialStockId();
+            if (INSTANCE_MODE_NONE.equals(resolveInstanceMode(line.getItemId())))
+            {
+                continue;
+            }
+            // 该库存桶已有实例（重复收货/历史数据）时只校正辅助数量，不重复建档
+            if (stockInstanceService.countActiveByStockId(stockId) > 0)
+            {
+                transactionService.refreshInstanceAuxQuantity(stockId);
+                continue;
+            }
+            if (line.getQuantity() == null || line.getQuantity().compareTo(BigDecimal.ZERO) <= 0)
+            {
+                continue;
+            }
+            WmStockInstance one = new WmStockInstance();
+            one.setOriginalQuantity(line.getQuantity());
+            stockInstanceService.createInstancesForStock(stockId, buildRecptInstanceTemplate(line, order), List.of(one));
+            transactionService.refreshInstanceAuxQuantity(stockId);
+        }
+    }
+
+    /** 物料级实例模式（0 不建 / 1 强制逐件 / 2 自动单实例），未配置视为 0 */
+    private String resolveInstanceMode(Long itemId)
+    {
+        MdItemBatchConfig config = mdItemBatchConfigService.selectMdItemBatchConfigByItemId(itemId);
+        return config == null || StringUtils.isEmpty(config.getInstanceFlag())
+                ? INSTANCE_MODE_NONE : config.getInstanceFlag();
+    }
+
+    /** 收货实例模板：物料/批次/供应商/仓库/单位从收货行与单头继承 */
+    private WmStockInstance buildRecptInstanceTemplate(WmOutsourceRecptLine line, WmOutsourceOrder order)
+    {
+        WmStockInstance t = new WmStockInstance();
+        t.setInstanceType(resolveInstanceType(line.getItemId()));
+        t.setItemId(line.getItemId());
+        t.setItemCode(line.getItemCode());
+        t.setItemName(line.getItemName());
+        t.setSpecification(line.getSpecification());
+        t.setBatchId(line.getBatchId());
+        t.setBatchCode(line.getBatchCode());
+        t.setVendorId(order.getVendorId());
+        t.setVendorCode(order.getVendorCode());
+        t.setVendorName(order.getVendorName());
+        t.setQuantityUom(line.getUnitOfMeasure());
+        t.setWarehouseId(line.getWarehouseId());
+        t.setWarehouseCode(line.getWarehouseCode());
+        t.setWarehouseName(line.getWarehouseName());
+        return t;
+    }
+
+    /** 实例类型取物料辅助单位；物料未配置时退回分类（含父链）默认辅助单位 */
+    private String resolveInstanceType(Long itemId)
+    {
+        MdItem item = mdItemMapper.selectMdItemById(itemId);
+        if (item == null)
+        {
+            return null;
+        }
+        if (StringUtils.isNotEmpty(item.getUnit2()))
+        {
+            return item.getUnit2();
+        }
+        if (item.getItemTypeId() == null || item.getItemTypeId() <= 0)
+        {
+            return null;
+        }
+        MdItemType defaults = mdItemTypeService.selectEffUnitDefaults(item.getItemTypeId());
+        return defaults == null ? null : defaults.getDefaultUnit2();
     }
 
     /**

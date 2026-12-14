@@ -179,7 +179,7 @@
 
         <el-divider content-position="left">工艺路线与工序（开单配置）</el-divider>
         <WorkorderRouteEditor v-model="routeProcesses" :process-options="processOptions"
-          :config="routeConfig" :default-qty="form.quantity" :owner-leader="ownerLeaderDefault"
+          :config="routeConfig" :owner-leader="ownerLeaderDefault"
           :readonly="pageReadonly" />
       </el-tab-pane>
 
@@ -1006,7 +1006,8 @@ async function loadRouteProcesses(routeId: number) {
   const list = res.data || []
   routeProcesses.value = normalizeRouteRows(list.map((p: any, i: number) => ({
     ...p, routeId, orderNum: i + 1, docType: 'PROCESS',
-    planQty: form.quantity || 0, unitPrice: 0, expectedDate: routeConfig.orderDate
+    // 工序数量默认 0：按工序生成的单据只有用户在此版块填了数量才带值，避免默认带满工单计划量
+    planQty: 0, unitPrice: 0, expectedDate: routeConfig.orderDate
   })))
   // 切路线后工序全换：没配负责人的先用工作单负责人兜底
   applyOwnerDefaultLeader()

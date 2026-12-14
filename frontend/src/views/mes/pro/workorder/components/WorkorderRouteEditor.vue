@@ -152,7 +152,6 @@ const props = defineProps<{
   modelValue: any[]
   processOptions: any[]
   config: any
-  defaultQty?: number
   /** 工序未配负责人时的兜底：工单负责人（外协工序不带） */
   ownerLeader?: { id: number; name?: string | null; nick?: string | null } | null
   readonly?: boolean
@@ -199,7 +198,9 @@ function addRow(row: any) {
     vendorId: row.vendorId || null, vendorCode: row.vendorCode || null, vendorName: row.vendorName || null,
     defaultWorkstationId: null, defaultWorkstationCode: null, defaultWorkstationName: null,
     defaultLeaderId: leader?.id || null, defaultLeaderName: leader?.name || null, defaultLeaderNick: leader?.nick || null,
-    planQty: props.defaultQty || 0, unitPrice: 0, expectedDate: props.config?.orderDate || null
+    // 数量默认 0：只有用户在本版块显式填写工序数量后，按工序生成的采购/加工单才带该数量，
+    // 不再默认带满工单计划量（未选物料前数量未知，由单据明细处填写）
+    planQty: 0, unitPrice: 0, expectedDate: props.config?.orderDate || null
   })
   selectorOpen.value = false
 }
