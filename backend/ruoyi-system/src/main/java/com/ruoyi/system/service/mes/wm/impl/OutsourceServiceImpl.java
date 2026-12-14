@@ -773,6 +773,15 @@ public class OutsourceServiceImpl implements IOutsourceService
         List<WmOutsourceIssueLine> lines = lineMapper.selectIssueLinesByOrderId(orderId);
         if (lines == null || lines.isEmpty())
             throw new ServiceException("无发料行，不能执行发料");
+        // 发料行必须指定仓库：否则扣料/虚拟入库无法定位库存桶，会直接抛数据库约束错误
+        for (WmOutsourceIssueLine line : lines)
+        {
+            resolveFifoBatchIfMissing(line);
+            if (line.getWarehouseId() == null)
+                throw new ServiceException("发料行「"
+                        + (line.getItemName() != null ? line.getItemName() : line.getItemCode())
+                        + "」未指定仓库，请先选择仓库后再执行发料");
+        }
         // 分切单：物料有在库实物实例时必须选母卷，否则子件无法追溯到母卷
         validateSlittingInstanceBound(order.getSourceType(), lines);
         // 扣库存 + 写发料追溯（草稿创建时跳过的动作，此处补做）

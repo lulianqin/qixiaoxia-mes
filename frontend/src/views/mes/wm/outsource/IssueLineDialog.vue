@@ -151,6 +151,10 @@ async function confirm() {
     ElMessage.warning('请完善发料明细：物料不能为空、数量必须大于0')
     return
   }
+  if (rows.value.some((l: any) => l.warehouseId == null)) {
+    ElMessage.warning('请为每条发料明细选择仓库（无库存的可选任意仓库，由系统补记出入库）')
+    return
+  }
   saving.value = true
   try {
     const payload = rows.value.map((l: any) => ({
