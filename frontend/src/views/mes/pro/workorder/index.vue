@@ -474,6 +474,11 @@ import { openExceptionState, openExceptionByWorkorder } from '@/api/mes/pro/exce
 import { checkPermi } from '@/utils/permission'
 import { getDicts } from '@/api/system/dict/data'
 
+// 原始字典接口返回 dictLabel/dictValue，dict-tag 需要 label/value/elTagType/elTagClass
+function toDictOptions(rows) {
+  return (rows || []).map(d => ({ label: d.dictLabel, value: d.dictValue, elTagType: d.listClass, elTagClass: d.cssClass }))
+}
+
 export default {
   name: 'Workorder',
   components: { ItemSelect, WorkstationSelect, ExtAttrForm, KitDashboard, FlowSheetDialog },
@@ -570,7 +575,7 @@ export default {
       return Object.values(map).sort((a, b) => (orderMap[a.processId] || 99) - (orderMap[b.processId] || 99))
     },
   },
-  created() { this.getList(); listAllProcess().then(r=>{ this.processOptions=r.data||[] }); getDicts('mes_sal_order_type').then(r => { this.salOrderTypeOptions = r.data || [] }); getDicts('mes_pro_exception_type').then(r => { this.exceptionTypeOptions = r.data || [] }); getDicts('mes_pro_exception_status').then(r => { this.exceptionStatusOptions = r.data || [] }) },
+  created() { this.getList(); listAllProcess().then(r=>{ this.processOptions=r.data||[] }); getDicts('mes_sal_order_type').then(r => { this.salOrderTypeOptions = r.data || [] }); getDicts('mes_pro_exception_type').then(r => { this.exceptionTypeOptions = toDictOptions(r.data) }); getDicts('mes_pro_exception_status').then(r => { this.exceptionStatusOptions = toDictOptions(r.data) }) },
   methods: {
     getList() {
       this.loading=true

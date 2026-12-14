@@ -60,6 +60,8 @@
             <el-col :span="8">
               <el-form-item label="责任方">
                 <el-select v-model="form.responsibleParty" style="width:100%" :disabled="!canEdit || partyLocked">
+                  <!-- 未判定责任方时落库为 PENDING，选项里刻意不提供该值，需占位展示避免下拉显示英文原值 -->
+                  <el-option v-if="form.responsibleParty === 'PENDING'" label="待判定" value="PENDING" disabled />
                   <el-option v-for="d in partyOptions" :key="d.value" :label="d.label" :value="d.value" />
                 </el-select>
               </el-form-item>
