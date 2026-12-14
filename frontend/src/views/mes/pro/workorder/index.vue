@@ -15,7 +15,8 @@
       <el-table-column label="工单编码" align="center" prop="workorderCode" width="170">
         <template #default="scope">
           <div>{{ scope.row.workorderCode }}</div>
-          <el-tag v-if="openStateMap[String(scope.row.workorderId)]?.openCount" type="danger" size="small" effect="plain" class="mt2">
+          <el-tag v-if="openStateMap[String(scope.row.workorderId)]?.openCount" type="danger" size="small" effect="plain" class="mt2 ex-tag"
+            @click.stop="showExceptions(scope.row)">
             异常{{ openStateMap[String(scope.row.workorderId)].openCount }}
           </el-tag>
         </template>
@@ -89,6 +90,32 @@
     <pagination v-show="total>0" :total="total" v-model:current-page="queryParams.pageNum" v-model:page-size="queryParams.pageSize" @pagination="getList" />
 
     <FlowSheetDialog v-model="flowSheetOpen" :workorder-id="flowSheetWorkorderId" @success="getList" />
+
+    <!-- 工单异常明细：列表「异常N」角标点击查看 -->
+    <el-dialog v-model="exceptionDialogOpen" :title="`工单 ${exceptionDialogCode} 的异常单`" width="760px" append-to-body>
+      <el-table v-if="exceptionDialogList.length" :data="exceptionDialogList" size="small" border>
+        <el-table-column label="异常单号" width="150" align="center">
+          <template #default="{ row }">
+            <el-button link type="danger" @click="goExceptionDetail(row)">{{ row.exceptionCode }}</el-button>
+          </template>
+        </el-table-column>
+        <el-table-column label="类型" width="110" align="center">
+          <template #default="{ row }"><dict-tag :options="exceptionTypeOptions" :value="row.exceptionType" /></template>
+        </el-table-column>
+        <el-table-column label="工序" prop="processName" min-width="100" align="center">
+          <template #default="{ row }">{{ row.processName || '-' }}</template>
+        </el-table-column>
+        <el-table-column label="状态" width="100" align="center">
+          <template #default="{ row }"><dict-tag :options="exceptionStatusOptions" :value="row.status" /></template>
+        </el-table-column>
+        <el-table-column label="发生时间" width="150" align="center">
+          <template #default="{ row }">{{ parseTime(row.occurTime, '{y}-{m}-{d} {h}:{i}') }}</template>
+        </el-table-column>
+        <el-table-column label="说明" prop="description" min-width="160" show-overflow-tooltip />
+      </el-table>
+      <el-empty v-else description="暂无未关闭异常" :image-size="60" />
+      <template #footer><el-button @click="exceptionDialogOpen = false">关 闭</el-button></template>
+    </el-dialog>
 
     <!-- 新增/编辑弹窗 — 2 Step 向导 -->
     <el-dialog :title="title" v-model="open" width="1000px" append-to-body @close="cancel">
@@ -485,6 +512,12 @@ export default {
       // E5：工单未关闭异常角标（列表批量态）与查看弹窗明细
       openStateMap: {},
       openExceptions: [],
+      // 「异常N」点击查看：该工单异常单明细
+      exceptionDialogOpen: false,
+      exceptionDialogCode: '',
+      exceptionDialogList: [],
+      exceptionTypeOptions: [],
+      exceptionStatusOptions: [],
       // 查看弹窗异常请求序号：连看 A/B 工单时丢弃 A 的晚到响应，防串显
       viewExceptionSeq: 0,
       rules: {
@@ -537,7 +570,7 @@ export default {
       return Object.values(map).sort((a, b) => (orderMap[a.processId] || 99) - (orderMap[b.processId] || 99))
     },
   },
-  created() { this.getList(); listAllProcess().then(r=>{ this.processOptions=r.data||[] }); getDicts('mes_sal_order_type').then(r => { this.salOrderTypeOptions = r.data || [] }) },
+  created() { this.getList(); listAllProcess().then(r=>{ this.processOptions=r.data||[] }); getDicts('mes_sal_order_type').then(r => { this.salOrderTypeOptions = r.data || [] }); getDicts('mes_pro_exception_type').then(r => { this.exceptionTypeOptions = r.data || [] }); getDicts('mes_pro_exception_status').then(r => { this.exceptionStatusOptions = r.data || [] }) },
   methods: {
     getList() {
       this.loading=true
@@ -559,6 +592,16 @@ export default {
     },
     goExceptionDetail(ex) {
       this.$router.push({ path: '/mes/pro/exception_detail', query: { exceptionId: ex.exceptionId } })
+    },
+    /** 列表「异常N」角标：查看该工单的未关闭异常单 */
+    showExceptions(row) {
+      if (!checkPermi(['mes:pro:exception:query'])) return
+      this.exceptionDialogCode = row.workorderCode
+      this.exceptionDialogList = []
+      this.exceptionDialogOpen = true
+      openExceptionByWorkorder(row.workorderId).then(r => {
+        this.exceptionDialogList = r.data || []
+      }).catch(() => { this.exceptionDialogList = [] })
     },
     formatRemaining(min) { if (min == null || min <= 0) return '—'; return min >= 60 ? (Math.round(min/60*10)/10) + 'h' : min + 'm'; },
     firstUndone(steps) { const i = (steps || []).findIndex(s => !s.done); return i < 0 ? -1 : i; },
@@ -1089,6 +1132,7 @@ export default {
 .chip-pending { color: #909399; background: #f4f4f5; border-color: #e9e9eb; }
 .proc-chip:hover { filter: brightness(0.95); }
 .mt2 { margin-top: 2px; }
+.ex-tag { cursor: pointer; }
 .ex-line { display: flex; align-items: center; gap: 8px; line-height: 24px; }
 .ex-meta { color: #606266; font-size: 12px; }
 </style>

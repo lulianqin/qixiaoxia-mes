@@ -235,15 +235,15 @@ async function loadOrderById(orderId) {
   } finally { proxy.$modal.closeLoading() }
 }
 
-/** 草稿单进入时静默补全：无发料行则带出默认明细，有明细则只取产品信息 */
+/** 草稿单进入时只补产品信息（供「发产品本身」按钮用），不再自动带出默认发料行 */
 async function ensureDefaultLines() {
   if (!isDraft.value || isInside.value) return
   await loadDefaults(true)
 }
 
 /**
- * 带出默认发料明细。
- * @param {boolean} silent 静默模式：仅补全，不弹成功提示（进入页面自动调用时使用）
+ * 带出默认发料明细（手动「带出默认明细」按钮）。
+ * @param {boolean} silent 静默模式：仅补产品信息，不改动发料行、不弹提示
  */
 async function loadDefaults(silent = false) {
   if (!selectedOrderId.value || !isDraft.value || isInside.value) return
@@ -255,16 +255,40 @@ async function loadDefaults(silent = false) {
       productSpecification: d.productSpecification, productQuantity: d.productQuantity,
       productUnitOfMeasure: d.productUnitOfMeasure, productUnitName: d.productUnitName
     })
+    // 静默模式只用于取产品信息：不自动填充发料行
+    if (silent) return
     const lines = mapIssueLines(d.lines)
-    if (silent) {
-      if (issueLines.value.length === 0 && lines.length) issueLines.value = lines
-      return
-    }
     if (lines.length === 0) { proxy.$modal.msg('工单暂无BOM，请点击「添加物料」手动补录'); return }
+    await prefillWarehouseForLines(lines)
     issueLines.value = lines
     proxy.$modal.msgSuccess('已带出默认发料明细')
   } catch (e) {
     if (!silent) proxy.$modal.msgError('带出默认明细失败')
+  }
+}
+
+/**
+ * 新加/带出的发料行自动预填仓库：优先 FIFO 可用批次，无批次时取第一个仓库（未入库直发由后端虚拟入库）。
+ * 否则 warehouseId 为空会导致「执行发料」按钮保持禁用。
+ */
+async function prefillWarehouseForLines(lines) {
+  for (const line of lines || []) {
+    if (!line.itemId || line.warehouseId != null) continue
+    try {
+      const res = await availableBatches(line.itemId)
+      const avail = (res.data || []).find(b => b.quantityAvailable > 0)
+      if (avail) {
+        line.warehouseId = avail.warehouseId; line.warehouseCode = avail.warehouseCode
+        line.warehouseName = avail.warehouseName; line.batchId = avail.batchId || 0; line.batchCode = avail.batchCode || ''
+        continue
+      }
+      const whRes = await listAllWarehouse()
+      const wh = (whRes.data || [])[0]
+      if (wh) {
+        line.warehouseId = wh.warehouseId; line.warehouseCode = wh.warehouseCode
+        line.warehouseName = wh.warehouseName; line.batchId = 0; line.batchCode = ''
+      }
+    } catch (e) {}
   }
 }
 
@@ -366,15 +390,17 @@ async function searchItems() {
   } catch (e) { itemOptions.value = [] }
 }
 
-function pickItem(it) {
-  issueLines.value.push({
+async function pickItem(it) {
+  const line = {
     itemId: it.itemId, itemCode: it.itemCode, itemName: it.itemName,
     specification: it.specification || '',
     quantity: 0,
     unitOfMeasure: it.unitOfMeasure || 'TON', unitName: it.unitName || '吨',
     batchId: 0, batchCode: '', warehouseId: null, warehouseCode: '', warehouseName: '',
     instanceId: null, instanceCode: null
-  })
+  }
+  await prefillWarehouseForLines([line])
+  issueLines.value.push(line)
   itemPopup.value.close()
 }
 
@@ -387,17 +413,19 @@ function openSkuCreate() {
 }
 
 /** 发产品本身：产品/在制品未入库直发，由后端虚拟入库补记 */
-function addProductLine() {
+async function addProductLine() {
   if (!product.productId) { proxy.$modal.msg('未取到产品信息，请先点「带出默认明细」'); return }
   if (issueLines.value.some(l => l.itemId === product.productId)) { proxy.$modal.msg('发料明细已包含产品本身'); return }
-  issueLines.value.push({
+  const line = {
     itemId: product.productId, itemCode: product.productCode || '', itemName: product.productName || '产品本身',
     specification: product.productSpecification || '',
     quantity: Number(product.productQuantity || 0),
     unitOfMeasure: product.productUnitOfMeasure || 'PCS', unitName: product.productUnitName || '个',
     batchId: 0, batchCode: '', warehouseId: null, warehouseCode: '', warehouseName: '',
     instanceId: null, instanceCode: null
-  })
+  }
+  await prefillWarehouseForLines([line])
+  issueLines.value.push(line)
 }
 
 function removeLine(idx) {

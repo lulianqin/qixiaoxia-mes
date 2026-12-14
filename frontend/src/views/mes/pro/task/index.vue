@@ -53,7 +53,9 @@
       <el-table-column type="selection" width="55" align="center" />
       <el-table-column label="任务编码" align="center" prop="taskCode" width="170">
         <template #default="scope">
-          <el-tag v-if="scope.row.isException === 'Y'" type="danger" size="small" effect="dark" class="mr4">异常</el-tag>
+          <el-tag v-if="scope.row.isException === 'Y'" type="danger" size="small" effect="dark" class="mr4 ex-tag"
+            :title="scope.row.exceptionCode ? '点击查看异常详情' : ''"
+            @click.stop="scope.row.exceptionId && goException(scope.row)">异常</el-tag>
           <span>{{ scope.row.taskCode }}</span>
         </template>
       </el-table-column>
@@ -692,6 +694,7 @@ getList()
 .app-container { padding: 16px; }
 .mb8 { margin-bottom: 8px; }
 .mr4 { margin-right: 4px; }
+.ex-tag { cursor: pointer; }
 /* 操作列文字按钮紧凑排布：每行 3 个、两行展示，无图标（列宽更窄） */
 :deep(.compact-actions .cell) {
   padding: 2px !important;
