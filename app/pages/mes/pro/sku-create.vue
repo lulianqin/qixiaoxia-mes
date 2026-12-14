@@ -79,7 +79,7 @@
           <input class="search-input" v-model="spuKeyword" placeholder="输入编码/名称搜索" confirm-type="search" />
           <button class="cu-btn sm" @click="spuKeyword = spuKeyword.trim()">搜索</button>
         </view>
-        <view class="popup-tip"><text class="hint">共 {{ filteredSpus.length }} 个 SPU（仅父级产品，不含 SKU 变体）</text></view>
+        <view class="popup-tip"><text class="hint">共 {{ spuTotal }} 个 SPU（仅父级产品，不含 SKU 变体{{ spuTotal > 100 ? '；最多展示前100条' : '' }}）</text></view>
         <scroll-view scroll-y class="popup-scroll">
           <view v-if="filteredSpus.length === 0" class="empty-hint"><text class="text-grey">未匹配到产品，请换个关键词</text></view>
           <view v-for="it in filteredSpus" :key="it.itemId" class="popup-item" @click="pickSpu(it)">
@@ -129,16 +129,18 @@ const preview = computed(() => identityAttrs.value
 const canSubmit = computed(() => !!spu.value && identityAttrs.value.length > 0
   && identityAttrs.value.every(a => a.required !== '1' || !!valueOf(a)))
 
-/** 产品大类搜索过滤：编码/名称模糊匹配，最多展示 100 条 */
-const filteredSpus = computed(() => {
+/** 产品大类搜索匹配：编码/名称模糊匹配 */
+const matchedSpus = computed(() => {
   const kw = spuKeyword.value.trim().toLowerCase()
-  const list = kw
-    ? spuOptions.value.filter(it =>
-        String(it.itemCode || '').toLowerCase().includes(kw)
-        || String(it.itemName || '').toLowerCase().includes(kw))
-    : spuOptions.value
-  return list.slice(0, 100)
+  if (!kw) return spuOptions.value
+  return spuOptions.value.filter(it =>
+    String(it.itemCode || '').toLowerCase().includes(kw)
+    || String(it.itemName || '').toLowerCase().includes(kw))
 })
+/** 匹配总数（用于提示，不受展示条数限制） */
+const spuTotal = computed(() => matchedSpus.value.length)
+/** 实际展示：最多 100 条，避免一次渲染过多 */
+const filteredSpus = computed(() => matchedSpus.value.slice(0, 100))
 
 onLoad(() => loadSpus())
 
