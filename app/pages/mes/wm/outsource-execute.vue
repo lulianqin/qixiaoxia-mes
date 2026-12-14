@@ -470,7 +470,14 @@ page { background-color: #f5f6f7; min-height: 100%; padding-bottom: 160rpx; }
 .line-del { color: #dd524d; font-size: 26rpx; }
 .line-actions { display: flex; flex-wrap: wrap; gap: 16rpx; margin-top: 20rpx; }
 .popup-search { display: flex; align-items: center; gap: 16rpx; padding: 16rpx 24rpx; }
-.popup-search .card-input { flex: 1; }
+.popup-search .card-input {
+  flex: 1;
+  height: 64rpx;
+  line-height: 64rpx;
+  padding: 0 20rpx;
+  box-sizing: border-box;
+  font-size: 28rpx;
+}
 .popup-header-actions { display: flex; align-items: center; gap: 20rpx; }
 .popup-sku-add { font-size: 26rpx; color: #007aff; }
 .line-name { font-size: 28rpx; font-weight: 600; color: #333; }

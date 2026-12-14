@@ -5,12 +5,10 @@
     <view class="form-card">
       <view class="form-row">
         <text class="label">产品大类 <text class="required">*</text></text>
-        <picker mode="selector" :range="spuOptions" range-key="label" @change="onSpuChange">
-          <view class="picker-value">
-            <text :class="spu ? 'value' : 'placeholder'">{{ spu ? spu.label : '请选择 SPU' }}</text>
-            <uni-icons type="right" size="16" color="#999"></uni-icons>
-          </view>
-        </picker>
+        <view class="picker-value" @click="openSpuPicker">
+          <text :class="spu ? 'value' : 'placeholder'">{{ spu ? spu.label : '点击搜索选择 SPU' }}</text>
+          <uni-icons type="right" size="16" color="#999"></uni-icons>
+        </view>
       </view>
 
       <template v-if="identityAttrs.length">
@@ -69,6 +67,31 @@
         {{ saving ? '处理中...' : '确 定' }}
       </button>
     </view>
+
+    <!-- 产品大类选择（SPU 较多，支持搜索；仅父级产品，不含 SKU 变体） -->
+    <uni-popup ref="spuPopup" type="bottom" :is-mask-click="true">
+      <view class="popup-content">
+        <view class="popup-header">
+          <text class="popup-title">选择产品大类（SPU）</text>
+          <text class="popup-close" @click="spuPopup.close()">关闭</text>
+        </view>
+        <view class="popup-search">
+          <input class="search-input" v-model="spuKeyword" placeholder="输入编码/名称搜索" confirm-type="search" />
+          <button class="cu-btn sm" @click="spuKeyword = spuKeyword.trim()">搜索</button>
+        </view>
+        <view class="popup-tip"><text class="hint">共 {{ filteredSpus.length }} 个 SPU（仅父级产品，不含 SKU 变体）</text></view>
+        <scroll-view scroll-y class="popup-scroll">
+          <view v-if="filteredSpus.length === 0" class="empty-hint"><text class="text-grey">未匹配到产品，请换个关键词</text></view>
+          <view v-for="it in filteredSpus" :key="it.itemId" class="popup-item" @click="pickSpu(it)">
+            <view class="spu-main">
+              <text class="spu-name">{{ it.itemName }}</text>
+              <text class="spu-meta">{{ it.itemCode }}{{ it.itemTypeName ? ' · ' + it.itemTypeName : '' }}</text>
+            </view>
+            <uni-icons type="right" size="16" color="#ccc"></uni-icons>
+          </view>
+        </scroll-view>
+      </view>
+    </uni-popup>
   </view>
 </template>
 
@@ -82,6 +105,8 @@ const { proxy } = getCurrentInstance()
 
 const spuOptions = ref([])
 const spu = ref(null)
+const spuPopup = ref()
+const spuKeyword = ref('')
 const schema = ref([])
 const values = reactive({})
 const newValues = reactive({})
@@ -104,9 +129,31 @@ const preview = computed(() => identityAttrs.value
 const canSubmit = computed(() => !!spu.value && identityAttrs.value.length > 0
   && identityAttrs.value.every(a => a.required !== '1' || !!valueOf(a)))
 
+/** 产品大类搜索过滤：编码/名称模糊匹配，最多展示 100 条 */
+const filteredSpus = computed(() => {
+  const kw = spuKeyword.value.trim().toLowerCase()
+  const list = kw
+    ? spuOptions.value.filter(it =>
+        String(it.itemCode || '').toLowerCase().includes(kw)
+        || String(it.itemName || '').toLowerCase().includes(kw))
+    : spuOptions.value
+  return list.slice(0, 100)
+})
+
 onLoad(() => loadSpus())
 
+function openSpuPicker() {
+  spuKeyword.value = ''
+  spuPopup.value.open()
+}
+
+function pickSpu(it) {
+  spuPopup.value.close()
+  selectSpu(it)
+}
+
 function loadSpus() {
+  // parentIdFilter=spu 后端只返回 parent_id=0 的父级产品（不含 SKU 变体）
   listItem({ parentIdFilter: 'spu', pageNum: 1, pageSize: 1000, enableFlag: '1' }).then(res => {
     spuOptions.value = (res.rows || []).map(it => ({
       ...it,
@@ -115,9 +162,7 @@ function loadSpus() {
   }).catch(() => {})
 }
 
-function onSpuChange(e) {
-  const idx = Number(e.detail.value)
-  const selected = spuOptions.value[idx]
+function selectSpu(selected) {
   if (!selected) return
   spu.value = selected
   schema.value = []
@@ -321,5 +366,83 @@ function emitSelected(item) {
   width: 100%;
   height: 88rpx;
   line-height: 88rpx;
+}
+/* 产品大类选择弹窗 */
+.popup-content {
+  background: #fff;
+  border-radius: 24rpx 24rpx 0 0;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+}
+.popup-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24rpx;
+  border-bottom: 1px solid #f0f0f0;
+}
+.popup-title {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+.popup-close {
+  color: #999;
+  font-size: 28rpx;
+}
+.popup-search {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 16rpx 24rpx;
+}
+.search-input {
+  flex: 1;
+  height: 64rpx;
+  line-height: 64rpx;
+  padding: 0 20rpx;
+  box-sizing: border-box;
+  font-size: 28rpx;
+  background: #f5f6f7;
+  border-radius: 8rpx;
+}
+.popup-tip {
+  padding: 0 24rpx 8rpx;
+}
+.popup-scroll {
+  max-height: 56vh;
+}
+.popup-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24rpx;
+  border-bottom: 1px solid #f5f5f5;
+}
+.spu-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+.spu-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #333;
+}
+.spu-meta {
+  font-size: 24rpx;
+  color: #999;
+}
+.cu-btn.sm {
+  font-size: 26rpx;
+  height: 64rpx;
+  line-height: 64rpx;
+  padding: 0 20rpx;
+  border-radius: 12rpx;
+  border: none;
+}
+.bg-blue {
+  background: #007aff;
+  color: #fff;
 }
 </style>
