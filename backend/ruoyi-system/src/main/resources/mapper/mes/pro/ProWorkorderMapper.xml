@@ -236,6 +236,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="clientOrderCode != null">#{clientOrderCode},</if>
             <if test="productSize != null">#{productSize},</if>
             <if test="printingReq != null">#{printingReq},</if>
+            <if test="craftReq != null">#{craftReq},</if>
             <if test="ropeSpec != null">#{ropeSpec},</if>
             <if test="packageReq != null">#{packageReq},</if>
             <if test="shippingReq != null">#{shippingReq},</if>
