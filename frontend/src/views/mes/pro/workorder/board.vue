@@ -10,10 +10,10 @@
     </el-page-header>
 
     <div v-loading="loading">
-      <!-- 基于工单创建采购单 / 加工单 -->
+      <!-- 基于工单创建采购单 / 加工单：与开单页单据配置同一流程（先选工序再编辑单据） -->
       <div class="board-actions mb16">
-        <el-button type="primary" icon="Plus" @click="purWizOpen = true" v-hasPermi="['mes:pur:order:add']">新增采购单</el-button>
-        <el-button type="warning" icon="Plus" @click="openOutsource" v-hasPermi="['mes:wm:outsource:add']">新增加工单</el-button>
+        <el-button type="primary" icon="Plus" @click="openDocCreator('PUR')" v-hasPermi="['mes:pur:order:add']">新增采购单</el-button>
+        <el-button type="warning" icon="Plus" @click="openDocCreator('PROC')" v-hasPermi="['mes:wm:outsource:add']">新增加工单</el-button>
         <span class="action-tip">采购单/加工单自动关联当前工单 {{ wo.workorderCode }}</span>
       </div>
 
@@ -191,8 +191,7 @@
       </el-card>
     </div>
 
-    <PurOrderWizard v-model="purWizOpen" :workorder-id="workorderId" @refresh="load" />
-    <OutsourceOrderCreateDialog v-model="outsourceOpen" :workorder-id="workorderId" @success="load" />
+    <WorkorderDocCreator v-model="docCreatorOpen" :workorder-id="workorderId" :kind="docCreatorKind" @success="load" />
     <TaskQuickEditDialog ref="taskEditRef" v-model="taskEditOpen" @success="load" />
     <TaskQrDialog v-model="taskQrOpen" :task="qrTask" :workorder-code="wo.workorderCode" />
     <ExceptionCreateDialog ref="exceptionRef" @success="load" />
@@ -207,8 +206,7 @@ import { getWorkorderProgress, getWorkorderGanttReadonly } from '@/api/mes/pro/p
 import { quickTaskStatus, dispatchTask, cancelTask } from '@/api/mes/pro/task'
 import { exportPurDocExcel, fetchPurDocPdf, exportProcessDocExcel, fetchProcessDocPdf } from '@/api/mes/pro/workorderFull'
 import { printPdfBlob } from '@/utils/pdfPrint'
-import PurOrderWizard from './PurOrderWizard.vue'
-import OutsourceOrderCreateDialog from '@/views/mes/wm/outsource/OutsourceOrderCreateDialog.vue'
+import WorkorderDocCreator from './components/WorkorderDocCreator.vue'
 import WorkorderProcessProgress from './components/WorkorderProcessProgress.vue'
 import WorkorderMaterialPanel from './components/WorkorderMaterialPanel.vue'
 import TaskQuickEditDialog from './components/TaskQuickEditDialog.vue'
@@ -229,8 +227,8 @@ const materialEditable = computed(() => ['PREPARE', 'PRODUCING'].includes(wo.val
 const tasks = ref<any[]>([])
 const dims = ref<any>({ feedback: {}, inspection: {}, outsource: {}, purchase: {}, issue: {}, itemRecpt: {}, productRecpt: {}, reservation: {} })
 const activeDims = ref<string[]>([])
-const purWizOpen = ref(false)
-const outsourceOpen = ref(false)
+const docCreatorOpen = ref(false)
+const docCreatorKind = ref<'PUR' | 'PROC'>('PUR')
 const taskEditOpen = ref(false)
 const taskEditRef = ref()
 const taskQrOpen = ref(false)
@@ -306,7 +304,11 @@ function fbTagType(s: string) { return ({ AUDITED: 'success', CONFIRMED: 'warnin
 function fmtDate(v?: string) { return v ? proxy.parseTime(v, '{y}-{m}-{d}') : '-' }
 function goBack() { router.push('/mes/pro/workorder') }
 function goProcess(t: any) { router.push({ path: '/mes/pro/process_board', query: { taskId: t.taskId } }) }
-function openOutsource() { outsourceOpen.value = true }
+/** 新增采购单/加工单：与开单页单据配置一致（先选工序，再编辑单据） */
+function openDocCreator(kind: 'PUR' | 'PROC') {
+  docCreatorKind.value = kind
+  docCreatorOpen.value = true
+}
 function openTaskEdit(row: any) { taskEditRef.value?.open(row.taskId) }
 /** 工序任务码：扫该码直达对应工序报工页 */
 function openTaskQr(row: any) { qrTask.value = row; taskQrOpen.value = true }

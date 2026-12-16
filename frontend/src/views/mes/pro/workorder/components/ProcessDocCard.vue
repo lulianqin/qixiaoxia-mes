@@ -286,13 +286,11 @@ function setSize(row: any, v: string) {
   row.extAttrs[SIZE_KEY] = v
 }
 
-/** 尺寸列名：印刷工序用「上机尺寸」，其余用「成品尺寸mm」；多工序混合时并列展示 */
+/** 尺寸列名：全部为印刷工序用「上机尺寸」，其余（含混合工序）用「成品尺寸mm」 */
 const sizeHeader = computed(() => {
   const lines = form.lines || []
   if (!lines.length) return '成品尺寸mm'
-  const printCount = lines.filter((l: any) => String(l.processName || '').includes('印刷')).length
-  if (printCount === 0) return '成品尺寸mm'
-  return printCount === lines.length ? '上机尺寸' : '成品尺寸mm/上机尺寸'
+  return lines.every((l: any) => String(l.processName || '').includes('印刷')) ? '上机尺寸' : '成品尺寸mm'
 })
 
 /** 优先用控件类型；历史数据没有 widgetType 时兼容 attrType */

@@ -171,8 +171,38 @@ public class ProWorkorderFullServiceImpl implements IProWorkorderFullService
     }
 
     @Override
-    public WorkorderFullDetailVO getFullDetail(Long workorderId)
+    @Transactional(rollbackFor = Exception.class)
+    public PurOrder createPurchaseDoc(Long workorderId, WorkorderPurDocVO doc)
     {
+        ProWorkorder wo = requireDocCreatableWorkorder(workorderId);
+        validatePurDoc(doc);
+        return createPurDoc(wo, doc);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public WmOutsourceOrder createProcessDoc(Long workorderId, WorkorderProcDocVO doc)
+    {
+        ProWorkorder wo = requireDocCreatableWorkorder(workorderId);
+        validateProcDoc(doc);
+        return createProcDoc(wo, doc);
+    }
+
+    /** 看板单独开单：工单必须存在且处于可增补单据状态（待生产/生产中） */
+    private ProWorkorder requireDocCreatableWorkorder(Long workorderId)
+    {
+        if (workorderId == null) throw new ServiceException("工单ID不能为空");
+        ProWorkorder wo = workorderService.selectProWorkorderByWorkorderId(workorderId);
+        if (wo == null) throw new ServiceException("工单不存在");
+        if (!"PREPARE".equals(wo.getStatus()) && !"PRODUCING".equals(wo.getStatus()))
+        {
+            throw new ServiceException("仅待生产/生产中的工单可新增单据，当前状态：" + wo.getStatus());
+        }
+        return wo;
+    }
+
+    @Override
+    public WorkorderFullDetailVO getFullDetail(Long workorderId)    {
         com.ruoyi.system.domain.mes.pro.ProWorkorderDetailVO detail = workorderService.getWorkorderDetail(workorderId);
         WorkorderFullDetailVO vo = new WorkorderFullDetailVO();
         vo.setWorkorder(detail.getWorkorder());

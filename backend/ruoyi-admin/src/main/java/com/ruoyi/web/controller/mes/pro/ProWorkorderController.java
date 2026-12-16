@@ -525,6 +525,30 @@ public class ProWorkorderController extends BaseController
     }
 
     /**
+     * 工单看板：单独新增一张采购单草稿（与开单页单据配置同一表单与结构）
+     */
+    @PreAuthorize("@ss.hasAnyPermi('mes:pro:workorder:edit,mes:pur:order:add')")
+    @Log(title = "工单看板新增采购单", businessType = BusinessType.INSERT)
+    @PostMapping("/{workorderId}/purchaseDoc")
+    public AjaxResult addPurchaseDoc(@PathVariable Long workorderId,
+            @RequestBody com.ruoyi.system.domain.mes.pro.WorkorderPurDocVO doc)
+    {
+        return success(proWorkorderFullService.createPurchaseDoc(workorderId, doc));
+    }
+
+    /**
+     * 工单看板：单独新增一张加工单草稿（与开单页单据配置同一表单与结构）
+     */
+    @PreAuthorize("@ss.hasAnyPermi('mes:pro:workorder:edit,mes:wm:outsource:add')")
+    @Log(title = "工单看板新增加工单", businessType = BusinessType.INSERT)
+    @PostMapping("/{workorderId}/processDoc")
+    public AjaxResult addProcessDoc(@PathVariable Long workorderId,
+            @RequestBody com.ruoyi.system.domain.mes.pro.WorkorderProcDocVO doc)
+    {
+        return success(proWorkorderFullService.createProcessDoc(workorderId, doc));
+    }
+
+    /**
      * 开单页回显：主工单 + BOM + 参数 + 工序 + 已生成采购单/加工单。
      * 编辑/新增入口（edit、add、生成工单）均需能回显，避免仅持入口权限时 403。
      */

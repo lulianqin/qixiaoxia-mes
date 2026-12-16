@@ -184,8 +184,8 @@ function onProcessChange(row: any) {
   const p = props.processOptions.find((x: any) => x.processId === row.processId)
   row.processCode = p?.processCode || null
   row.processName = p?.processName || null
-  // 原纸工序：物料默认取生产属性「订单材质」、规格默认取「订单门幅」，已手填时不覆盖
-  if (String(p?.processName || '').includes('原纸')) {
+  // 原纸/原料工序：物料默认「订单材质」，规格默认「订单门幅」（无则回退材料规格），已手填时不覆盖
+  if (/原纸|原料/.test(String(p?.processName || ''))) {
     if (!String(row.itemName || '').trim()) row.itemName = props.orderMaterial || ''
     if (!String(row.specification || '').trim()) row.specification = props.rollWidthSpec || ''
   }

@@ -96,3 +96,13 @@ export function exportProcessDocsMergeExcel(orderIds: number[], filename = '') {
 export function fetchProcessDocsMergePdf(orderIds: number[]) {
   return fetchBlob(`/mes/wm/outsource/docMerge/pdf`, orderIds) as Promise<Blob>
 }
+
+/** 工单看板：单独新增采购单草稿（与开单页单据配置同结构） */
+export function createWorkorderPurchaseDoc(workorderId: number, data: any) {
+  return request({ url: `/mes/pro/workorder/${workorderId}/purchaseDoc`, method: 'post', data })
+}
+
+/** 工单看板：单独新增加工单草稿（与开单页单据配置同结构） */
+export function createWorkorderProcessDoc(workorderId: number, data: any) {
+  return request({ url: `/mes/pro/workorder/${workorderId}/processDoc`, method: 'post', data })
+}

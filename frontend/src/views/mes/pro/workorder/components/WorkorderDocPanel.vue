@@ -220,9 +220,9 @@ const rollWidthSpec = computed(() => resolveRollWidthSpec(props.productionAttrs,
 const orderMaterial = computed(() =>
   resolveProductionAttr(props.productionAttrs, props.lineAttrs, 'ORDER_MATERIAL', '订单材质'))
 
-/** 原纸工序判定：按工序名称包含「原纸」（工序编码各工厂不统一） */
+/** 原纸/原料工序判定：按工序名称（工序编码各工厂不统一） */
 function isRawPaperProcess(processName: any) {
-  return String(processName || '').includes('原纸')
+  return /原纸|原料/.test(String(processName || ''))
 }
 
 function buildPurLine(p: any) {

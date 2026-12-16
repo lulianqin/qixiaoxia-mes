@@ -279,19 +279,17 @@ public class WmOutsourceController extends BaseController
     }
 
     /**
-     * 尺寸列名：印刷工序用「上机尺寸」，其余工序用「成品尺寸mm」；
-     * 一张单据混合多工序时两者并列，避免同一列出现两种口径时被误读。
+     * 尺寸列名：全部为印刷工序用「上机尺寸」，其余（含混合工序）用「成品尺寸mm」，
+     * 不并列展示两种口径。
      */
     private String sizeHeaderLabel(List<WmOutsourceProcessLine> lines)
     {
         if (lines == null || lines.isEmpty()) return "成品尺寸mm";
-        int printCount = 0;
         for (WmOutsourceProcessLine l : lines)
         {
-            if (isPrintingProcess(l)) printCount++;
+            if (!isPrintingProcess(l)) return "成品尺寸mm";
         }
-        if (printCount == 0) return "成品尺寸mm";
-        return printCount == lines.size() ? "上机尺寸" : "成品尺寸mm/上机尺寸";
+        return "上机尺寸";
     }
 
     /** 印刷工序判定：按工序名称包含「印刷」（工序编码在不同工厂不统一） */

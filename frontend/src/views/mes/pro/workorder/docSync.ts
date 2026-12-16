@@ -34,12 +34,21 @@ export function resolveProductionAttr(productionAttrs: any[] | undefined,
   return val === null || val === undefined ? '' : String(val).trim()
 }
 
-/** 生产属性「订单门幅」默认规格（含单位）；值里已带单位则不重复拼接 */
+/** 生产属性「订单门幅」默认规格（含单位）；无订单门幅时回退「材料规格」；值里已带单位则不重复拼接 */
 export function resolveRollWidthSpec(productionAttrs?: any[], lineAttrs?: Record<string, any>): string {
   const attr = (productionAttrs || []).find((a: any) =>
     a?.attrCode === 'ROLL_WIDTH' || String(a?.attrName || '').includes('订单门幅'))
-  const text = resolveProductionAttr(productionAttrs, lineAttrs, 'ROLL_WIDTH', '订单门幅')
-  if (!text) return ''
+  let text = resolveProductionAttr(productionAttrs, lineAttrs, 'ROLL_WIDTH', '订单门幅')
+  if (!text) {
+    // 无「订单门幅」属性时回退生产属性「材料规格」
+    const specAttr = (productionAttrs || []).find((a: any) =>
+      a?.attrCode === 'MATERIAL_SPEC' || String(a?.attrName || '').includes('材料规格'))
+    text = resolveProductionAttr(productionAttrs, lineAttrs, 'MATERIAL_SPEC', '材料规格')
+    if (!text) return ''
+    const specUnit = String(specAttr?.attrUnit || '').trim()
+    if (!specUnit || text.toLowerCase().includes(specUnit.toLowerCase())) return text
+    return text + specUnit
+  }
   const unit = String(attr?.attrUnit || 'mm').trim()
   if (!unit || text.toLowerCase().includes(unit.toLowerCase())) return text
   return text + unit
@@ -154,7 +163,7 @@ function hasIssueData(doc: any): boolean {
 }
 
 function buildPurLine(row: any, ctx: SyncContext): any {
-  const rawPaper = String(row.processName || '').includes('原纸')
+  const rawPaper = /原纸|原料/.test(String(row.processName || ''))
   return {
     // 采购的是工序服务（非库存物料），用负数伪物料ID避免同一单据内物料重复校验
     itemId: -Math.abs(toId(row.processId) || 1),
