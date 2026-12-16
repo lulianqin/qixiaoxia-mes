@@ -14,10 +14,12 @@
       title="暂未配置单据。可只保存工单，稍后在采购单/加工单页面单独开单。" class="mb8" />
 
     <PurchaseDocCard v-for="(d, i) in purchaseDocs" :key="d.__docKey || ('p' + i)" :model-value="d" :process-options="processOptions"
+      :roll-width-spec="rollWidthSpec" :order-material="orderMaterial"
       :readonly="readonly || isLockedDoc(d)" @remove="purchaseDocs.splice(i, 1)" />
 
     <ProcessDocCard v-for="item in normalProcDocs" :key="item.doc.__docKey || ('o' + item.index)" :model-value="item.doc"
       :process-options="normalProcesses" :product-size="productSize" :printing-req="printingReq"
+      :shipping-req="shippingReq" :production-attrs="productionAttrs" :line-attrs="lineAttrs"
       :readonly="readonly || isLockedDoc(item.doc)" @remove="removeProcDoc(item.index)" />
 
     <SlittingDocCard v-for="item in slittingDocs" :key="item.doc.__docKey || ('s' + item.index)" :model-value="item.doc"
@@ -89,7 +91,7 @@ import { ElMessage } from 'element-plus'
 import PurchaseDocCard from './PurchaseDocCard.vue'
 import ProcessDocCard from './ProcessDocCard.vue'
 import SlittingDocCard from './SlittingDocCard.vue'
-import { isLockedDoc, docKindOf, isSlittingRow } from '../docSync'
+import { isLockedDoc, docKindOf, isSlittingRow, resolveRollWidthSpec, resolveProductionAttr } from '../docSync'
 import { printPdfBlob } from '@/utils/pdfPrint'
 import {
   exportPurDocExcel, fetchPurDocPdf, exportProcessDocExcel, fetchProcessDocPdf
@@ -105,8 +107,14 @@ const props = defineProps<{
   processOptions: any[]
   productSize?: string
   printingReq?: string
+  /** 工单发货要求（包装工序「材质及工艺」默认值） */
+  shippingReq?: string
   /** 单据上下文：产品名称/单位/下单日期/申购人/送货地址 */
   context?: { productName?: string; unitOfMeasure?: string; unitName?: string; orderDate?: string; purchaser?: string; deliveryAddress?: string }
+  /** 生产属性定义（用于按属性名/编码取默认值） */
+  productionAttrs?: any[]
+  /** 生产属性已填值 { attrCode: value } */
+  lineAttrs?: Record<string, any>
   readonly?: boolean
 }>()
 const emit = defineEmits<{ (e: 'update:purchaseDocs', v: any[]): void; (e: 'update:processDocs', v: any[]): void }>()
@@ -205,15 +213,29 @@ function ctxOf() {
   return props.context || {}
 }
 
+/** 原纸采购默认规格：生产属性「订单门幅」的值 + 单位（值里已带单位则不重复拼接） */
+const rollWidthSpec = computed(() => resolveRollWidthSpec(props.productionAttrs, props.lineAttrs))
+
+/** 原纸采购默认物料名称：生产属性「订单材质」 */
+const orderMaterial = computed(() =>
+  resolveProductionAttr(props.productionAttrs, props.lineAttrs, 'ORDER_MATERIAL', '订单材质'))
+
+/** 原纸工序判定：按工序名称包含「原纸」（工序编码各工厂不统一） */
+function isRawPaperProcess(processName: any) {
+  return String(processName || '').includes('原纸')
+}
+
 function buildPurLine(p: any) {
   const c = ctxOf()
+  const rawPaper = isRawPaperProcess(p.processName)
   return {
     // 采购的是工序服务（非库存物料），用负数伪物料ID
     itemId: -Math.abs(Number(p.processId) || 1),
     itemCode: 'PROC-' + (p.processCode || p.processId),
-    itemName: p.processName,
+    // 原纸工序：物料默认取生产属性「订单材质」
+    itemName: rawPaper && orderMaterial.value ? orderMaterial.value : p.processName,
     productName: c.productName || '',
-    specification: '',
+    specification: rawPaper ? rollWidthSpec.value : '',
     unitOfMeasure: c.unitOfMeasure || '',
     unitName: c.unitName || '',
     quantity: Number(p.planQty || 0),

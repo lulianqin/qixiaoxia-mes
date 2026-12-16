@@ -19,6 +19,40 @@ export interface SyncContext {
   orderDate?: string | null
   purchaser?: string | null
   deliveryAddress?: string | null
+  /** 原纸采购默认规格（生产属性「订单门幅」含单位） */
+  rollWidthSpec?: string | null
+  /** 原纸采购默认物料名称（生产属性「订单材质」） */
+  orderMaterial?: string | null
+}
+
+/** 取生产属性已填值：按属性编码优先、属性名包含匹配，无值返回空串 */
+export function resolveProductionAttr(productionAttrs: any[] | undefined,
+  lineAttrs: Record<string, any> | undefined, attrCode: string, attrName: string): string {
+  const attr = (productionAttrs || []).find((a: any) =>
+    a?.attrCode === attrCode || String(a?.attrName || '').includes(attrName))
+  const val = lineAttrs?.[attr?.attrCode || attrCode]
+  return val === null || val === undefined ? '' : String(val).trim()
+}
+
+/** 生产属性「订单门幅」默认规格（含单位）；值里已带单位则不重复拼接 */
+export function resolveRollWidthSpec(productionAttrs?: any[], lineAttrs?: Record<string, any>): string {
+  const attr = (productionAttrs || []).find((a: any) =>
+    a?.attrCode === 'ROLL_WIDTH' || String(a?.attrName || '').includes('订单门幅'))
+  const text = resolveProductionAttr(productionAttrs, lineAttrs, 'ROLL_WIDTH', '订单门幅')
+  if (!text) return ''
+  const unit = String(attr?.attrUnit || 'mm').trim()
+  if (!unit || text.toLowerCase().includes(unit.toLowerCase())) return text
+  return text + unit
+}
+
+/** 制袋工序「材质及工艺」默认值：绳料规格 + 口部提拔 + 底板类型 + 口板类型 */
+export function resolveBagCraft(productionAttrs?: any[], lineAttrs?: Record<string, any>): string {
+  return [
+    resolveProductionAttr(productionAttrs, lineAttrs, 'BAG_ROPE_SPEC', '绳料规格'),
+    resolveProductionAttr(productionAttrs, lineAttrs, 'BAG_MOUTH_TYPE', '口部提拔'),
+    resolveProductionAttr(productionAttrs, lineAttrs, 'BAG_BOTTOM_TYPE', '底板类型'),
+    resolveProductionAttr(productionAttrs, lineAttrs, 'BAG_MOUTH_BOARD_TYPE', '口板类型')
+  ].filter(Boolean).join('；')
 }
 
 export interface SyncAdditionGroup {
@@ -120,13 +154,15 @@ function hasIssueData(doc: any): boolean {
 }
 
 function buildPurLine(row: any, ctx: SyncContext): any {
+  const rawPaper = String(row.processName || '').includes('原纸')
   return {
     // 采购的是工序服务（非库存物料），用负数伪物料ID避免同一单据内物料重复校验
     itemId: -Math.abs(toId(row.processId) || 1),
     itemCode: 'PROC-' + (row.processCode || row.processId),
-    itemName: row.processName,
+    // 原纸工序：物料默认取生产属性「订单材质」
+    itemName: rawPaper && ctx.orderMaterial ? ctx.orderMaterial : row.processName,
     productName: ctx.productName || '',
-    specification: '',
+    specification: rawPaper ? (ctx.rollWidthSpec || '') : '',
     unitOfMeasure: ctx.unitOfMeasure || '',
     unitName: ctx.unitName || '',
     // 数量/单价以主工单「工序设置」版块为准，开单后仍可在单据中微调

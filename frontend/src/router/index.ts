@@ -119,6 +119,20 @@ export const constantRoutes = [
     ]
   },
   {
+    path: '/mes/pro/outsource_detail',
+    component: Layout,
+    hidden: true,
+    redirect: 'noredirect',
+    children: [
+      {
+        path: '',
+        component: () => import('@/views/mes/wm/outsource/detail.vue'),
+        name: 'OutsourceDetail',
+        meta: { title: '加工单详情', activeMenu: '/mes/pro/outsource' }
+      }
+    ]
+  },
+  {
     path: '/mes/pro/workorder_board',
     component: Layout,
     hidden: true,

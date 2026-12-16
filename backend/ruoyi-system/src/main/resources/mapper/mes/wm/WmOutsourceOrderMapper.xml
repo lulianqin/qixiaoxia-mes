@@ -234,6 +234,7 @@
             <if test="shipBy != null">ship_by = #{shipBy},</if>
             <if test="receiveTime != null">receive_time = #{receiveTime},</if>
             <if test="agentOperator != null">agent_operator = #{agentOperator},</if>
+            <if test="remark != null">remark = #{remark},</if>
             <if test="updateBy != null">update_by = #{updateBy},</if>
             <if test="updateTime != null">update_time = #{updateTime},</if>
         </trim>

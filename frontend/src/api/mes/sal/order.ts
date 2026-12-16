@@ -36,8 +36,8 @@ export function updateOrderWithLines(data: SalOrderCreateRequest): Promise<AjaxR
 export function closeOrder(id: number): Promise<AjaxResult> {
   return request({ url: '/mes/sal/order/close/' + id, method: 'put' })
 }
-export function cancelOrder(id: number): Promise<AjaxResult> {
-  return request({ url: '/mes/sal/order/cancel/' + id, method: 'put' })
+export function cancelOrder(id: number, reason: string): Promise<AjaxResult> {
+  return request({ url: '/mes/sal/order/cancel/' + id, method: 'put', params: { reason } })
 }
 export function acceptOrder(id: number, data?: {
   requestDate?: string

@@ -280,6 +280,15 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         GROUP BY l.order_id
     </select>
 
+    <!-- 订单已派生的未取消工单ID（取消订单时级联取消工单用）。主表 l.factory_id 由拦截器注入 -->
+    <select id="selectWorkorderIdsByOrderId" resultType="java.lang.Long">
+        SELECT DISTINCT w.workorder_id
+        FROM qxx_sal_order_line l
+        INNER JOIN qxx_pro_workorder w ON w.sales_order_line_id = l.line_id AND w.factory_id = l.factory_id
+                                      AND w.status != 'CANCEL' AND w.del_flag = '0'
+        WHERE l.order_id = #{orderId}
+    </select>
+
     <!-- ERP 重发：清空接单/打回/回写痕迹，回到待接单（显式 factory_id）
          客户PO号跟着本次下发报文走：ERP 未提供订单编号时必须置空，不能留着上次兜底的值 -->
     <update id="resetForErpResend">

@@ -5,7 +5,6 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5"><el-button type="primary" plain icon="Plus" size="small" @click="handleAdd" v-hasPermi="['mes:pro:workorder:add']">新增</el-button></el-col>
-      <el-col :span="1.5"><el-button type="success" plain icon="Edit" size="small" :disabled="single" @click="handleUpdate" v-hasPermi="['mes:pro:workorder:edit']">修改</el-button></el-col>
       <el-col :span="1.5"><el-button type="danger" plain icon="Delete" size="small" :disabled="multiple" @click="handleDelete" v-hasPermi="['mes:pro:workorder:remove']">删除</el-button></el-col>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
@@ -485,7 +484,7 @@ export default {
   data() {
     return {
       autoGenFlag: false, optType: undefined, step: 1, prorouteId: null,
-      loading: true, ids: [], single: true, multiple: true, showSearch: true, total: 0,
+      loading: true, ids: [], multiple: true, showSearch: true, total: 0,
       workorderList: [], routeOptions: [], bomList: [], paramList: [], processOptions: [], routeProcesses: [], bomBaseline: {},
       ownerOptions: [], ownerLoading: false,
       activeProcesses: [], showProcessSelector: false,
@@ -644,7 +643,7 @@ export default {
     reset() { this.form={ workorderId:null, workorderCode:null, workorderName:null, workorderType:'SELF', orderSource:'MANUAL', productId:null, productCode:null, productName:null, productSpc:null, unitOfMeasure:'PCS', unitName:'个', quantity:1, status:'PREPARE', clientOrderCode:null, orderType:'STANDARD', productSize:null, printingReq:null, packageReq:null, shippingReq:null, processFlow:null, productImage:null, lineAttrs:{}, requestDate:null, remark:null, ownerId:null, ownerName:null }; this.effAttrSchema=[]; this.autoGenFlag=false; this.step=1; this.prorouteId=null; this.bomList=[]; this.paramList=[]; this.routeProcesses=[]; this.routeOptions=[]; this.showProcessSelector=false; this.ownerOptions=[]; this.ownerLoading=false },
     handleQuery() { this.queryParams.pageNum=1; this.getList() },
     resetQuery() { this.$refs.queryForm?.resetFields(); this.handleQuery() },
-    handleSelectionChange(sel) { this.ids=sel.map(i=>i.workorderId); this.single=sel.length!==1; this.multiple=!sel.length },
+    handleSelectionChange(sel) { this.ids=sel.map(i=>i.workorderId); this.multiple=!sel.length },
     handleAdd() { this.$router.push({ path: '/mes/pro/workorder_edit', query: { mode: 'add' } }) },
     // 查看：跳转独立开单页（只读）
     handleView(row) {
@@ -955,7 +954,16 @@ export default {
       this.$modal.confirm('确认删除工单"'+ids+'"？').then(()=>delWorkorder(ids)).then(()=>{ this.getList(); this.$modal.msgSuccess('删除成功') }).catch(()=>{})
     },
     handleCancel(row) {
-      this.$modal.confirm('确认取消工单【'+row.workorderName+'】？取消后不可恢复。').then(()=>cancelWorkorder(row.workorderId)).then(()=>{ this.getList(); this.$modal.msgSuccess('已取消') }).catch(()=>{})
+      this.$modal.prompt(
+        '确认取消工单【' + row.workorderName + '】？请填写取消原因，关联加工单、采购单将一并取消/关闭，取消后不可恢复。',
+        '取消生产工单',
+        {
+          inputPlaceholder: '取消原因（必填）',
+          inputValidator: (v) => (v && String(v).trim() ? true : '请填写取消原因')
+        }
+      ).then(({ value }) => cancelWorkorder(row.workorderId, String(value).trim()))
+        .then(() => { this.getList(); this.$modal.msgSuccess('已取消，关联加工单/采购单已一并处理') })
+        .catch(() => {})
     },
     // 打开工单齐套看板
     handleCheckMaterial(row) {

@@ -1,6 +1,6 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px">
+    <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="96px">
       <el-form-item label="单据编号" prop="orderCode">
         <el-input
           v-model="queryParams.orderCode"
@@ -70,6 +70,14 @@
         <el-input
           v-model="queryParams.sourceOrderCode"
           placeholder="请输入关联客户订单号(如PO#ORD66003MT)"
+          clearable
+          @keyup.enter="handleQuery"
+        />
+      </el-form-item>
+      <el-form-item label="工单编码" prop="workorderCode">
+        <el-input
+          v-model="queryParams.workorderCode"
+          placeholder="请输入工单编码"
           clearable
           @keyup.enter="handleQuery"
         />
@@ -184,6 +192,7 @@
       </el-table-column>
       <el-table-column label="币种" align="center" prop="currency" :show-overflow-tooltip="true" />
       <el-table-column label="关联客户订单" align="center" prop="sourceOrderCode" :show-overflow-tooltip="true" />
+      <el-table-column label="工单编码" align="center" prop="workorderCode" width="160" :show-overflow-tooltip="true" />
       <el-table-column label="状态" align="center" prop="status" width="110" :show-overflow-tooltip="true">
           <template #default="scope">
             <span><dict-tag :options="mes_order_status" :value="scope.row.status" /></span>
@@ -338,7 +347,7 @@
     <!-- 取消采购订单弹窗 -->
     <el-dialog title="取消采购订单" v-model="cancelOpen" width="450px" append-to-body>
       <el-form label-width="80px">
-        <el-form-item label="取消原因">
+        <el-form-item label="取消原因" required>
           <el-select v-model="cancelReason" placeholder="请选择取消原因" style="width:100%">
             <el-option v-for="d in mes_cancel_reason" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
@@ -434,6 +443,7 @@ export default {
         totalQuantity: null,
         totalAmount: null,
         sourceOrderCode: null,
+        workorderCode: null,
       },
       // 表单参数
       form: {},
@@ -743,6 +753,10 @@ export default {
     },
     /** 确认取消 */
     confirmCancel() {
+      if (!this.cancelReason) {
+        this.$modal.msgWarning('请选择取消原因')
+        return
+      }
       cancelOrder(this.cancelTargetId, this.cancelReason).then(() => {
         this.cancelOpen = false
         this.getList()

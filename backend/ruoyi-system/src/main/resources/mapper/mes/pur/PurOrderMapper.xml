@@ -78,7 +78,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="currency != null  and currency != ''"> and currency = #{currency}</if>
             <if test="sourceOrderCode != null  and sourceOrderCode != ''"> and source_order_code = #{sourceOrderCode}</if>
             <if test="workorderId != null "> and workorder_id = #{workorderId}</if>
-            <if test="workorderCode != null  and workorderCode != ''"> and workorder_code = #{workorderCode}</if>
+            <if test="workorderCode != null  and workorderCode != ''"> and workorder_code like concat('%', #{workorderCode}, '%')</if>
             <if test="status != null  and status != ''"> and status = #{status}</if>
             <if test="statusList != null and statusList.size() > 0">
                 and status in

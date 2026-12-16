@@ -297,7 +297,8 @@ public class WorkOrderDocExporter
             set(r2, cols - 3, m.docCodeLabel + safe(m.docCode), st.value);
             sh.addMergedRegion(new CellRangeAddress(r, r, cols - 3, cols - 1));
         }
-        return r + 2;
+        // 明细表上方不再留空行，信息区下一行即表头
+        return r + 1;
     }
 
     private static int header(Sheet sh, int r, Model m, Styles st)
@@ -329,15 +330,23 @@ public class WorkOrderDocExporter
     private static int total(Sheet sh, int r, Model m, Styles st, int cols)
     {
         Row row = sh.createRow(r);
-        set(row, 0, "合计：", st.totalLabel);
+        // 先铺满带边框的空单元格，保证合计行边框与明细一致
+        for (int i = 0; i < cols; i++)
+        {
+            set(row, i, "", st.cell);
+        }
+        row.getCell(0).setCellValue("合计：");
+        row.getCell(0).setCellStyle(st.totalLabel);
+        int valCol = Math.max(0, cols - 2);
+        row.getCell(valCol).setCellValue(m.total == null ? "" : m.total.toPlainString());
+        row.getCell(valCol).setCellStyle(st.totalValue);
         if (cols > 2)
         {
             sh.addMergedRegion(new CellRangeAddress(r, r, 0, cols - 3));
         }
-        set(row, Math.max(0, cols - 2), m.total == null ? "" : m.total.toPlainString(), st.totalValue);
         if (cols > 1)
         {
-            sh.addMergedRegion(new CellRangeAddress(r, r, Math.max(0, cols - 2), cols - 1));
+            sh.addMergedRegion(new CellRangeAddress(r, r, valCol, cols - 1));
         }
         return r + 1;
     }
@@ -345,17 +354,19 @@ public class WorkOrderDocExporter
     private static int footer(Sheet sh, int r, Model m, Styles st, int cols)
     {
         Row a = sh.createRow(r++);
-        set(a, 0, "送货地址：", st.label);
-        set(a, 1, safe(m.deliveryAddress), st.value);
+        fillBordered(a, cols, st.cell);
+        set(a, 0, "送货地址：", st.footLabel);
+        set(a, 1, safe(m.deliveryAddress), st.footValue);
         if (cols > 2)
         {
             sh.addMergedRegion(new CellRangeAddress(a.getRowNum(), a.getRowNum(), 1, cols - 1));
         }
         Row b = sh.createRow(r++);
-        set(b, 0, "特别声明", st.label);
-        Cell nc = b.createCell(1);
+        fillBordered(b, cols, st.cell);
+        set(b, 0, "特别声明", st.footLabel);
+        Cell nc = b.getCell(1);
         nc.setCellValue(SPECIAL_NOTICE);
-        nc.setCellStyle(st.wrap);
+        nc.setCellStyle(st.footWrap);
         if (cols > 2)
         {
             sh.addMergedRegion(new CellRangeAddress(b.getRowNum(), b.getRowNum(), 1, cols - 1));
@@ -370,6 +381,15 @@ public class WorkOrderDocExporter
             set(c, cols - 1, safe(m.orderDate), st.value);
         }
         return r + 1;
+    }
+
+    /** 铺满一行带边框空单元格（合并区域边框需要逐单元格设置） */
+    private static void fillBordered(Row row, int cols, CellStyle style)
+    {
+        for (int i = 0; i < cols; i++)
+        {
+            set(row, i, "", style);
+        }
     }
 
     // ═══════════════════ PDF ═══════════════════
@@ -451,8 +471,12 @@ public class WorkOrderDocExporter
         sb.append("<tr><td colspan='").append(Math.max(1, m.headers.size() - 1))
           .append("' style='text-align:right;font-weight:bold'>合计</td><td style='font-weight:bold'>")
           .append(m.total == null ? "" : m.total.toPlainString()).append("</td></tr></table>");
-        sb.append("<div class='foot'>送货地址：").append(esc(m.deliveryAddress)).append("</div>");
-        sb.append("<div class='notice'><b>特别声明</b><br/>").append(esc(SPECIAL_NOTICE)).append("</div>");
+        // 送货地址 / 特别声明：独立表格并带边框，与明细一致
+        sb.append("<table class='grid' style='margin-top:-1px'>")
+          .append("<tr><td style='width:110px;white-space:nowrap'>送货地址：</td><td style='text-align:left;padding-left:6px'>")
+          .append(esc(m.deliveryAddress)).append("</td></tr>")
+          .append("<tr><td style='white-space:nowrap'>特别声明</td><td class='notice' style='text-align:left;padding-left:6px'>")
+          .append(esc(SPECIAL_NOTICE)).append("</td></tr></table>");
         sb.append("<div class='foot'>申购人：").append(esc(m.purchaser))
           .append("　　　　下单日期：").append(esc(m.orderDate)).append("</div>");
         String img = imageDataUri(m.productImage);
@@ -588,6 +612,9 @@ public class WorkOrderDocExporter
         final CellStyle totalLabel;
         final CellStyle totalValue;
         final CellStyle wrap;
+        final CellStyle footLabel;
+        final CellStyle footValue;
+        final CellStyle footWrap;
 
         Styles(Workbook wb)
         {
@@ -597,10 +624,15 @@ public class WorkOrderDocExporter
             value = base(wb, 10, false, HorizontalAlignment.LEFT, false);
             head = base(wb, 10, true, HorizontalAlignment.CENTER, true);
             cell = base(wb, 10, false, HorizontalAlignment.CENTER, true);
-            totalLabel = base(wb, 10, true, HorizontalAlignment.RIGHT, false);
-            totalValue = base(wb, 11, true, HorizontalAlignment.LEFT, false);
+            // 合计/送货地址/特别声明行与明细一致带边框
+            totalLabel = base(wb, 10, true, HorizontalAlignment.RIGHT, true);
+            totalValue = base(wb, 11, true, HorizontalAlignment.LEFT, true);
             wrap = base(wb, 10, false, HorizontalAlignment.LEFT, false);
             wrap.setWrapText(true);
+            footLabel = base(wb, 10, true, HorizontalAlignment.CENTER, true);
+            footValue = base(wb, 10, false, HorizontalAlignment.LEFT, true);
+            footWrap = base(wb, 10, false, HorizontalAlignment.LEFT, true);
+            footWrap.setWrapText(true);
         }
 
         private static CellStyle base(Workbook wb, int size, boolean bold, HorizontalAlignment align, boolean border)

@@ -100,10 +100,10 @@
             type="textarea" :autosize="{ minRows: 1, maxRows: 6 }" placeholder="材料+工艺" :disabled="readonly" />
         </template>
       </el-table-column>
-      <el-table-column label="成品尺寸mm" width="140">
+      <el-table-column :label="sizeHeader" width="140">
         <template #default="{ row }">
           <el-input :model-value="sizeOf(row)" @update:model-value="(v: string) => setSize(row, v)"
-            type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" placeholder="成品尺寸" :disabled="readonly" />
+            type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" placeholder="尺寸" :disabled="readonly" />
         </template>
       </el-table-column>
       <el-table-column width="120">
@@ -144,11 +144,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import VendorSelect from '@/components/vendorSelect/single.vue'
 import { getOutsourceProcessAttr } from '@/api/mes/wm/outsourceProcessAttr'
+import { resolveBagCraft } from '../docSync'
 
-const props = defineProps<{ modelValue: any; processOptions: any[]; productSize?: string; printingReq?: string; readonly?: boolean }>()
+const props = defineProps<{
+  modelValue: any; processOptions: any[]; productSize?: string; printingReq?: string
+  shippingReq?: string; productionAttrs?: any[]; lineAttrs?: Record<string, any>; readonly?: boolean
+}>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: any): void; (e: 'remove'): void }>()
 
 /** 单据固定列在 extAttrs 中的保留键（与后端 WmOutsourceController 保持一致） */
@@ -188,6 +192,11 @@ function syncRows() {
   lines.forEach((l: any) => {
     normalizeAttrs(l)
     if (!l.__key) l.__key = 'line-' + (++keySeq)
+    // 材料+工艺未填写时，按工序带出默认值并落库，保证导出/打印与页面一致
+    if (!String(l.extAttrs?.[CRAFT_KEY] ?? '').trim()) {
+      const dv = defaultCraftOf(l)
+      if (dv) l.extAttrs[CRAFT_KEY] = dv
+    }
     if (!l.attrSchema || !l.attrSchema.length) {
       if (l.processId && !l.__schemaLoading) {
         l.__schemaLoading = true
@@ -230,11 +239,12 @@ function onProcessChange(row: any) {
   const p = props.processOptions.find((x: any) => x.processId === row.processId)
   row.processCode = p?.processCode || null
   row.processName = p?.processName || null
-  // 切换工序只重置动态属性模板值，保留单据固定列（材料+工艺/成品尺寸）手填内容
+  // 切换工序保留「成品尺寸」手填内容；「材料+工艺」默认值随工序变化，重置后重新带出
   const keep: any = {}
-  if (row.extAttrs?.[CRAFT_KEY] != null) keep[CRAFT_KEY] = row.extAttrs[CRAFT_KEY]
   if (row.extAttrs?.[SIZE_KEY] != null) keep[SIZE_KEY] = row.extAttrs[SIZE_KEY]
   row.extAttrs = keep
+  const dv = defaultCraftOf(row)
+  if (dv) row.extAttrs[CRAFT_KEY] = dv
   row.attrSchema = []
   if (row.processId) {
     getOutsourceProcessAttr(row.processId).then((r: any) => { row.attrSchema = r.data || [] }).catch(() => {})
@@ -246,11 +256,22 @@ function onProcessChange(row: any) {
   }
 }
 
-/** 材料+工艺默认取主工单印刷要求，成品尺寸默认取产品尺寸，均直接展示为可编辑内容 */
-function craftOf(row: any) {
-  return row.extAttrs?.[CRAFT_KEY] ?? (props.printingReq ?? '')
+/** 材料+工艺默认值：制袋→生产属性拼接，包装→工单发货要求，其余→工单印刷要求 */
+function defaultCraftOf(row: any) {
+  const name = String(row?.processName || '')
+  if (name.includes('制袋')) {
+    const bag = resolveBagCraft(props.productionAttrs, props.lineAttrs)
+    if (bag) return bag
+  }
+  if (name.includes('包装') && props.shippingReq) return props.shippingReq
+  return props.printingReq ?? ''
 }
 
+/** 材料+工艺：手填优先，未填时按工序取默认值 */
+function craftOf(row: any) {
+  const v = row.extAttrs?.[CRAFT_KEY]
+  return v !== null && v !== undefined && String(v).trim() !== '' ? v : defaultCraftOf(row)
+}
 function setCraft(row: any, v: string) {
   if (!row.extAttrs) row.extAttrs = {}
   row.extAttrs[CRAFT_KEY] = v
@@ -264,6 +285,15 @@ function setSize(row: any, v: string) {
   if (!row.extAttrs) row.extAttrs = {}
   row.extAttrs[SIZE_KEY] = v
 }
+
+/** 尺寸列名：印刷工序用「上机尺寸」，其余用「成品尺寸mm」；多工序混合时并列展示 */
+const sizeHeader = computed(() => {
+  const lines = form.lines || []
+  if (!lines.length) return '成品尺寸mm'
+  const printCount = lines.filter((l: any) => String(l.processName || '').includes('印刷')).length
+  if (printCount === 0) return '成品尺寸mm'
+  return printCount === lines.length ? '上机尺寸' : '成品尺寸mm/上机尺寸'
+})
 
 /** 优先用控件类型；历史数据没有 widgetType 时兼容 attrType */
 function widgetOf(a: any) {

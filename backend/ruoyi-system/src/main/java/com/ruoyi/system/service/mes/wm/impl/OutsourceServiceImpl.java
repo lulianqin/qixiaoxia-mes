@@ -103,6 +103,7 @@ public class OutsourceServiceImpl implements IOutsourceService
     private static final String STATUS_FINISHED = OutsourceStatus.FINISHED.getCode();
     private static final String STATUS_SHIPPED = OutsourceStatus.SHIPPED.getCode();
     private static final String STATUS_RECEIVED = OutsourceStatus.RECEIVED.getCode();
+    private static final String STATUS_CLOSED = OutsourceStatus.CLOSED.getCode();
 
     // 流转卡状态（qxx_pro_card.status）
     private static final String STATUS_CARD_OUTSOURCING = "OUTSOURCING";
@@ -1615,6 +1616,33 @@ public class OutsourceServiceImpl implements IOutsourceService
         {
             patch.setRemark(reason.trim());
         }
+        orderMapper.updateOutsourceOrder(patch);
+        return orderMapper.selectOutsourceOrderByOrderId(orderId);
+    }
+
+    /**
+     * 取消加工单：非终态（已收货/已关闭）→ CLOSED，取消原因写入备注留痕。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public WmOutsourceOrder cancelOutsource(Long orderId, String reason)
+    {
+        if (reason == null || reason.trim().isEmpty())
+        {
+            throw new ServiceException("请填写取消原因");
+        }
+        WmOutsourceOrder order = orderMapper.selectOutsourceOrderByOrderId(orderId);
+        if (order == null) throw new ServiceException("加工单不存在");
+        if (STATUS_RECEIVED.equals(order.getStatus()) || STATUS_CLOSED.equals(order.getStatus()))
+        {
+            throw new ServiceException("已收货/已关闭的加工单不可取消");
+        }
+        WmOutsourceOrder patch = new WmOutsourceOrder();
+        patch.setOrderId(orderId);
+        patch.setStatus(STATUS_CLOSED);
+        patch.setRemark("取消原因：" + reason.trim());
+        patch.setUpdateBy(SecurityUtils.getUsername());
+        patch.setUpdateTime(DateUtils.getNowDate());
         orderMapper.updateOutsourceOrder(patch);
         return orderMapper.selectOutsourceOrderByOrderId(orderId);
     }

@@ -144,7 +144,7 @@ import VendorSelect from '@/components/vendorSelect/single.vue'
 import ItemSelect from '@/components/itemSelect/single.vue'
 import { listAllUnitmeasure } from '@/api/mes/md/unitmeasure'
 
-const props = defineProps<{ modelValue: any; processOptions: any[]; readonly?: boolean }>()
+const props = defineProps<{ modelValue: any; processOptions: any[]; rollWidthSpec?: string; orderMaterial?: string; readonly?: boolean }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: any): void; (e: 'remove'): void }>()
 
 const { proxy } = getCurrentInstance() as any
@@ -184,6 +184,11 @@ function onProcessChange(row: any) {
   const p = props.processOptions.find((x: any) => x.processId === row.processId)
   row.processCode = p?.processCode || null
   row.processName = p?.processName || null
+  // 原纸工序：物料默认取生产属性「订单材质」、规格默认取「订单门幅」，已手填时不覆盖
+  if (String(p?.processName || '').includes('原纸')) {
+    if (!String(row.itemName || '').trim()) row.itemName = props.orderMaterial || ''
+    if (!String(row.specification || '').trim()) row.specification = props.rollWidthSpec || ''
+  }
 }
 
 function addLine() {

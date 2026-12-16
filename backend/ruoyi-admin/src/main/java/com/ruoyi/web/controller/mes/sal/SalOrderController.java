@@ -205,9 +205,14 @@ public class SalOrderController extends BaseController
     @PreAuthorize("@ss.hasPermi('mes:sal:order:cancel')")
     @Log(title = "销售订单取消", businessType = BusinessType.UPDATE)
     @PutMapping("/cancel/{orderId}")
-    public AjaxResult cancel(@PathVariable("orderId") Long orderId)
+    public AjaxResult cancel(@PathVariable("orderId") Long orderId,
+            @RequestParam(value = "reason", required = false) String reason)
     {
-        return toAjax(salOrderService.cancelOrder(orderId));
+        if (reason == null || reason.trim().isEmpty())
+        {
+            return AjaxResult.error("请填写取消原因");
+        }
+        return toAjax(salOrderService.cancelOrder(orderId, reason));
     }
 
     @PreAuthorize("@ss.hasPermi('mes:sal:order:accept')")

@@ -5,6 +5,9 @@
       <el-form-item label="外协单号" prop="orderCode">
         <el-input v-model="queryParams.orderCode" placeholder="请输入外协单号" clearable @keyup.enter="handleQuery" />
       </el-form-item>
+      <el-form-item label="工单编码" prop="workorderCode">
+        <el-input v-model="queryParams.workorderCode" placeholder="请输入工单编码" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
       <el-form-item label="外协厂商" prop="vendorName">
         <el-input v-model="queryParams.vendorName" placeholder="请输入厂商名称" clearable @keyup.enter="handleQuery" />
       </el-form-item>
@@ -105,6 +108,8 @@
           <el-button v-if="checkPermi(['mes:wm:outsource:query'])" link type="primary" size="small" @click="handleProcessLines(row)">工序</el-button>
           <el-button v-if="checkPermi(['mes:wm:outsource:export'])" link type="primary" size="small" @click="handleExport(row)">导出</el-button>
           <el-button v-if="checkPermi(['mes:wm:outsource:changeStatus'])" link type="primary" size="small" @click="openStatusPick(row)">改状态</el-button>
+          <el-button v-if="checkPermi(['mes:wm:outsource:changeStatus']) && row.status !== 'RECEIVED' && row.status !== 'CLOSED'"
+            link type="danger" size="small" @click="handleCancelOrder(row)">取消</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -122,54 +127,6 @@
     <IssueLineDialog v-model="issueDialogVisible" :order="issueDialogOrder"
       :auto-execute="pendingExecuteId != null" @saved="onIssueLinesSaved" />
 
-    <!-- 详情弹窗 -->
-    <el-dialog v-model="detailVisible" title="外协单详情" width="800px" append-to-body>
-      <el-descriptions v-if="detail" :column="3" border size="small">
-        <el-descriptions-item label="外协单号">{{ detail.orderCode }}</el-descriptions-item>
-        <el-descriptions-item label="来源类型"><dict-tag :options="mes_outsource_type" :value="detail.sourceType" /></el-descriptions-item>
-        <el-descriptions-item label="加工类型"><dict-tag :options="mes_outsource_supplier_type" :value="detail.supplierType" /></el-descriptions-item>
-        <el-descriptions-item label="外协厂商">{{ detail.vendorName }}</el-descriptions-item>
-        <el-descriptions-item label="工单编码">{{ detail.workorderCode || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="工序">{{ detail.processName || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="状态"><dict-tag :options="mes_outsource_status" :value="detail.status" /></el-descriptions-item>
-        <el-descriptions-item label="发料总量">{{ detail.issueTotalQty != null ? detail.issueTotalQty + '吨' : '-' }}</el-descriptions-item>
-        <el-descriptions-item label="收货总量">{{ detail.recptTotalQty ? detail.recptTotalQty + '吨' : '-' }}</el-descriptions-item>
-        <el-descriptions-item label="报工ID">{{ detail.feedbackId || '-' }}</el-descriptions-item>
-      </el-descriptions>
-      <el-divider content-position="left">发料明细</el-divider>
-      <el-table :data="detail?.issueLines || []" border size="small">
-        <el-table-column label="物料编码" prop="itemCode" width="120"  :show-overflow-tooltip="true" />
-        <el-table-column label="物料名称" prop="itemName" min-width="120" show-overflow-tooltip />
-        <el-table-column label="数量" prop="quantity" width="90"  :show-overflow-tooltip="true" />
-        <el-table-column label="单位" prop="unitName" width="60"  :show-overflow-tooltip="true" />
-        <el-table-column label="母卷编号" prop="instanceCode" width="150"  :show-overflow-tooltip="true" />
-        <el-table-column label="批次" prop="batchCode" width="120"  :show-overflow-tooltip="true" />
-        <el-table-column label="仓库" prop="warehouseName" width="100"  :show-overflow-tooltip="true" />
-      </el-table>
-      <template v-if="(detail?.recptLines?.length ?? 0) > 0">
-        <el-divider content-position="left">收货明细</el-divider>
-        <el-table :data="detail?.recptLines || []" border size="small">
-          <el-table-column label="物料编码" prop="itemCode" width="120"  :show-overflow-tooltip="true" />
-          <el-table-column label="物料名称" prop="itemName" min-width="120" show-overflow-tooltip />
-          <el-table-column label="数量" prop="quantity" width="90"  :show-overflow-tooltip="true" />
-          <el-table-column label="单位" prop="unitName" width="60"  :show-overflow-tooltip="true" />
-          <el-table-column label="仓库" prop="warehouseName" width="100"  :show-overflow-tooltip="true" />
-        </el-table>
-      </template>
-      <template v-if="detail?.processLines?.length">
-        <el-divider content-position="left">工序明细</el-divider>
-        <el-table :data="detail.processLines" border size="small">
-          <el-table-column label="序号" prop="seq" width="60" align="center" />
-          <el-table-column label="工序" prop="processName" min-width="120" :show-overflow-tooltip="true" />
-          <el-table-column label="计划数量" prop="planQty" width="100" align="center" />
-          <el-table-column label="完成数量" prop="doneQty" width="100" align="center" />
-          <el-table-column label="扩展属性" prop="extAttrs" min-width="160" :show-overflow-tooltip="true">
-            <template #default="{ row }">{{ row.extAttrs || '-' }}</template>
-          </el-table-column>
-          <el-table-column label="备注" prop="remark" min-width="120" :show-overflow-tooltip="true" />
-        </el-table>
-      </template>
-    </el-dialog>
 
     <!-- 人工改状态弹窗 -->
     <el-dialog v-model="statusPickOpen" title="加工单改状态" width="450px" append-to-body>
@@ -195,7 +152,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, getCurrentInstance } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { listOutsource, getOutsource, executeOutsource, batchExecuteOutsource, receiveOutsource, batchReceiveOutsource, delOutsource, vendorReceiveOutsource, completeOutsource, shipOutsource, changeOutsourceStatus, exportOutsource } from '@/api/mes/wm/outsource'
+import { listOutsource, getOutsource, executeOutsource, batchExecuteOutsource, receiveOutsource, batchReceiveOutsource, delOutsource, vendorReceiveOutsource, completeOutsource, shipOutsource, changeOutsourceStatus, cancelOutsource, exportOutsource } from '@/api/mes/wm/outsource'
 import OutsourceCreateDialog from './OutsourceCreateDialog.vue'
 import OutsourceAgentResultDialog from './OutsourceAgentResultDialog.vue'
 import ProcessLineDialog from './ProcessLineDialog.vue'
@@ -236,6 +193,7 @@ interface OutsourceQuery {
   pageNum: number
   pageSize: number
   orderCode: string
+  workorderCode: string
   vendorName: string
   status: string
   sourceType: string
@@ -255,8 +213,6 @@ const list = ref<OutsourceOrderRow[]>([])
 const total = ref(0)
 const createDialogRef = ref()
 const agentResultRef = ref()
-const detailVisible = ref(false)
-const detail = ref<OutsourceOrderRow | null>(null)
 const processLineVisible = ref(false)
 const processLineOrderId = ref<number | undefined>(undefined)
 const processLineWorkorderId = ref<number | undefined>(undefined)
@@ -281,7 +237,7 @@ function isInsideOrder(row: any) {
 
 const queryParams = reactive<OutsourceQuery>({
   pageNum: 1, pageSize: 10,
-  orderCode: '', vendorName: '', status: '', sourceType: '', pendingOnly: false
+  orderCode: '', workorderCode: '', vendorName: '', status: '', sourceType: '', pendingOnly: false
 })
 // 首页待办：只看待代录
 const pendingOnly = ref(false)
@@ -308,12 +264,9 @@ function resetQuery() {
 }
 function handleCreate() { createDialogRef.value?.open() }
 
-async function handleDetail(row: OutsourceOrderRow) {
-  try {
-    const res = await getOutsource(row.orderId)
-    detail.value = res.data
-    detailVisible.value = true
-  } catch (e) { /* request interceptor already shown error */ }
+function handleDetail(row: OutsourceOrderRow) {
+  // 详情改为独立页面，与工单开单页一致（页内可导出 Excel / 打印 PDF）
+  router.push({ path: '/mes/pro/outsource_detail', query: { orderId: String(row.orderId) } })
 }
 
 // 返回 true=用户确认，false=取消
@@ -380,6 +333,20 @@ function handleChangeStatus(row: OutsourceOrderRow, status: string) {
   }).then(({ value }: any) => changeOutsourceStatus({ orderId: row.orderId, status, remark: value }))
     .then(() => { ElMessage.success('状态已更新'); getList() })
     .catch(() => {})
+}
+
+/** 取消加工单：必须填写取消原因，状态置为已关闭 */
+async function handleCancelOrder(row: OutsourceOrderRow) {
+  try {
+    const { value } = await ElMessageBox.prompt(`确认取消加工单 ${row.orderCode}？请填写取消原因。`, '取消加工单', {
+      inputPlaceholder: '取消原因（必填）',
+      inputValidator: (v: string) => (v && String(v).trim() ? true : '请填写取消原因'),
+      confirmButtonText: '确定', cancelButtonText: '取消'
+    })
+    await cancelOutsource(row.orderId, String(value).trim())
+    ElMessage.success('已取消')
+    getList()
+  } catch (e) { /* 用户取消或接口已提示 */ }
 }
 
 // ── 代厂商操作（签收 / 录结果 / 完成 / 发货回厂）────────────────

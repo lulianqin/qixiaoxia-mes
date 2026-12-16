@@ -228,6 +228,8 @@
         </div>
         <WorkorderDocPanel v-model:purchase-docs="purchaseDocs" v-model:process-docs="processDocs"
           :process-options="routeProcesses" :product-size="form.productSize" :printing-req="form.printingReq"
+          :shipping-req="form.shippingReq"
+          :production-attrs="productionSchema" :line-attrs="form.lineAttrs"
           :context="docContext" :readonly="pageReadonly" />
       </el-tab-pane>
     </el-tabs>
@@ -283,7 +285,7 @@ import ExtAttrForm from '@/components/ExtAttrForm/index.vue'
 import WorkorderRouteEditor from './components/WorkorderRouteEditor.vue'
 import WorkorderDocPanel from './components/WorkorderDocPanel.vue'
 import DocSyncDialog from './components/DocSyncDialog.vue'
-import { buildDocSyncPlan, applyDocSyncPlan, type DocSyncPlan } from './docSync'
+import { buildDocSyncPlan, applyDocSyncPlan, resolveRollWidthSpec, resolveProductionAttr, type DocSyncPlan } from './docSync'
 
 const { proxy } = getCurrentInstance() as any
 const route = useRoute()
@@ -1071,7 +1073,9 @@ function openDocSync() {
       unitName: form.unitName,
       orderDate: routeConfig.orderDate,
       purchaser: routeConfig.purchaser || '',
-      deliveryAddress: routeConfig.deliveryAddress
+      deliveryAddress: routeConfig.deliveryAddress,
+      rollWidthSpec: resolveRollWidthSpec(productionSchema.value, form.lineAttrs),
+      orderMaterial: resolveProductionAttr(productionSchema.value, form.lineAttrs, 'ORDER_MATERIAL', '订单材质')
     }
   })
   if (plan.isEmpty) {

@@ -57,6 +57,12 @@ public interface SalOrderMapper
      */
     public List<SalOrderWorkorderCountRow> selectWorkorderCountsByOrderIds(@Param("ids") List<Long> orderIds);
 
+    /**
+     * 查询订单已派生的未取消工单ID（取消订单时级联取消工单用）。
+     * 主表 l 的 factory_id 由 FactoryIdInterceptor 注入。
+     */
+    public List<Long> selectWorkorderIdsByOrderId(@Param("orderId") Long orderId);
+
     /** ERP 重发：重置接单/打回痕迹与状态，回到待接单（显式 factoryId） */
     @SkipFactoryId
     int resetForErpResend(@Param("orderId") Long orderId,

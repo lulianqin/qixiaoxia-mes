@@ -8,7 +8,7 @@
         <el-tag v-if="order.status" :type="statusMeta.type" class="ml8">{{ statusMeta.label }}</el-tag>
       </template>
       <template #extra>
-        <el-button type="primary" plain icon="Printer" @click="exportPdf" v-hasPermi="['mes:pur:order:exportDetail']">导出 PDF</el-button>
+        <el-button type="primary" plain icon="Printer" @click="printPdf" v-hasPermi="['mes:pur:order:exportDetail']">打印 PDF</el-button>
         <el-button type="success" plain icon="Document" @click="exportExcel" v-hasPermi="['mes:pur:order:exportDetail']">导出 Excel</el-button>
       </template>
     </el-page-header>
@@ -73,6 +73,8 @@
 import { ref, computed, getCurrentInstance } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getOrderDetail } from '@/api/mes/pur/order'
+import { exportPurDocExcel, fetchPurDocPdf } from '@/api/mes/pro/workorderFull'
+import { printPdfBlob } from '@/utils/pdfPrint'
 import type { PurOrder, PurOrderLine } from '@/types/api/mes/pur/order'
 
 const { proxy } = getCurrentInstance() as any
@@ -115,11 +117,16 @@ function loadDetail() {
   }).finally(() => { loading.value = false })
 }
 
-function exportPdf() {
-  proxy.download('mes/pur/order/exportPdf/' + orderId.value, {}, `pur_order_${order.value.orderCode}.pdf`)
+/** 单据导出/打印与工单开单页「已生成单据」同模板：中文名称 + 单号 */
+function docBaseName() {
+  const parts = [order.value.vendorName, order.value.docTitle || '采购单', order.value.orderCode]
+  return parts.map(v => String(v ?? '').trim()).filter(Boolean).join('_')
+}
+function printPdf() {
+  fetchPurDocPdf(orderId.value).then((blob: Blob) => printPdfBlob(blob)).catch(() => {})
 }
 function exportExcel() {
-  proxy.download('mes/pur/order/exportExcel/' + orderId.value, {}, `pur_order_${order.value.orderCode}.xlsx`)
+  exportPurDocExcel(orderId.value, docBaseName() + '.xlsx')
 }
 function goBack() {
   router.push('/mes/pur/order')

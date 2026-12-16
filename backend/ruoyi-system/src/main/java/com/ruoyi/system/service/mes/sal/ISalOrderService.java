@@ -39,6 +39,8 @@ public interface ISalOrderService
     public int closeOrder(Long orderId);
     /** 取消:PENDING_ACCEPT/CONFIRMED/PRODUCING->CANCEL（SHIPPED/CLOSED/CANCEL 不可取消） */
     public int cancelOrder(Long orderId);
+    /** 取消并级联取消/关闭关联工单、加工单、采购单，reason 为取消原因（留痕） */
+    public int cancelOrder(Long orderId, String reason);
     /** 接单:PENDING_ACCEPT->CONFIRMED（仅待接单可接，其他态拒绝） */
     public int acceptOrder(Long orderId);
 

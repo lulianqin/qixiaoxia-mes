@@ -17,6 +17,9 @@ export interface PurOrder extends BaseEntity {
   factoryId?: number;
   orderCode?: string;
   orderName?: string;
+  /** 单据标题（导出/打印时作为文件与模板标题） */
+  docTitle?: string;
+  workorderCode?: string;
   vendorId?: number;
   vendorCode?: string;
   vendorName?: string;

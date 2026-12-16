@@ -1154,13 +1154,46 @@ public class SalOrderServiceImpl implements ISalOrderService
     @Override
     public int cancelOrder(Long orderId)
     {
+        return cancelOrder(orderId, null);
+    }
+
+    /**
+     * 取消订单并级联取消/关闭关联工单（工单取消内部再级联其加工单、采购单）。
+     * 取消原因写入状态变更日志，便于追溯。
+     */
+    @Override
+    public int cancelOrder(Long orderId, String reason)
+    {
         SalOrder order = mustExist(orderId);
         if (SalOrderStatus.SHIPPED.is(order.getStatus())
                 || SalOrderStatus.CLOSED.is(order.getStatus())
                 || SalOrderStatus.CANCEL.is(order.getStatus())) {
-            throw new ServiceException("已出货/已结单/已取消订单不可取消，关联工单需另行处理");
+            throw new ServiceException("已出货/已结单/已取消订单不可取消");
         }
-        return updateStatus(orderId, SalOrderStatus.CANCEL.getCode());
+        String cancelReason = StringUtils.isEmpty(reason) ? "销售订单取消" : reason.trim();
+        cancelDerivedWorkorders(orderId, cancelReason);
+        int rows = updateStatus(orderId, SalOrderStatus.CANCEL.getCode());
+        salOrderMapper.insertStatusLog(orderId, order.getOrderCode(), order.getStatus(),
+                SalOrderStatus.CANCEL.getCode(), cancelReason, SecurityUtils.getUsername());
+        return rows;
+    }
+
+    /** 级联取消订单已派生的未取消工单；单张工单取消失败不阻断订单取消，仅记录告警 */
+    private void cancelDerivedWorkorders(Long orderId, String reason)
+    {
+        List<Long> workorderIds = salOrderMapper.selectWorkorderIdsByOrderId(orderId);
+        if (workorderIds == null || workorderIds.isEmpty()) return;
+        for (Long workorderId : workorderIds)
+        {
+            try
+            {
+                proWorkorderService.cancelWorkorder(workorderId, reason);
+            }
+            catch (Exception e)
+            {
+                log.warn("订单取消级联工单失败, orderId={}, workorderId={}", orderId, workorderId, e);
+            }
+        }
     }
 
     /**

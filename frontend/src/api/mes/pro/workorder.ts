@@ -25,8 +25,10 @@ export function startWorkorderWithCheck(workorderId: any, force = false, reason 
 }
 // 偏离检测：比较提交的BOM/参数与路线标准，返回偏离明细（后端权威判定）
 export function checkDeviation(data: any) { return request({ url: '/mes/pro/workorder/checkDeviation', method: 'post', data }) }
-// 取消工单：PREPARE/PRODUCING → CANCEL
-export function cancelWorkorder(workorderId: any) { return request({ url: '/mes/pro/workorder/cancel/' + workorderId, method: 'put' }) }
+// 取消工单：PREPARE/PRODUCING → CANCEL（需填写取消原因，级联关闭加工单/取消采购单）
+export function cancelWorkorder(workorderId: any, reason: string) {
+  return request({ url: '/mes/pro/workorder/cancel/' + workorderId, method: 'put', params: { reason } })
+}
 // 工单看板：工单头 + 工序任务 + 关联单据（报工/检验/外协/领料/收料/入库）汇总与明细
 export function getWorkorderBoard(workorderId: any) { return request({ url: '/mes/pro/workorder/board/' + workorderId, method: 'get' }) }
 // 工序看板：工序任务 + 关联单据（报工/检验/外协/领料）汇总与明细

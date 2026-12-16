@@ -624,14 +624,19 @@ public class ProWorkorderController extends BaseController
     }
 
     /**
-     * 取消工单：PREPARE/PRODUCING → CANCEL
+     * 取消工单：PREPARE/PRODUCING → CANCEL，级联关闭加工单、取消采购单
      */
     @PreAuthorize("@ss.hasPermi('mes:pro:workorder:edit')")
     @Log(title = "生产工单取消", businessType = BusinessType.UPDATE)
     @PutMapping("/cancel/{workorderId}")
-    public AjaxResult cancel(@PathVariable Long workorderId)
+    public AjaxResult cancel(@PathVariable Long workorderId,
+            @RequestParam(value = "reason", required = false) String reason)
     {
-        return toAjax(proWorkorderService.cancelWorkorder(workorderId));
+        if (reason == null || reason.trim().isEmpty())
+        {
+            return AjaxResult.error("请填写取消原因");
+        }
+        return toAjax(proWorkorderService.cancelWorkorder(workorderId, reason));
     }
 
     /**

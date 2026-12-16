@@ -120,6 +120,15 @@ public interface IProWorkorderService
     public int cancelWorkorder(Long workorderId);
 
     /**
+     * 取消工单并级联关闭其下加工单、取消采购单
+     *
+     * @param workorderId 生产工单主键
+     * @param reason      取消原因（留痕）
+     * @return 结果
+     */
+    public int cancelWorkorder(Long workorderId, String reason);
+
+    /**
      * 物料齐套检查（实时计算，不持久化）
      * 读取工单 BOM → 实时查询 wm 库存 → 返回每行物料的供需情况
      *

@@ -31,7 +31,6 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5"><el-button type="primary" plain size="small" @click="handleAdd" v-hasPermi="['mes:sal:order:add']">新增</el-button></el-col>
-      <el-col :span="1.5"><el-button type="success" plain size="small" :disabled="single || !canEditSelected" @click="handleUpdate" v-hasPermi="['mes:sal:order:edit']">修改</el-button></el-col>
       <el-col :span="1.5"><el-button type="danger" plain size="small" :disabled="multiple || !canDeleteSelected" @click="handleDelete" v-hasPermi="['mes:sal:order:remove']">删除</el-button></el-col>
       <el-col :span="1.5"><el-button type="warning" plain size="small" @click="handleExport" v-hasPermi="['mes:sal:order:export']">导出</el-button></el-col>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
@@ -222,7 +221,18 @@ export default {
     handleAccept(row) { this.$refs.acceptDialogRef.open(row) },
     handleReject(row) { this.$refs.rejectDialogRef.open(row) },
     handleClose(row) { this.$modal.confirm('确认结单 "' + row.orderCode + '"？结单后不可恢复。').then(() => closeOrder(row.orderId)).then(() => { this.getList(); this.$modal.msgSuccess('结单成功') }).catch(() => {}) },
-    handleCancel(row) { this.$modal.confirm('确认取消 "' + row.orderCode + '" ?').then(() => cancelOrder(row.orderId)).then(() => { this.getList(); this.$modal.msgSuccess('取消成功，关联工单需另行处理') }).catch(() => {}) },
+    handleCancel(row) {
+      this.$modal.prompt(
+        '确认取消 "' + row.orderCode + '"？请填写取消原因，关联工单、加工单、采购单将一并取消/关闭。',
+        '取消销售订单',
+        {
+          inputPlaceholder: '取消原因（必填）',
+          inputValidator: (v) => (v && String(v).trim() ? true : '请填写取消原因')
+        }
+      ).then(({ value }) => cancelOrder(row.orderId, String(value).trim()))
+        .then(() => { this.getList(); this.$modal.msgSuccess('取消成功，关联工单/加工单/采购单已一并处理') })
+        .catch(() => {})
+    },
     handleDelete(row) { const ids = row.orderId || this.ids; this.$modal.confirm('是否确认删除销售订单 "' + ids + '" ?').then(() => delOrder(ids)).then(() => { this.getList(); this.$modal.msgSuccess('删除成功') }).catch(() => {}) },
     // 生成工单：统一跳转生产工单独立开单页（带入来源订单信息）
     handleToWorkorder(row) {
@@ -248,9 +258,7 @@ export default {
     }
   },
   computed: {
-    /** 顶部「修改」：选中行均可改可删（待接单/已确认且未派生工单，含未开工）才可用 */
-    canEditSelected() { return this.selectedRows.length > 0 && this.selectedRows.every(r => this.canModify(r)) },
-    /** 顶部「删除」：同修改口径 */
+    /** 顶部「删除」：选中行均可删（待接单/已确认且未派生工单，含未开工）才可用 */
     canDeleteSelected() { return this.selectedRows.length > 0 && this.selectedRows.every(r => this.canModify(r)) }
   }
 }

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
@@ -74,6 +75,20 @@ public class WmOutsourceController extends BaseController
         return success(outsourceService.changeStatus(req.getOrderId(), req.getStatus(), req.getRemark()));
     }
 
+    /** 取消加工单（非终态 → CLOSED，必须填写取消原因） */
+    @PreAuthorize("@ss.hasPermi('mes:wm:outsource:changeStatus')")
+    @Log(title = "加工单取消", businessType = BusinessType.UPDATE)
+    @PostMapping("/{orderId}/cancel")
+    public AjaxResult cancel(@PathVariable Long orderId,
+                             @RequestParam(value = "reason", required = false) String reason)
+    {
+        if (reason == null || reason.trim().isEmpty())
+        {
+            return AjaxResult.error("请填写取消原因");
+        }
+        return AjaxResult.success(outsourceService.cancelOutsource(orderId, reason));
+    }
+
     /** 加工单工序行（多工序合并一张单） */
     @PreAuthorize("@ss.hasPermi('mes:wm:outsource:query')")
     @GetMapping("/{orderId}/processLines")
@@ -108,8 +123,8 @@ public class WmOutsourceController extends BaseController
         WmOutsourceExporter.export(response, order);
     }
 
-    /** 单据模板导出：单张加工单 Excel */
-    @PreAuthorize("@ss.hasPermi('mes:wm:outsource:export')")
+    /** 单据模板导出：单张加工单 Excel（工单页/看板复用，同时放行工单域权限） */
+    @PreAuthorize("@ss.hasAnyPermi('mes:wm:outsource:export,mes:wm:outsource:query,mes:pro:workorder:add,mes:pro:workorder:edit,mes:pro:workorder:query,mes:pro:workorder:list,mes:sal:order:workorder')")
     @PostMapping("/doc/{orderId}/excel")
     public void exportDocExcel(@PathVariable Long orderId, HttpServletResponse response) throws Exception
     {
@@ -118,8 +133,8 @@ public class WmOutsourceController extends BaseController
         writeDoc(response, buildDocModel(order), order.getOrderCode(), true);
     }
 
-    /** 单据模板导出：单张加工单 PDF 打印 */
-    @PreAuthorize("@ss.hasPermi('mes:wm:outsource:export')")
+    /** 单据模板导出：单张加工单 PDF 打印（工单页/看板复用，同时放行工单域权限） */
+    @PreAuthorize("@ss.hasAnyPermi('mes:wm:outsource:export,mes:wm:outsource:query,mes:pro:workorder:add,mes:pro:workorder:edit,mes:pro:workorder:query,mes:pro:workorder:list,mes:sal:order:workorder')")
     @PostMapping("/doc/{orderId}/pdf")
     public void exportDocPdf(@PathVariable Long orderId, HttpServletResponse response) throws Exception
     {
@@ -128,8 +143,8 @@ public class WmOutsourceController extends BaseController
         writeDoc(response, buildDocModel(order), order.getOrderCode(), false);
     }
 
-    /** 同加工商多张加工单合并导出 */
-    @PreAuthorize("@ss.hasPermi('mes:wm:outsource:export')")
+    /** 同加工商多张加工单合并导出（工单页/看板复用，同时放行工单域权限） */
+    @PreAuthorize("@ss.hasAnyPermi('mes:wm:outsource:export,mes:wm:outsource:query,mes:pro:workorder:add,mes:pro:workorder:edit,mes:pro:workorder:query,mes:pro:workorder:list,mes:sal:order:workorder')")
     @PostMapping("/docMerge/{format}")
     public void exportDocMerge(@PathVariable String format, @RequestBody List<Long> orderIds,
                                HttpServletResponse response) throws Exception
@@ -223,7 +238,7 @@ public class WmOutsourceController extends BaseController
         m.headers.add("产品名称");
         if (showProcessCol) m.headers.add("工序");
         m.headers.add("材料+工艺");
-        m.headers.add("成品尺寸mm");
+        m.headers.add(sizeHeaderLabel(lines));
         m.headers.add("数量");
         for (String label : attrCols.values()) m.headers.add(label);
         m.headers.add("单价");
@@ -232,7 +247,11 @@ public class WmOutsourceController extends BaseController
         m.headers.add("备注");
         String pname = productName(o.getWorkorderId());
         String psize = productSize(o.getWorkorderId());
-        String printingReq = productPrintingReq(o.getWorkorderId());
+        com.ruoyi.system.domain.mes.pro.ProWorkorder wo = o.getWorkorderId() == null ? null
+                : proWorkorderService.selectProWorkorderByWorkorderId(o.getWorkorderId());
+        String printingReq = wo != null && wo.getPrintingReq() != null ? wo.getPrintingReq() : "";
+        String shippingReq = wo != null && wo.getShippingReq() != null ? wo.getShippingReq() : "";
+        String bagCraft = bagCraft(wo);
         for (WmOutsourceProcessLine l : lines)
         {
             java.util.Map<String, Object> attrs =
@@ -240,8 +259,8 @@ public class WmOutsourceController extends BaseController
             java.util.List<String> row = new java.util.ArrayList<>();
             row.add(l.getProductName() != null && !l.getProductName().isBlank() ? l.getProductName() : pname);
             if (showProcessCol) row.add(l.getProcessName() == null ? "" : l.getProcessName());
-            // 材料+工艺 / 成品尺寸：优先取单据配置页填写值，未填回退工单印刷要求与产品尺寸
-            row.add(docField(attrs, "MATERIAL_CRAFT", printingReq));
+            // 材料+工艺 / 成品尺寸：优先取单据配置页填写值，未填按工序回退默认（制袋/包装/印刷）
+            row.add(docField(attrs, "MATERIAL_CRAFT", craftFallback(l, printingReq, shippingReq, bagCraft)));
             row.add(docField(attrs, "FINISHED_SIZE", psize));
             row.add(com.ruoyi.web.controller.mes.export.WorkOrderDocExporter.fmt(l.getPlanQty()));
             for (String code : attrCols.keySet())
@@ -257,6 +276,53 @@ public class WmOutsourceController extends BaseController
             if (l.getAmount() != null) m.total = m.total.add(l.getAmount());
         }
         return m;
+    }
+
+    /**
+     * 尺寸列名：印刷工序用「上机尺寸」，其余工序用「成品尺寸mm」；
+     * 一张单据混合多工序时两者并列，避免同一列出现两种口径时被误读。
+     */
+    private String sizeHeaderLabel(List<WmOutsourceProcessLine> lines)
+    {
+        if (lines == null || lines.isEmpty()) return "成品尺寸mm";
+        int printCount = 0;
+        for (WmOutsourceProcessLine l : lines)
+        {
+            if (isPrintingProcess(l)) printCount++;
+        }
+        if (printCount == 0) return "成品尺寸mm";
+        return printCount == lines.size() ? "上机尺寸" : "成品尺寸mm/上机尺寸";
+    }
+
+    /** 印刷工序判定：按工序名称包含「印刷」（工序编码在不同工厂不统一） */
+    private boolean isPrintingProcess(WmOutsourceProcessLine line)
+    {
+        String name = line.getProcessName();
+        return name != null && name.contains("印刷");
+    }
+
+    /** 制袋工序「材质及工艺」默认值：绳料规格+口部提拔+底板类型+口板类型（生产属性） */
+    private String bagCraft(com.ruoyi.system.domain.mes.pro.ProWorkorder wo)
+    {
+        if (wo == null || wo.getLineAttrs() == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (String code : new String[] { "BAG_ROPE_SPEC", "BAG_MOUTH_TYPE", "BAG_BOTTOM_TYPE", "BAG_MOUTH_BOARD_TYPE" })
+        {
+            Object v = wo.getLineAttrs().get(code);
+            if (v == null || String.valueOf(v).trim().isEmpty()) continue;
+            if (sb.length() > 0) sb.append("；");
+            sb.append(String.valueOf(v).trim());
+        }
+        return sb.toString();
+    }
+
+    /** 「材料及工艺」未填时的回退：制袋→生产属性拼接，包装→工单发货要求，其余→工单印刷要求 */
+    private String craftFallback(WmOutsourceProcessLine line, String printingReq, String shippingReq, String bagCraft)
+    {
+        String name = line.getProcessName() == null ? "" : line.getProcessName();
+        if (name.contains("制袋") && !bagCraft.isEmpty()) return bagCraft;
+        if (name.contains("包装") && !shippingReq.isEmpty()) return shippingReq;
+        return printingReq;
     }
 
     /** 单据固定列取值：优先取明细扩展属性里的配置值，为空回退默认值 */
@@ -281,13 +347,6 @@ public class WmOutsourceController extends BaseController
         if (workorderId == null) return "";
         com.ruoyi.system.domain.mes.pro.ProWorkorder wo = proWorkorderService.selectProWorkorderByWorkorderId(workorderId);
         return wo != null && wo.getProductSize() != null ? wo.getProductSize() : "";
-    }
-
-    private String productPrintingReq(Long workorderId)
-    {
-        if (workorderId == null) return "";
-        com.ruoyi.system.domain.mes.pro.ProWorkorder wo = proWorkorderService.selectProWorkorderByWorkorderId(workorderId);
-        return wo != null && wo.getPrintingReq() != null ? wo.getPrintingReq() : "";
     }
 
     private String productImage(Long workorderId)

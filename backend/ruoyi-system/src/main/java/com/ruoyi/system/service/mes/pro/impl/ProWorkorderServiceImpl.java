@@ -153,6 +153,12 @@ public class ProWorkorderServiceImpl implements IProWorkorderService
     private com.ruoyi.system.mapper.mes.wm.WmOutsourceProcessAttrMapper wmOutsourceProcessAttrMapper;
 
     @Autowired
+    private com.ruoyi.system.mapper.mes.pur.PurOrderMapper purOrderMapper;
+
+    @Autowired
+    private com.ruoyi.system.service.mes.pur.IPurOrderLineService purOrderLineService;
+
+    @Autowired
     private com.ruoyi.system.mapper.mes.wm.WmMaterialStockMapper wmMaterialStockMapper;
 
     @Autowired
@@ -1262,22 +1268,36 @@ public class ProWorkorderServiceImpl implements IProWorkorderService
     @Override
     public int cancelWorkorder(Long workorderId)
     {
+        return cancelWorkorder(workorderId, null);
+    }
+
+    /**
+     * 取消工单：PREPARE / PRODUCING → CANCEL，并级联关闭其下加工单、取消采购单
+     *
+     * @param workorderId 生产工单主键
+     * @param reason      取消原因（留痕）
+     * @return 结果
+     */
+    @Override
+    public int cancelWorkorder(Long workorderId, String reason)
+    {
         // 先锁后事务（AGENTS.md 红线）：cancel 内部调用 wmIssueHeaderService.cancel/releaseAllocation
         // 会再取各自 Redis 锁并开内部 TransactionTemplate（REQUIRED 加入外层事务），
         // 外层必须先拿锁再开事务，避免 DB 连接跨 Redis 锁等待、锁先于事务提交释放导致并发丢失更新。
         TransactionTemplate tt = new TransactionTemplate(txManager);
         tt.setTimeout(30);
         return lockTemplate.execute("pro:workorder:cancel:" + workorderId,
-                () -> tt.execute(status -> doCancelWorkorder(workorderId)));
+                () -> tt.execute(status -> doCancelWorkorder(workorderId, reason)));
     }
 
-    private int doCancelWorkorder(Long workorderId)
+    private int doCancelWorkorder(Long workorderId, String reason)
     {
         ProWorkorder wo = selectProWorkorderByWorkorderId(workorderId);
         if (wo == null) throw new ServiceException("工单不存在");
         if (!"PREPARE".equals(wo.getStatus()) && !"PRODUCING".equals(wo.getStatus())) {
             throw new ServiceException("只有待生产或生产中的工单才能取消，当前状态：" + wo.getStatus());
         }
+        String cancelReason = StringUtils.isEmpty(reason) ? "工单取消" : reason.trim();
 
         // Step 1: 作废工单下所有非终态领料单（ALLOCATED 态会自动恢复预占库存）
         // 已发料(ISSUED/PARTIAL_ISSUED)的不作废（已扣库存，需走退料流程）
@@ -1310,14 +1330,106 @@ public class ProWorkorderServiceImpl implements IProWorkorderService
         // Step 2.1 释放该工单剩余备货预占，避免锁定库存泄漏
         stockReservationService.releaseByWorkorder(workorderId);
 
+        // Step 2.2 级联关闭该工单下的加工单（外协单）、取消采购单
+        cancelDerivedDocs(workorderId, cancelReason);
+
         // Step 3: 更新工单状态
         wo.setStatus("CANCEL");
+        wo.setRemark(appendCancelReason(wo.getRemark(), cancelReason));
         wo.setUpdateTime(DateUtils.getNowDate());
         wo.setUpdateBy(SecurityUtils.getUsername());
         int rows = qxxProWorkorderMapper.updateProWorkorder(wo);
         // 工单取消 → 关闭剩余跟单任务
         proFollowService.onWorkorderClosed(workorderId);
         return rows;
+    }
+
+    /** 取消原因留痕：追加到工单备注，超过列长度时截断，避免超长写库失败 */
+    private String appendCancelReason(String remark, String reason)
+    {
+        String text = "取消原因：" + reason;
+        if (StringUtils.isEmpty(remark)) return text;
+        String merged = remark + " | " + text;
+        return merged.length() > 500 ? merged.substring(0, 500) : merged;
+    }
+
+    /**
+     * 工单取消级联：加工单（外协单）非终态 → CLOSED，采购单 DRAFT/APPROVED/ORDERED 且未收货 → CANCEL。
+     * 已收货/已完成的单据保持原状（涉及库存与结算，需人工处理），仅记录日志。
+     */
+    private void cancelDerivedDocs(Long workorderId, String reason)
+    {
+        cancelOutsourceOrders(workorderId, reason);
+        cancelPurchaseOrders(workorderId, reason);
+    }
+
+    private void cancelOutsourceOrders(Long workorderId, String reason)
+    {
+        List<com.ruoyi.system.domain.mes.wm.WmOutsourceOrder> orders =
+                wmOutsourceOrderMapper.selectByWorkorderId(workorderId);
+        if (orders == null || orders.isEmpty()) return;
+        for (com.ruoyi.system.domain.mes.wm.WmOutsourceOrder order : orders)
+        {
+            String st = order.getStatus();
+            // 已收货/已关闭为终态，不再重复关闭
+            if ("RECEIVED".equals(st) || "CLOSED".equals(st)) continue;
+            com.ruoyi.system.domain.mes.wm.WmOutsourceOrder patch =
+                    new com.ruoyi.system.domain.mes.wm.WmOutsourceOrder();
+            patch.setOrderId(order.getOrderId());
+            patch.setStatus("CLOSED");
+            patch.setRemark("工单取消，加工单自动关闭。原因：" + reason);
+            patch.setUpdateBy(SecurityUtils.getUsername());
+            patch.setUpdateTime(DateUtils.getNowDate());
+            wmOutsourceOrderMapper.updateOutsourceOrder(patch);
+        }
+    }
+
+    private void cancelPurchaseOrders(Long workorderId, String reason)
+    {
+        com.ruoyi.system.domain.mes.pur.PurOrder query = new com.ruoyi.system.domain.mes.pur.PurOrder();
+        query.setWorkorderId(workorderId);
+        List<com.ruoyi.system.domain.mes.pur.vo.PurOrderVO> orders = purOrderMapper.selectPurOrderList(query);
+        if (orders == null || orders.isEmpty()) return;
+        for (com.ruoyi.system.domain.mes.pur.vo.PurOrderVO order : orders)
+        {
+            String st = order.getStatus();
+            // 仅草稿/已审批/已下单可取消；收货中/已收货/已关闭/已取消不动
+            if (!com.ruoyi.common.enums.PurOrderStatus.DRAFT.is(st)
+                    && !com.ruoyi.common.enums.PurOrderStatus.APPROVED.is(st)
+                    && !com.ruoyi.common.enums.PurOrderStatus.ORDERED.is(st)) continue;
+            com.ruoyi.system.domain.mes.pur.PurOrderLine lineQuery =
+                    new com.ruoyi.system.domain.mes.pur.PurOrderLine();
+            lineQuery.setOrderId(order.getOrderId());
+            List<com.ruoyi.system.domain.mes.pur.PurOrderLine> lines = purOrderLineService.selectPurOrderLineList(lineQuery);
+            // 已有收货记录时不能取消（会破坏库存/结算），跳过并记录
+            boolean received = lines != null && lines.stream().anyMatch(l ->
+                    l.getQuantityReceived() != null
+                            && l.getQuantityReceived().compareTo(java.math.BigDecimal.ZERO) > 0);
+            if (received)
+            {
+                log.warn("工单取消级联采购单跳过(已有收货), workorderId={}, orderId={}", workorderId, order.getOrderId());
+                continue;
+            }
+            order.setStatus(com.ruoyi.common.enums.PurOrderStatus.CANCEL.getCode());
+            order.setCancelReason("工单取消，采购单自动取消。原因：" + reason);
+            order.setCancelTime(DateUtils.getNowDate());
+            order.setCancelBy(SecurityUtils.getUsername());
+            order.setUpdateTime(DateUtils.getNowDate());
+            order.setUpdateBy(SecurityUtils.getUsername());
+            purOrderMapper.updatePurOrder(order);
+            if (lines != null)
+            {
+                for (com.ruoyi.system.domain.mes.pur.PurOrderLine line : lines)
+                {
+                    line.setStatus(com.ruoyi.common.enums.PurOrderStatus.CANCEL.getCode());
+                    line.setCancelReason("工单取消，采购单自动取消");
+                    line.setCloseTime(DateUtils.getNowDate());
+                    line.setUpdateTime(DateUtils.getNowDate());
+                    line.setUpdateBy(SecurityUtils.getUsername());
+                    purOrderLineService.updatePurOrderLine(line);
+                }
+            }
+        }
     }
 
     /**

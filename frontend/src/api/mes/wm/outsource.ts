@@ -65,6 +65,11 @@ export function changeOutsourceStatus(data: { orderId: number; status: string; r
   return request({ url: '/mes/wm/outsource/changeStatus', method: 'put', data })
 }
 
+// 取消加工单（非终态 → 已关闭，需填写取消原因）
+export function cancelOutsource(orderId: number, reason: string) {
+  return request({ url: `/mes/wm/outsource/${orderId}/cancel`, method: 'post', params: { reason } })
+}
+
 // 导出加工单（Excel 套打）
 export function exportOutsource(orderId: number) {
   return request({ url: '/mes/wm/outsource/export/' + orderId, method: 'post', responseType: 'blob' })

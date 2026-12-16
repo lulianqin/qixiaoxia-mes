@@ -78,6 +78,9 @@ class ProWorkorderServiceUnitTest {
     @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
     @Mock private com.ruoyi.system.service.mes.md.IMdProductBomService mdProductBomService;
     @Mock private com.ruoyi.system.service.mes.common.MesQuantityService mesQuantityService;
+    @Mock private com.ruoyi.system.mapper.mes.wm.WmOutsourceOrderMapper wmOutsourceOrderMapper;
+    @Mock private com.ruoyi.system.mapper.mes.pur.PurOrderMapper purOrderMapper;
+    @Mock private com.ruoyi.system.service.mes.pur.IPurOrderLineService purOrderLineService;
     @InjectMocks private ProWorkorderServiceImpl workorderService;
 
     private ProWorkorder testWorkorder;

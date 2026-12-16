@@ -45,6 +45,8 @@ public class WmOutsourceProcessAttrController extends BaseController
     public AjaxResult save(@PathVariable Long processId,
                            @RequestBody List<WmOutsourceProcessAttr> attrs)
     {
-        return toAjax(service.saveProcessAttrs(processId, attrs));
+        // 清空绑定（提交空数组）也是合法操作，保存成功即返回成功，不能按影响行数判定
+        service.saveProcessAttrs(processId, attrs);
+        return success();
     }
 }

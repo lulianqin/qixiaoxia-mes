@@ -177,8 +177,9 @@ public class PurOrderController extends BaseController
 
     /**
      * 单据模板导出（开单页）：单张采购单 Excel
+     * 工单页「单据配置」/看板亦复用该接口，故同时放行工单域权限，避免跨栏目导出被判无权限
      */
-    @PreAuthorize("@ss.hasPermi('mes:pur:order:export')")
+    @PreAuthorize("@ss.hasAnyPermi('mes:pur:order:export,mes:pur:order:exportDetail,mes:pro:workorder:add,mes:pro:workorder:edit,mes:pro:workorder:query,mes:pro:workorder:list,mes:sal:order:workorder')")
     @PostMapping("/doc/{orderId}/excel")
     public void exportDocExcel(@PathVariable Long orderId, HttpServletResponse response) throws IOException
     {
@@ -190,8 +191,9 @@ public class PurOrderController extends BaseController
 
     /**
      * 单据模板导出（开单页）：单张采购单 PDF 打印
+     * 工单页「单据配置」/看板亦复用该接口，故同时放行工单域权限
      */
-    @PreAuthorize("@ss.hasPermi('mes:pur:order:export')")
+    @PreAuthorize("@ss.hasAnyPermi('mes:pur:order:export,mes:pur:order:exportDetail,mes:pro:workorder:add,mes:pro:workorder:edit,mes:pro:workorder:query,mes:pro:workorder:list,mes:sal:order:workorder')")
     @PostMapping("/doc/{orderId}/pdf")
     public void exportDocPdf(@PathVariable Long orderId, HttpServletResponse response) throws IOException
     {
@@ -203,8 +205,9 @@ public class PurOrderController extends BaseController
 
     /**
      * 同供应商多张采购单合并导出
+     * 工单页「单据配置」/看板亦复用该接口，故同时放行工单域权限
      */
-    @PreAuthorize("@ss.hasPermi('mes:pur:order:export')")
+    @PreAuthorize("@ss.hasAnyPermi('mes:pur:order:export,mes:pur:order:exportDetail,mes:pro:workorder:add,mes:pro:workorder:edit,mes:pro:workorder:query,mes:pro:workorder:list,mes:sal:order:workorder')")
     @PostMapping("/docMerge/{format}")
     public void exportDocMerge(@PathVariable String format, @RequestBody List<Long> orderIds,
                                HttpServletResponse response) throws IOException
@@ -495,6 +498,10 @@ public class PurOrderController extends BaseController
     public AjaxResult cancel(@PathVariable Long orderId,
                              @RequestParam(value = "cancelReason", required = false) String cancelReason)
     {
+        if (cancelReason == null || cancelReason.trim().isEmpty())
+        {
+            return error("请填写取消原因");
+        }
         try {
             purOrderService.cancelPurOrder(orderId, cancelReason);
             return success();
