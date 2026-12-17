@@ -102,4 +102,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             #{unitId}
         </foreach>
     </delete>
+
+    <select id="countItemUsageByUnitCode" resultType="int">
+        select count(1) from qxx_md_item
+        where del_flag = '0' and (unit_of_measure = #{unitCode} or unit2 = #{unitCode})
+    </select>
+
+    <select id="countSubUnitByPrimaryUnit" resultType="int">
+        select count(1) from qxx_md_unit_measure where primary_unit = #{unitCode}
+    </select>
 </mapper>

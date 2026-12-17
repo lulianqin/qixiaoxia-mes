@@ -33,6 +33,8 @@ export interface PurOrder extends BaseEntity {
   totalAmount?: number;
   currency?: string;
   sourceOrderCode?: string;
+  /** 送货地址 */
+  deliveryAddress?: string;
   status?: string;
   /** 订单明细行（详情接口返回） */
   lines?: PurOrderLine[];
@@ -44,6 +46,12 @@ export interface PurOrderLine extends BaseEntity {
   orderId?: number;
   itemCode?: string;
   itemName?: string;
+  /** 产品名称（开单页逐行录入，可为多行文本） */
+  productName?: string;
+  /** 关联工序 */
+  processId?: number;
+  processCode?: string;
+  processName?: string;
   specification?: string;
   unitOfMeasure?: string;
   unitName?: string;
@@ -52,6 +60,8 @@ export interface PurOrderLine extends BaseEntity {
   unitPrice?: number;
   amount?: number;
   taxRate?: number;
+  /** 扩展属性（品牌 BRAND 等） */
+  lineAttrs?: Record<string, any>;
   expectedDate?: string;
   status?: string;
 }

@@ -51,7 +51,17 @@
           v-hasPermi="['mes:md:unitmeasure:edit']"
         >修改</el-button>
       </el-col>
-      <!-- 删除按钮已移除：用启停用(enableFlag)替代物理删除 -->
+      <!-- 删除：物理删除，已被物料引用或存在下级单位时后端拒绝 -->
+      <el-col :span="1.5">
+        <el-button
+          type="danger"
+          plain
+          icon="Delete"
+          :disabled="multiple"
+          @click="handleDelete()"
+          v-hasPermi="['mes:md:unitmeasure:remove']"
+        >删除</el-button>
+      </el-col>
       <el-col :span="1.5">
         <el-button
           type="warning"
@@ -80,9 +90,10 @@
           <el-switch v-model="scope.row.enableFlag" active-value="Y" inactive-value="N" :before-change="(val: string) => handleEnableChange(scope.row, val)" />
         </template>
       </el-table-column>
-      <el-table-column fixed="right" label="操作" align="center" width="150" class-name="small-padding fixed-width">
+      <el-table-column fixed="right" label="操作" align="center" width="180" class-name="small-padding fixed-width">
         <template #default="scope">
           <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['mes:md:unitmeasure:edit']">修改</el-button>
+          <el-button link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['mes:md:unitmeasure:remove']">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
